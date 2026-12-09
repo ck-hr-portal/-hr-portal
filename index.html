@@ -594,6 +594,8 @@ tr:hover td{background:#fafbfc;}
       <div class="nav-item" id="navProMod" onclick="window.open('./pro.html','ckpro')" title="Opens the PRO module in its own tab"><span class="icon">🛂</span>PRO module <span style="font-size:9px;font-weight:800;background:#C9A84C;color:#1b1b1b;border-radius:5px;padding:0 4px;margin-left:4px;">NEW</span></div>
       <div class="nav-item" onclick="showPage('auditlog',this)"><span class="icon">🔍</span>Audit Log</div>
       <div class="nav-item" id="navBackup" onclick="showPage('backup',this)"><span class="icon">💾</span>Data Backup</div>
+      <div class="nav-section" id="navSectionPS" style="display:none">Settings</div>
+      <div class="nav-item" id="navPortalSettings" style="display:none" onclick="showPage('psettings',this)"><span class="icon">⚙️</span>Portal Settings</div>
     </div>
 
     <div class="main">
@@ -822,8 +824,9 @@ tr:hover td{background:#fafbfc;}
             <div class="form-group"><label>Employee</label><select id="lrEmp" onchange="renderLeaveReportPage()"></select></div>
           </div>
           <label style="font-size:13px;display:block;margin:4px 0 10px;"><input type="checkbox" id="lrLeft" onchange="renderLeaveReportPage()"> Include staff who have left</label>
+          <div class="form-group" style="margin-bottom:12px;"><label>Leave types</label><div id="lrTypes" style="display:flex;flex-wrap:wrap;gap:6px 16px;"></div><div style="font-size:11.5px;color:#888;margin-top:4px;">"All leave types" gives the full report (balances, one page per employee). Tick one or more types (for example Sick, Unpaid, Work from home) for a report of just those types.</div></div>
           <div class="btn-row" style="margin-bottom:8px;"><button class="btn" onclick="lrQuick('year')">This year</button> <button class="btn" onclick="lrQuick('ytd')">Year to date</button> <button class="btn" onclick="lrQuick('last')">Last year</button> <button class="btn" onclick="lrQuick('all')">All history</button></div>
-          <div class="btn-row"><button class="btn btn-gold" onclick="lrDownloadPDF()">⬇ Download PDF (one page per employee)</button> <button class="btn btn-gold" onclick="lrDownloadExcel()">⬇ Download Excel</button></div>
+          <div class="btn-row"><button class="btn btn-gold" id="lrPdfBtn" onclick="lrDownloadPDF()">⬇ Download PDF (one page per employee)</button> <button class="btn btn-gold" onclick="lrDownloadExcel()">⬇ Download Excel</button></div>
         </div>
         <div id="lrBody"></div>
         <div class="card" style="margin-top:14px;"><div id="lrNotes" style="font-size:12.5px;color:#555;line-height:1.6;"></div></div>
@@ -1583,7 +1586,7 @@ tr:hover td{background:#fafbfc;}
         </div>
       </div>
       <div id="page-leaveapprovals" class="page">
-        <div class="page-header"><h2>✅ Leave Approvals — HR Review</h2><p>Employee submits → <strong>HR Review</strong> → Line Manager → Additional Approval (if configured) → Completed. Darleendy reviews first; escalates to Dev automatically after 48 hours if still pending.</p></div>
+        <div class="page-header"><h2>✅ Leave Approvals — HR Review</h2><p>Employee submits → <strong>HR Review</strong> → Line Manager → Additional Approval (if configured) → Completed. Darleendy reviews first; escalates to <span class="psEscTo">Dev</span> automatically after <span class="psEscH">48</span> hours if still pending.</p></div>
         <div class="card" id="adminMyApprovalsCard" style="display:none;">
           <div class="card-title">📋 My Approvals</div>
           <p style="font-size:12px;color:#888;margin-bottom:8px;">Requests from people reporting to you, waiting on your decision as Line Manager or Additional Approver.</p>
@@ -1602,7 +1605,7 @@ tr:hover td{background:#fafbfc;}
             </table>
           </div>
         </div>
-        <div class="page-header" style="margin-top:24px;"><h2 style="font-size:16px;">🤝 Handover Confirmation</h2><p>Every approved leave of more than 3 days (any type) needs a handover, about 1 week before the leave starts, so someone covers the employee's duties. After all approvals the employee sees <strong style="color:#a35a00;">Approved, handover pending</strong> (amber). When Dev or Darleendy confirms it, it turns green. If it is still unconfirmed 1 week before the leave starts, it turns <strong style="color:#c0392b;">Unauthorised / Incomplete</strong> (red), with a warning that HR may reject the leave or mark it as unpaid.</p></div>
+        <div class="page-header" style="margin-top:24px;"><h2 style="font-size:16px;">🤝 Handover Confirmation</h2><p>Every approved leave of more than <span class="psHoOver">3</span> days (any type) needs a handover, <span class="psHoBefore">1 week</span> before the leave starts, so someone covers the employee's duties. After all approvals the employee sees <strong style="color:#a35a00;">Approved, handover pending</strong> (amber). When Dev or Darleendy confirms it, it turns green. If it is still unconfirmed <span class="psHoBefore">1 week</span> before the leave starts, it turns <strong style="color:#c0392b;">Unauthorised / Incomplete</strong> (red), with a warning that HR may reject the leave or mark it as unpaid.</p></div>
         <div class="card" id="handoverCard">
           <div class="table-wrap" style="max-height:420px;overflow-y:auto;">
             <table>
@@ -1695,6 +1698,10 @@ tr:hover td{background:#fafbfc;}
       </div>
 
       <!-- AUDIT LOG -->
+      <div id="page-psettings" class="page">
+        <div class="page-header"><h2>⚙️ Portal Settings</h2><p>Rules and numbers the portal uses, kept here instead of in the code. Only people Dev allows can open this page.</p></div>
+        <div id="psBody"></div>
+      </div>
       <div id="page-auditlog" class="page">
         <div class="page-header"><h2>Audit Log</h2><p>Every admin action — who did what and when</p></div>
         <div class="card">
@@ -2249,7 +2256,7 @@ function set(...args){
     // One deliberate, narrow exception: recording a leave approval decision (as a line
     // manager or additional approver) is allowed. Everything else stays fully blocked.
     const path=args[0]?.toString()||'';
-    if(!path.includes('leaveRequests')&&!path.includes('payrollState')){ // + payroll approval
+    if(!path.includes('leaveRequests')&&!path.includes('payrollState')&&!(path.includes('portalSettings/values')&&psCanEdit())){ // + payroll approval; + Portal Settings when Dev allows
       alert('This account has view-only access. Changes are not saved.');
       return Promise.reject(new Error('read-only-ceo'));
     }
@@ -3166,7 +3173,7 @@ async function syncStaffMirrors(){
       let st='';try{st=describeLeaveStage(r).label}catch(err){st=r.stage||r.status||''}
       teamAdd(e,'r'+rk,{n:e.name||r.empName,d:e.dept||'',ty:r.leaveType||'',f:r.startDate,t:r.endDate,st:String(st).slice(0,80)});
     });
-    const milestones=[5,10,15,20,25,30];
+    const milestones=psMilestones();
     const nameIdx=buildNameIndex();
     Object.entries(DB.employees).forEach(([k,e])=>{
       if(!isCurrentEmployee(k,e,todayStr))return;
@@ -3939,7 +3946,7 @@ function botAdminAnswer(raw){
     data=data.filter(d=>inScope(d.name));
     const od=data.filter(d=>!d.currentCyclePaid&&d.daysUntilDue<0),up=data.filter(d=>!d.currentCyclePaid&&d.daysUntilDue>=0&&d.daysUntilDue<=60);
     const yr=new Date().getFullYear();const paid=Object.values(DB.flightAllowance||{}).filter(p=>new Date(p.paidDate||p.ts).getFullYear()===yr&&inScope(p.empName));
-    const lines=[`Overdue: <b>${od.length}</b> (${botMoney(od.length*1500)})`,`Due in the next 60 days: <b>${up.length}</b> (${botMoney(up.length*1500)})`,`Paid in ${yr}: <b>${paid.length}</b> (${botMoney(paid.reduce((s,p)=>s+botN(p.amount||1500),0))})`];
+    const lines=[`Overdue: <b>${od.length}</b> (${botMoney(od.length*faAmt())})`,`Due in the next 60 days: <b>${up.length}</b> (${botMoney(up.length*faAmt())})`,`Paid in ${yr}: <b>${paid.length}</b> (${botMoney(paid.reduce((s,p)=>s+botN(p.amount||1500),0))})`];
     if(/overdue|due|upcoming|who|list/.test(q))[...od.slice(0,5).map(d=>`${esc(d.name)} — overdue ${-d.daysUntilDue}d`),...up.slice(0,6).map(d=>`${esc(d.name)} — due ${fmt(d.dueDate)} (${d.daysUntilDue}d)`)].forEach(x=>lines.push(x));
     return`<b>Flight allowance${scope}</b><br>`+list(lines)+'<br><button class="hb-go" onclick="showPage(\'flight\')">Open Flight Allowance</button>';}
   if(!hasPerson&&/\bincrement\b/.test(q)){
@@ -4049,6 +4056,7 @@ function initEmployeeListeners(empKey,uid){
   const core=(r,cb)=>{_staffUnsubs.push(onValue(r,cb,staffAccessLost));};
   const optional=(r,cb)=>{_staffUnsubs.push(onValue(r,cb,()=>{}));};
   _staffDeptSub='';_staffOrgSub=false;
+  optional(ref(db,'portalSettings/values'),snap=>{DB.portalSettings=snap.val()||{};});
   // Watch my own login switch: the moment HR (or the automatic check) turns it off, sign me out
   if(uid)core(ref(db,'staffMap/'+uid),snap=>{const m=snap.val();if(!m||m.enabled!==true)staffAccessLost();});
   // My own details + leave summary (a safe copy kept up to date by HR's portal)
@@ -4347,7 +4355,7 @@ window.renderHRReviewQueue=function(){
   const pending=Object.entries(DB.leaveRequests||{}).filter(([k,r])=>r.stage==='HR Review'&&r.status!=='Rejected').sort((a,b)=>a[1].submittedAt-b[1].submittedAt);
   body.innerHTML=pending.length?pending.map(([k,r])=>{
     const hoursWaiting=(Date.now()-r.submittedAt)/3600000;
-    const escalated=hoursWaiting>48;
+    const escalated=hoursWaiting>PS().escHours;
     if(escalated&&!r.escalated)setSilent(ref(db,'leaveRequests/'+k+'/escalated'),true);
     const noManager=!r.lineManagerKey;
     return`<tr style="${escalated?'background:#fdecea;':''}">
@@ -4360,7 +4368,7 @@ window.renderHRReviewQueue=function(){
         ${r.nativeContact?'<br><strong>Contact:</strong> '+esc(r.nativeContact):''}
         ${r.relieverName?'<br><strong>Reliever:</strong> '+esc(r.relieverName):''}
         ${r.remarks?'<br><strong>Remarks:</strong> '+esc(r.remarks):''}${hrNoticeFlag(r)}</td>
-      <td style="font-size:11px;">${fmt(new Date(r.submittedAt).toISOString().split('T')[0])}${escalated?'<br><span style="color:#c0392b;font-weight:700;">⚠️ Escalated to Dev — '+Math.floor(hoursWaiting)+'h waiting</span>':''}</td>
+      <td style="font-size:11px;">${fmt(new Date(r.submittedAt).toISOString().split('T')[0])}${escalated?'<br><span style="color:#c0392b;font-weight:700;">⚠️ Escalated to '+esc(PS().escTo)+' — '+Math.floor(hoursWaiting)+'h waiting</span>':''}</td>
       <td style="font-size:11px;">${r.lineManagerName?esc(r.lineManagerName):'<span style="color:#c0392b;">Not set</span>'}</td>
       <td>${canAct?`<textarea id="hrc_${k}" rows="2" style="width:140px;font-size:11px;padding:4px;border:1px solid #ddd;border-radius:4px;"></textarea>`:''}</td>
       <td>${canAct?`
@@ -4514,7 +4522,7 @@ function myAnniMsgHtml(){
   const first=String(e.name||'').trim().split(/\s+/)[0]||'';
   const co=e.entity?(/ckc/i.test(e.entity)?'CKC Building Contracting':'CK Architecture Interiors'):'the company';
   const when=since===0?'Today you complete':'This week you completed';
-  const ms=[5,10,15,20,25,30].includes(years);
+  const ms=psMilestones().includes(years);
   const body=ms
     ?`${when} <b>${years} years</b> with ${co}. That is a true milestone. Thank you for your loyalty, your dedication and everything you have contributed over these years. Your experience makes our whole team stronger, and we look forward to many more achievements together.`
     :`${when} <b>${years} year${years>1?'s':''}</b> with ${co}. Thank you for your hard work, your commitment and the difference you make every day. We are proud to have you on the team and look forward to growing together in the year ahead.`;
@@ -4632,7 +4640,7 @@ window.renderMyLeaveRequests=function(){
     const hw=rows.filter(r=>handoverApplies(r)&&handoverLevel(r)==='waiting');
     const hu=rows.filter(r=>handoverApplies(r)&&handoverState(r)==='unpaid');
     let bh='';
-    if(hw.length)bh+=`<div style="margin-bottom:10px;padding:10px 12px;background:#fff3e0;border:1px solid #f0c27b;border-radius:7px;color:#a35a00;font-size:12.5px;line-height:1.5;"><strong>Approved, handover pending.</strong> Your leave (${hw.map(r=>esc(r.leaveType+(r.half?' · half day ('+(r.half==='first'?'first half':'second half')+')':''))+', '+fmt(r.startDate)+' to '+fmt(r.endDate)).join('; ')}) is approved by all approvers. The last step is the handover, which HR confirms about 1 week before you go. Once confirmed, it turns green. ${esc(HANDOVER_WARN)}</div>`;
+    if(hw.length)bh+=`<div style="margin-bottom:10px;padding:10px 12px;background:#fff3e0;border:1px solid #f0c27b;border-radius:7px;color:#a35a00;font-size:12.5px;line-height:1.5;"><strong>Approved, handover pending.</strong> Your leave (${hw.map(r=>esc(r.leaveType+(r.half?' · half day ('+(r.half==='first'?'first half':'second half')+')':''))+', '+fmt(r.startDate)+' to '+fmt(r.endDate)).join('; ')}) is approved by all approvers. The last step is the handover, which HR confirms ${psDaysTxt(PS().hoBefore)} before you go. Once confirmed, it turns green. ${esc(HANDOVER_WARN)}</div>`;
     if(hp.length)bh+=`<div style="margin-bottom:10px;padding:10px 12px;background:#fdecea;border:1px solid #e6b0aa;border-radius:7px;color:#c0392b;font-size:12.5px;line-height:1.5;"><strong>Handover needed now.</strong> Your approved leave (${hp.map(r=>esc(r.leaveType+(r.half?' · half day ('+(r.half==='first'?'first half':'second half')+')':''))+', '+fmt(r.startDate)+' to '+fmt(r.endDate)).join('; ')}) shows as <strong>Unauthorised / Incomplete</strong> because HR has not confirmed your handover and your leave starts within a week. ${esc(HANDOVER_WARN)}</div>`;
     if(hu.length)bh+=`<div style="margin-bottom:10px;padding:10px 12px;background:#fdecea;border:1px solid #e6b0aa;border-radius:7px;color:#c0392b;font-size:12.5px;line-height:1.5;"><strong>Marked as unpaid.</strong> HR has marked this leave as unpaid because the handover was not completed: ${hu.map(r=>fmt(r.startDate)+' to '+fmt(r.endDate)).join('; ')}.</div>`;
     bn.style.display=bh?'block':'none';bn.innerHTML=bh;
@@ -4728,7 +4736,42 @@ window.decideLeaveApproval=async function(key,role,approve){
   }
 };
 // ===== Leave advance-notice rule + HR handover confirmation (v39) =====
-// Notice needed by length of leave (calendar days): 1-3 -> 2 weeks, 4-10 -> 3 weeks, 11-22 -> 4 weeks, 23+ -> 3 months (changed 27 Nov 2026: was 21+).
+// ══ Dec 2026 (27b): PORTAL SETTINGS ══
+// Values HR used to change in the code now live in the database (portalSettings/values) and are edited on the
+// ⚙️ Portal Settings page. Only Dev sees and edits that page; Dev can give Darleendy or Mr. Cem "view" or "edit"
+// (portalSettings/access, which only Dev can change). The database rules enforce the same.
+// If a value is missing or blank, the portal uses the default below (the value that was in the code before).
+const PS_DEF={escHours:48,escTo:'Dev',nb1Max:3,nb1N:2,nb1U:'w',nb2Max:10,nb2N:3,nb2U:'w',nb3Max:22,nb3N:4,nb3U:'w',nb4N:3,nb4U:'m',strictAbove:10,
+  noNotice:'half,sick,emergency,compassion,maternity,paternity,wfh',neverBlock:'sick,maternity,emergency,hajj,umrah',hoOver:3,hoBefore:7,
+  probMonths:6,probWarn:30,uaAmber:3,uaRed:4,lqEmpDays:7,lqAdminDays:10,milestones:'5,10,15,20,25,30',backupDays:7};
+function PS(){const d=DB.portalSettings||{},o=Object.assign({},PS_DEF);
+  for(const k in PS_DEF){const v=d[k];if(v===undefined||v===null||v==='')continue;
+    if(typeof PS_DEF[k]==='number'){const n=Number(v);if(isFinite(n))o[k]=n;}else o[k]=String(v);}
+  return o;}
+function psList(s){return String(s||'').split(',').map(x=>x.trim()).filter(Boolean);}
+function psMilestones(){return psList(PS().milestones).map(Number).filter(n=>n>0);}
+function psUnitTxt(n,u){return n+' '+(u==='m'?(n===1?'month':'months'):u==='d'?(n===1?'day':'days'):(n===1?'week':'weeks'));}
+function psAdd(t,n,u){if(u==='m')t.setMonth(t.getMonth()+n);else t.setDate(t.getDate()+n*(u==='w'?7:1));return t;}
+function psDaysTxt(n){return n%7===0&&n>0?(n/7===1?'1 week':(n/7)+' weeks'):n+(n===1?' day':' days');}
+function lqEmpDays(){return PS().lqEmpDays;}
+function lqAdminDays(){return PS().lqAdminDays;}
+function bkDueDays(){return PS().backupDays;}
+// Flight allowance amount: one value, kept in Cost Settings (Total Cost Analysis) and shown on Portal Settings.
+// Past payments keep the amount recorded on them.
+function faAmt(){try{const n=Number((DB.costSettings||{}).flightAnnual);return n>0?n:1500;}catch(e){return 1500;}}
+function psAccessOf(u){return (DB.psAccess||{})[u]||'';}
+function psCanView(){return currentAdmin==='dev'||((currentAdmin==='darleendy'||currentAdmin==='cem')&&['view','edit'].includes(psAccessOf(currentAdmin)));}
+function psCanEdit(){return currentAdmin==='dev'||((currentAdmin==='darleendy'||currentAdmin==='cem')&&psAccessOf(currentAdmin)==='edit');}
+function psNavUpdate(){const ok=psCanView();['navSectionPS','navPortalSettings'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display=ok?'':'none';});
+  const pg=document.getElementById('page-psettings');if(pg&&pg.classList.contains('active')){if(ok)renderPSPage();else{pg.classList.remove('active');const d=document.getElementById('page-dashboard');if(d)d.classList.add('active');}}}
+// Fixed page texts that show a setting
+function psApplyTexts(){const S=PS();const put=(c,t)=>document.querySelectorAll('.'+c).forEach(e=>e.textContent=t);
+  put('psEscH',S.escHours);put('psEscTo',S.escTo);put('psHoOver',S.hoOver);put('psHoBefore',psDaysTxt(S.hoBefore));
+  put('psUaO',S.uaAmber>2?'1-'+(S.uaAmber-1):'1');put('psUaA',S.uaRed-S.uaAmber>1?S.uaAmber+'-'+(S.uaRed-1):String(S.uaAmber));put('psUaR',S.uaRed);}
+function psRefresh(){psApplyTexts();const pg=document.getElementById('page-psettings');if(pg&&pg.classList.contains('active'))renderPSPage();
+  try{if(typeof renderHRReviewQueue==='function')renderHRReviewQueue();}catch(e){}}
+
+// Notice needed by length of leave (calendar days) — now from Portal Settings (defaults: 1-3 -> 2 weeks, 4-10 -> 3 weeks, 11-22 -> 4 weeks, 23+ -> 3 months (changed 27 Nov 2026: was 21+).
 // Over 10 days the rule is HARD (employee cannot submit; HR can submit an exception). Up to 10 days it is a warning only.
 // Handover: any approved leave of more than 3 days needs HR (Dev/Darleendy) to confirm the handover.
 // Leaves that ended before LEAVE_RULE_FROM are left exactly as they were.
@@ -4739,19 +4782,18 @@ function lnToday(ts){const x=ts?new Date(ts):new Date();return new Date(x.getFul
 function leaveNoticeRule(days){
   days=Number(days)||0;
   if(days<=0)return null;
-  if(days<=3)return{label:'2 weeks',earliest:t=>{t.setDate(t.getDate()+14);return t;}};
-  if(days<=10)return{label:'3 weeks',earliest:t=>{t.setDate(t.getDate()+21);return t;}};
-  if(days<=22)return{label:'4 weeks',earliest:t=>{t.setDate(t.getDate()+28);return t;}};
-  return{label:'3 months',earliest:t=>{t.setMonth(t.getMonth()+3);return t;}};
+  const S=PS(),B=[[S.nb1Max,S.nb1N,S.nb1U],[S.nb2Max,S.nb2N,S.nb2U],[S.nb3Max,S.nb3N,S.nb3U],[Infinity,S.nb4N,S.nb4U]];
+  const x=B.find(b=>days<=b[0]);
+  return{label:psUnitTxt(x[1],x[2]),earliest:t=>psAdd(t,x[1],x[2])};
 }
 function leaveNoticeCheck(type,startStr,days,refTs){
   const rule=leaveNoticeRule(days),start=lnParse(startStr);
   if(!rule||!start)return null;
   const today=lnToday(refTs),earliest=rule.earliest(new Date(today));
   const met=start>=earliest;
-  const planned=!['half','sick','emergency','compassion','maternity','paternity','wfh'].includes(leaveKind(type));
-  const hardExempt=['sick','maternity','emergency','hajj','umrah'].includes(leaveKind(type));
-  return{rule,earliest,met,days:Number(days),given:Math.round((start-today)/86400000),hard:!met&&days>10&&!hardExempt,advisory:!met&&days<=10&&planned};
+  const S=PS(),planned=!psList(S.noNotice).includes(leaveKind(type));
+  const hardExempt=psList(S.neverBlock).includes(leaveKind(type));
+  return{rule,earliest,met,days:Number(days),given:Math.round((start-today)/86400000),hard:!met&&days>S.strictAbove&&!hardExempt,advisory:!met&&days<=S.strictAbove&&planned};
 }
 function lnDaysTxt(n){return n+(n===1?' day':' days');}
 function lnBoxHtml(nc,days){
@@ -4764,7 +4806,7 @@ function lnBoxHtml(nc,days){
     h='⚠ <strong>HR notice:</strong> leave of '+lnDaysTxt(nc.days)+' needs '+need+'. '+gave+' You can still submit, but this is short notice and HR may not approve it.';}
   else if(nc.met){h='✓ Company rule: leave of '+lnDaysTxt(nc.days)+' needs '+nc.rule.label+' advance notice. Your notice meets this.';}
   else {bg='#f5f5f5';bd='#ddd';col='#555';h='Company rule: leave of '+lnDaysTxt(nc.days)+' normally needs '+nc.rule.label+' advance notice (not applied to this type of leave).';}
-  if(days>3)h+='<br>🤝 <strong>Handover:</strong> leave of more than 3 days needs a handover confirmed by HR about 1 week before you go. Once all approvals are done it shows <strong style="color:#a35a00;">Approved, handover pending</strong> (amber) and turns green when HR confirms. If it is still not confirmed 1 week before you go, it turns <strong style="color:#c0392b;">Unauthorised / Incomplete</strong> (red) and '+HANDOVER_WARN.charAt(0).toLowerCase()+HANDOVER_WARN.slice(1);
+  if(days>PS().hoOver)h+='<br>🤝 <strong>Handover:</strong> leave of more than '+PS().hoOver+' days needs a handover confirmed by HR '+psDaysTxt(PS().hoBefore)+' before you go. Once all approvals are done it shows <strong style="color:#a35a00;">Approved, handover pending</strong> (amber) and turns green when HR confirms. If it is still not confirmed '+psDaysTxt(PS().hoBefore)+' before you go, it turns <strong style="color:#c0392b;">Unauthorised / Incomplete</strong> (red) and '+HANDOVER_WARN.charAt(0).toLowerCase()+HANDOVER_WARN.slice(1);
   return{bg,bd,col,h};
 }
 window.updateLeaveNoticeBox=function(type,from,days){
@@ -4788,11 +4830,11 @@ function hrNoticeFlag(r){
   return'';
 }
 // ----- Handover helpers -----
-function handoverApplies(r){return !!r&&r.stage==='Completed'&&r.status==='Approved'&&reqDays(r)>3&&String(r.endDate||'')>=LEAVE_RULE_FROM;}
+function handoverApplies(r){return !!r&&r.stage==='Completed'&&r.status==='Approved'&&reqDays(r)>PS().hoOver&&String(r.endDate||'')>=LEAVE_RULE_FROM;}
 function handoverState(r){return r.markedUnpaid?'unpaid':(r.handoverApprovedAt?'done':'pending');}
 // pending splits into 'waiting' (amber, before the due date) and 'overdue' (red, from 1 week before the leave starts)
 function handoverLevel(r){const st=handoverState(r);if(st!=='pending')return st;const d=handoverDue(r);return(d&&d<=lnToday())?'overdue':'waiting';}
-function handoverDue(r){const s=lnParse(r.startDate);if(!s)return null;s.setDate(s.getDate()-7);return s;}
+function handoverDue(r){const s=lnParse(r.startDate);if(!s)return null;s.setDate(s.getDate()-PS().hoBefore);return s;}
 window.renderHandoverTable=function(canAct){
   const body=document.getElementById('handoverBody');if(!body)return;
   const today=lnToday(),cutoff=new Date(today);cutoff.setDate(cutoff.getDate()-30);
@@ -4807,7 +4849,7 @@ window.renderHandoverTable=function(canAct){
     else{stTxt=overdue?'<span style="color:#c0392b;font-weight:700;">Unauthorised / Incomplete</span><br><span style="color:#c0392b;font-size:11px;font-weight:700;">⚠ OVERDUE: due '+dueTxt+'</span>':'<span style="color:#a35a00;font-weight:700;">Approved, handover pending</span>';
       if(canAct)act='<button class="btn btn-sm btn-primary" onclick="confirmLeaveHandover(\''+k+'\')">✓ Confirm handover</button> <button class="btn btn-sm" style="background:#e67e22;color:#fff;" title="Change this leave to unpaid leave" onclick="markLeaveUnpaid(\''+k+'\')">Mark unpaid</button> <button class="btn btn-sm btn-danger" title="Reject: cancel this approved leave" onclick="openAdjustLeave(\''+k+'\')">Reject / Cancel</button>';}
     return'<tr style="'+(st==='pending'&&overdue?'background:#fdecea;':'')+'"><td><strong>'+esc(r.empName)+'</strong></td><td>'+esc(r.leaveType+(r.half?' · half day ('+(r.half==='first'?'first half':'second half')+')':''))+(r.originalLeaveType?'<br><span style="font-size:10.5px;color:#888;">was '+esc(r.originalLeaveType)+'</span>':'')+'</td><td>'+fmt(r.startDate)+' – '+fmt(r.endDate)+'</td><td>'+esc(reqDays(r))+'</td><td style="font-size:12px;">'+esc(r.relieverName||'—')+'</td><td>'+dueTxt+'</td><td>'+stTxt+'</td><td>'+act+'</td></tr>';
-  }).join(''):'<tr><td colspan="8"><div class="empty-state"><p>No approved leave of more than 3 days waiting for handover. Confirmed handovers and leave marked unpaid are in Full History below.</p></div></td></tr>';
+  }).join(''):'<tr><td colspan="8"><div class="empty-state"><p>No approved leave of more than '+PS().hoOver+' days waiting for handover. Confirmed handovers and leave marked unpaid are in Full History below.</p></div></td></tr>';
 };
 window.confirmLeaveHandover=function(key){
   if(currentRole!=='admin')return;
@@ -4985,7 +5027,7 @@ window.submitLeaveRequest=async function(){
   if(!e.lineManagerKey){alert('Your Line Manager has not been set up yet in the system. Please ask HR to configure it before your request can be reviewed. It will still be submitted.');}
   try{await set(push(ref(db,'leaveRequests')),record);}catch(err){const c=(err&&err.code)||(err&&err.message)||'unknown error';alert('Your request could not be sent ('+c+').'+(/permission/i.test(c)?'\n\nThe portal settings were updated recently: please tell HR (message: permission denied).':'\n\nPlease check your internet connection and try again.'));return;}
   closeModal('leaveReqModal');
-  alert('Your leave request has been submitted for review.'+(totalDays>3?'\n\nBecause this leave is more than 3 days, HR must also confirm your handover about 1 week before you go. Once approved, the status shows amber (handover pending) and turns green when HR confirms. If it is still unconfirmed 1 week before you go, it turns red (Unauthorised / Incomplete).':''));
+  alert('Your leave request has been submitted for review.'+(totalDays>PS().hoOver?'\n\nBecause this leave is more than '+PS().hoOver+' days, HR must also confirm your handover '+psDaysTxt(PS().hoBefore)+' before you go. Once approved, the status shows amber (handover pending) and turns green when HR confirms. If it is still unconfirmed '+psDaysTxt(PS().hoBefore)+' before you go, it turns red (Unauthorised / Incomplete).':''));
 };
 
 function applyPROMode(){
@@ -5036,7 +5078,7 @@ function applyPROFieldLock(){
 
 function getAnniversaries(){
   const now=new Date();const emps=Object.values(DB.employees).filter(e=>e.status!=='Inactive');
-  const milestones=[5,10,15,20,25,30];
+  const milestones=psMilestones();
   const results=[];
   emps.forEach(e=>{
     if(!e.join)return;
@@ -5084,7 +5126,7 @@ function parseEmpSelect(val){
 // Downloads one file with all portal data. Optional password: the file is locked with AES-256 in this
 // browser, so the password never leaves the computer. Nothing here changes any portal data.
 const BACKUP_NODES=['employees','leave','leaveAdjustments','salary','loans','repayments','assets','flightAllowance','leavers','docHistory','holidays','announcements','policies','audit','leaveRequests','ceoMessage','orgChart','pendingHires','finalSettlements','staffMap','compLeave','acks','checklists','checklistTemplates','botUnanswered','costEntries','costSettings','letterRequests','letterLog','policyFiles'];
-const BACKUP_DUE_DAYS=7;
+// Backup reminder: Portal Settings (bkDueDays())
 let _backupLast=null,_backupRulesOk=true,_backupBusy=false,_bkUnlocked=null,_bkUnlockedName='';
 function bkLocalLast(){try{return JSON.parse(localStorage.getItem('ckhr_last_backup')||'null');}catch(e){return null;}}
 function bkLastRecord(){const a=_backupLast,b=bkLocalLast();if(a&&b)return String(a.at||'')>=String(b.at||'')?a:b;return a||b;}
@@ -5095,7 +5137,7 @@ function renderBackupBanner(){
   const el=document.getElementById('backupBanner');if(!el)return;
   if(currentRole!=='admin'){el.innerHTML='';return;}
   const rec=bkLastRecord(),days=bkDaysAgo(rec);
-  if(rec&&days!==null&&days<BACKUP_DUE_DAYS){el.innerHTML='';return;}
+  if(rec&&days!==null&&days<bkDueDays()){el.innerHTML='';return;}
   const late=(days===null)||days>=14;
   const msg=(days===null)?'No backup has been recorded yet. Please take one now.':'Weekly backup is due. The last backup was '+days+' day'+(days===1?'':'s')+' ago ('+bkWhen(rec.at)+').';
   el.innerHTML='<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:11px 15px;margin-bottom:14px;border-radius:9px;font-size:13.5px;'+(late?'background:#fce4e4;color:#a02020;border:1px solid #ef9a9a;':'background:#fff4dc;color:#7a5a00;border:1px solid #f0d28a;')+'"><span style="flex:1;min-width:200px;">💾 '+msg+'</span><button class="btn btn-primary" style="padding:6px 14px;" onclick="showPage(\'backup\',document.getElementById(\'navBackup\'))">Open Data Backup</button></div>';
@@ -5107,9 +5149,9 @@ function renderBackupPage(){
   let html;
   if(!rec||days===null){html='<b>No backup recorded yet.</b> Take the first one below.';}
   else{
-    const due=days>=BACKUP_DUE_DAYS;
+    const due=days>=bkDueDays();
     html='<b>Last backup:</b> '+bkWhen(rec.at)+(rec.by?' by '+bkEsc(rec.by):'')+' · '+(rec.encrypted?'password-protected':'<span style="color:#a02020;">not password-protected</span>')+(rec.kb?' · about '+bkEsc(rec.kb)+' KB':'')+'<br>'
-      +'<b style="color:'+(due?'#a02020':'#1A7A6E')+';">'+(due?'Backup is due ('+days+' days ago).':(days===0?'Done today.':days+' day'+(days===1?'':'s')+' ago. Next one is due within '+(BACKUP_DUE_DAYS-days)+' day'+((BACKUP_DUE_DAYS-days)===1?'':'s')+'.'))+'</b>';
+      +'<b style="color:'+(due?'#a02020':'#1A7A6E')+';">'+(due?'Backup is due ('+days+' days ago).':(days===0?'Done today.':days+' day'+(days===1?'':'s')+' ago. Next one is due within '+(bkDueDays()-days)+' day'+((bkDueDays()-days)===1?'':'s')+'.'))+'</b>';
   }
   if(!_backupRulesOk&&currentRole==='admin')html+='<br><span style="font-size:12px;color:#7a5a00;">The shared backup record could not be loaded, so this reminder only reflects backups taken on this computer.</span>';
   el.innerHTML=html;
@@ -5568,7 +5610,7 @@ function greetBuild(){
   let exp=0;act.forEach(e=>['passExp','visaExp','eidExp','labExp'].forEach(f=>{if(e[f]){const d=new Date(e[f]);if(d>=now&&d<=in30)exp++;}}));
   const md=today.slice(5);
   const bdays=act.filter(e=>e.dob&&String(e.dob).slice(5,10)===md).map(e=>e.name);
-  const bk=bkLastRecord(),bd=bkDaysAgo(bk),backupDue=(bd===null)||bd>=BACKUP_DUE_DAYS;
+  const bk=bkLastRecord(),bd=bkDaysAgo(bk),backupDue=(bd===null)||bd>=bkDueDays();
   const n=(c,one,many)=>c+' '+(c===1?one:many);
   const lines=[],say=[];
   if(offNow.length){lines.push('👥 '+n(offNow.length,'person is','people are')+' on leave today.');say.push(offNow.length===1?'One person is on leave today.':offNow.length+' people are on leave today.');}
@@ -5674,7 +5716,7 @@ function briefRequestText(key,r){
   }
   if(!r.lineManagerKey)parts.push('This employee has no line manager on record. You will need to set one before you can forward the request.');
   const hrs=(Date.now()-(r.submittedAt||Date.now()))/3600000;
-  if(hrs>48)parts.push('It has been waiting for more than 2 days.');
+  if(hrs>PS().escHours)parts.push('It has been waiting for more than '+PS().escHours+' hours.');
   if(advice)parts.push(advice+' This is advice only. The decision is yours.');
   return parts.join(' ');
 }
@@ -6783,7 +6825,7 @@ function wkData(){const [ws,we,lbl]=wkRange();const E=Object.entries(DB.employee
  // documents expired or expiring in the next 30 days (active staff)
  const docs=[];A.forEach(([k,e])=>[['passExp','Passport'],['visaExp','Visa'],['eidExp','Emirates ID'],['labExp','Labour card']].forEach(([f,l])=>{if(!e[f])return;const dl=daysLeft(e[f]);if(dl!=null&&dl<=30){const s=docStOf(k,l==='Labour card'?'Labour Card':l);if(s&&s.st==='done')return;docs.push({k,name:e.name,dept:e.dept||'',doc:l,exp:e[f],dl,st:s})}}));docs.sort((a,b)=>a.dl-b.dl);
  // probation (6 months after joining) ending in the next 30 days
- const prob=A.map(([k,e])=>e).filter(e=>e.join).map(e=>{const p=cmDate(e.join);p.setMonth(p.getMonth()+6);return {name:e.name,dept:e.dept||'',join:e.join,end:localDateStr(p)}}).filter(x=>x.end>=localDateStr(new Date())&&x.end<=wkAdd(localDateStr(new Date()),30)).sort((a,b)=>a.end<b.end?-1:1);
+ const prob=A.map(([k,e])=>e).filter(e=>e.join).map(e=>{const p=cmDate(e.join);p.setMonth(p.getMonth()+PS().probMonths);return {name:e.name,dept:e.dept||'',join:e.join,end:localDateStr(p)}}).filter(x=>x.end>=localDateStr(new Date())&&x.end<=wkAdd(localDateStr(new Date()),PS().probWarn)).sort((a,b)=>a.end<b.end?-1:1);
  // records to complete
  const miss={join:cnt(A,e=>!e.join),basic:cnt(A,e=>!smNum(e.basicSalary)),visa:cnt(A,e=>!e.visaExp&&!isUAENational(e)),eid:cnt(A,e=>!e.eidExp),lm:cnt(A,e=>!e.lineManagerKey&&lpGradeOf(e)==='White Collar')};
  const annualDays=lv.filter(r=>r.annual).reduce((a,r)=>a+r.days,0);
@@ -6815,7 +6857,7 @@ function wkFlights(){const now=new Date(),y=now.getFullYear(),mo=now.getMonth(),
   M.forEach((ym,ix)=>{if(e.join.slice(5,7)!==ym.slice(5,7))return;const ad=new Date(parseInt(ym.slice(0,4)),parseInt(ym.slice(5,7))-1,parseInt(e.join.slice(8,10)));const ann=localDateStr(ad);if(ann.slice(0,7)!==ym)return;
    if((ad-cmDate(e.join))/(365.25*864e5)<0.999)return; // first anniversary not reached
    const pays=Object.values(DB.flightAllowance||{}).filter(p=>p&&normName(p.empName)===normName(e.name)).sort((a_,b_)=>(b_.paidDate||'')>(a_.paidDate||'')?1:-1);const prevAnn=wkAdd(ann,-365);
-   const paid=pays.find(p=>(p.paidDate||'')>=wkAdd(ann,-45));const last=pays[0]||null;const amt=last?parseFloat(last.amount||1500):1500;
+   const paid=pays.find(p=>(p.paidDate||'')>=wkAdd(ann,-45));const last=pays[0]||null;const amt=last?parseFloat(last.amount||1500):faAmt();
    const leaving=!!(e.exitDate&&e.exitDate<=ann);const late=!paid&&ann<t0;
    R.push({name:e.name,dept:e.dept||'',co:/building/i.test(e.entity||'')?'CKC':'CK',join:e.join,due:ann,amt,last:last?last.paidDate:'Never',paid:paid?paid.paidDate:'',when:ix===0?'this':'next',late,lateDays:late?Math.round((cmDate(t0)-ad)/864e5):0,leaving,cat:lpGradeOf(e)})})});
  const PA=wkPayAir(M[0]);const byId={},byNm={};Object.values(DB.employees||{}).forEach(e=>{if(e&&e.empId)byId[String(e.empId).toUpperCase()]=e;if(e&&e.name)byNm[normName(e.name)]=e});
@@ -6847,7 +6889,7 @@ function renderWeeklyPage(){const el=document.getElementById('wkBody');if(!el)re
  const card=(l,n,s,c)=>`<div class="wk-k" style="border-top-color:${c||'#1C3557'}"><div class="wk-kl">${l}</div><div class="wk-kn" style="color:${c||'#1C3557'}">${n}</div><div class="wk-ks">${s||''}</div></div>`;
  const tbl=(h,rows,empty)=>rows.length?`<div style="overflow-x:auto"><table class="wk-t"><thead><tr>${h.map(x=>'<th>'+x+'</th>').join('')}</tr></thead><tbody>${rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`:`<p class="wk-empty">${empty}</p>`;
  let n=0;const sec=(t,sub,body,act)=>`<section class="wk-s"><div class="wk-sh"><span class="wk-n">${++n}</span><div><h3>${t}</h3>${sub?`<div class="wk-sub">${sub}</div>`:''}</div>${act?`<span class="wk-act">${act}</span>`:''}</div>${body}</section>`;
- const actions=[];D.pend.forEach(r=>actions.push(r.name+': leave request ('+r.type+', '+fmt(r.from)+' to '+fmt(r.to)+') waiting for approval'+(r.days!=null?' for '+r.days+' days':'')+'  [action: '+r.who+' to approve]'));Object.values(DB.compRequests||{}).filter(r=>r&&r.status==='Pending').forEach(r=>{const dd=r.submittedAt?Math.floor((Date.now()-r.submittedAt)/864e5):null;actions.push(r.empName+': compensatory leave '+(r.kind==='taken'?'time off':'claim')+' ('+crUnit(r.unit)[1]+' on '+fmt(r.date)+') waiting for approval'+(dd!=null?' for '+dd+' days':'')+'  [action: '+(r.lineManagerName||'line manager')+' (line manager) to approve]')});{const G={};D.docs.forEach(x=>{const s=(x.st&&x.st.st)||'';(G[s]=G[s]||[]).push(x)});Object.entries(G).forEach(([s,L])=>{const n=L.filter(x=>x.dl<0).length;actions.push(L.length+' document'+(L.length>1?'s':'')+' '+(n?'expired or ':'')+'expiring within 30 days - '+docStLabel(s)+' ('+L.slice(0,4).map(x=>x.name+' '+x.doc).join(', ')+(L.length>4?' +'+(L.length-4):'')+')  [action: '+docWho(s)+']')})}D.leaving.forEach(l=>{if(l.loan>0)actions.push(l.name+': loan AED '+Math.round(l.loan).toLocaleString('en-US')+' outstanding  [action: HR to deduct in the final settlement]');if(l.assets.length)actions.push(l.name+': '+l.assets.length+' company asset'+(l.assets.length>1?'s':'')+' to return  [action: employee to return, HR / IT to collect]');if(l.flight.cyclePaid===false)actions.push(l.name+': flight allowance for the current cycle not paid  [action: HR to settle in the final settlement]');actions.push(l.fs?l.name+': final settlement prepared (net '+wkA(l.fs.netPay)+'), '+(l.days<0?'left '+fmt(l.exit):'leaves '+fmt(l.exit)+' ('+l.days+' days)')+'  [action: Finance to pay on exit, after HR / Mr. Cem approval]':l.name+': final settlement not prepared yet, '+(l.days<0?'left '+fmt(l.exit):'leaves '+fmt(l.exit)+' ('+l.days+' days)')+(l.loan>0||l.assets.length||l.flight.cyclePaid===false?'':' - no loan, no assets, flight allowance paid')+'  [action: HR to prepare before '+fmt(l.exit)+']')});{const U_=(wkFlights().R||[]).filter(x=>x.uae);U_.forEach(x=>actions.push(x.name+': air ticket '+wkA(x.payroll)+' in this month\'s payroll, but flight allowance is not applicable to UAE nationals  [action: HR to remove it from the payroll]'))}if(D.prob.length)actions.push(D.prob.length+' probation period'+(D.prob.length>1?'s':'')+' ending in 30 days  [action: line manager to confirm, HR to issue the letter]');{const FL=wkFlights();const a=FL.R.filter(x=>x.when==='this'&&!x.leaving&&!x.paid&&!x.payroll);if(a.length)actions.push(a.length+' flight allowance'+(a.length>1?'s':'')+' due this month, not in the payroll and not paid'+(a.filter(x=>x.late).length?' ('+a.filter(x=>x.late).length+' already past the date)':'')+': '+a.map(x=>x.name+' '+fmt(x.due)).slice(0,5).join(', ')+(a.length>5?' +'+(a.length-5):'')+', total '+wkA(FL.t1)+'  [action: HR to process in payroll, Finance to pay]')}
+ const actions=[];D.pend.forEach(r=>actions.push(r.name+': leave request ('+r.type+', '+fmt(r.from)+' to '+fmt(r.to)+') waiting for approval'+(r.days!=null?' for '+r.days+' days':'')+'  [action: '+r.who+' to approve]'));Object.values(DB.compRequests||{}).filter(r=>r&&r.status==='Pending').forEach(r=>{const dd=r.submittedAt?Math.floor((Date.now()-r.submittedAt)/864e5):null;actions.push(r.empName+': compensatory leave '+(r.kind==='taken'?'time off':'claim')+' ('+crUnit(r.unit)[1]+' on '+fmt(r.date)+') waiting for approval'+(dd!=null?' for '+dd+' days':'')+'  [action: '+(r.lineManagerName||'line manager')+' (line manager) to approve]')});{const G={};D.docs.forEach(x=>{const s=(x.st&&x.st.st)||'';(G[s]=G[s]||[]).push(x)});Object.entries(G).forEach(([s,L])=>{const n=L.filter(x=>x.dl<0).length;actions.push(L.length+' document'+(L.length>1?'s':'')+' '+(n?'expired or ':'')+'expiring within 30 days - '+docStLabel(s)+' ('+L.slice(0,4).map(x=>x.name+' '+x.doc).join(', ')+(L.length>4?' +'+(L.length-4):'')+')  [action: '+docWho(s)+']')})}D.leaving.forEach(l=>{if(l.loan>0)actions.push(l.name+': loan AED '+Math.round(l.loan).toLocaleString('en-US')+' outstanding  [action: HR to deduct in the final settlement]');if(l.assets.length)actions.push(l.name+': '+l.assets.length+' company asset'+(l.assets.length>1?'s':'')+' to return  [action: employee to return, HR / IT to collect]');if(l.flight.cyclePaid===false)actions.push(l.name+': flight allowance for the current cycle not paid  [action: HR to settle in the final settlement]');actions.push(l.fs?l.name+': final settlement prepared (net '+wkA(l.fs.netPay)+'), '+(l.days<0?'left '+fmt(l.exit):'leaves '+fmt(l.exit)+' ('+l.days+' days)')+'  [action: Finance to pay on exit, after HR / Mr. Cem approval]':l.name+': final settlement not prepared yet, '+(l.days<0?'left '+fmt(l.exit):'leaves '+fmt(l.exit)+' ('+l.days+' days)')+(l.loan>0||l.assets.length||l.flight.cyclePaid===false?'':' - no loan, no assets, flight allowance paid')+'  [action: HR to prepare before '+fmt(l.exit)+']')});{const U_=(wkFlights().R||[]).filter(x=>x.uae);U_.forEach(x=>actions.push(x.name+': air ticket '+wkA(x.payroll)+' in this month\'s payroll, but flight allowance is not applicable to UAE nationals  [action: HR to remove it from the payroll]'))}if(D.prob.length)actions.push(D.prob.length+' probation period'+(D.prob.length>1?'s':'')+' ending in '+PS().probWarn+' days  [action: line manager to confirm, HR to issue the letter]');{const FL=wkFlights();const a=FL.R.filter(x=>x.when==='this'&&!x.leaving&&!x.paid&&!x.payroll);if(a.length)actions.push(a.length+' flight allowance'+(a.length>1?'s':'')+' due this month, not in the payroll and not paid'+(a.filter(x=>x.late).length?' ('+a.filter(x=>x.late).length+' already past the date)':'')+': '+a.map(x=>x.name+' '+fmt(x.due)).slice(0,5).join(', ')+(a.length>5?' +'+(a.length-5):'')+', total '+wkA(FL.t1)+'  [action: HR to process in payroll, Finance to pay]')}
  el.innerHTML=`<div class="wk-head"><div><div class="wk-eye">WEEKLY HR REPORT</div><div class="wk-title">${esc(D.lbl)}: ${fmt(D.ws)} to ${fmt(D.we)}</div><div class="wk-sub">CK Architecture Interiors · CKC Building Contracting · prepared by HR</div></div></div>
  <div class="wk-ks-row">${card('Headcount',D.head.total,(net?(net>0?'+':'')+net+' this week':'no change')+' · CK '+D.head.ck+' · CKC '+D.head.ckc)+card('Joined / left',D.joiners.length+' / '+D.leavers.length,'this week','#1D6B4F')+card('Leaving soon',D.leaving.filter(l=>l.days>=0).length,'exit date in the next 90 days',D.leaving.length?'#8A5300':'#1D6B4F')+card('On leave this week',new Set(D.lv.map(r=>r.name)).size,D.annualDays+' annual leave days')+card('Requests waiting',D.pend.length,D.pend.length?'with '+[...new Set(D.pend.map(r=>r.who.replace(/ \(.*\)$/,'')))].join(', '):'none',D.pend.length?'#C0392B':'#1D6B4F')+card('Documents',ex+' / '+(D.docs.length-ex),'expired / due in 30 days',ex?'#C0392B':D.docs.length?'#8A5300':'#1D6B4F')}</div>`
  +sec('Action needed','What HR or management should act on this week',actions.length?`<table class="wk-t wk-act"><thead><tr><th style="width:34px">#</th><th>What</th><th style="width:34%">Who acts</th></tr></thead><tbody>${actions.map((a,i)=>{const [w,h]=wkSplit(a);const k=w.indexOf(':');return `<tr><td class="wk-an">${i+1}</td><td>${k>0?'<b>'+esc(w.slice(0,k))+'</b>'+esc(w.slice(k)):esc(w)}</td><td><span class="wk-who2">${esc(h||'—')}</span></td></tr>`}).join('')}</tbody></table>`:'<p class="wk-empty">Nothing needs action this week.</p>')
@@ -6864,7 +6906,7 @@ function renderWeeklyPage(){const el=document.getElementById('wkBody');if(!el)re
  +sec('Leave','On leave this week by white collar and labour, starting next week, and requests waiting',`${(()=>{const LB=wkLeaveBreak(D);const tot=k=>LB['White Collar'][k]+LB['Labour'][k];return `<table class="wk-t" style="margin-bottom:8px"><thead><tr><th>This week</th><th class="r">People on leave</th><th class="r">Annual leave days</th><th class="r">Sick leave days</th><th class="r">Other leave days</th></tr></thead><tbody>${['White Collar','Labour'].map(c=>`<tr><td><b>${c==='Labour'?'Labour (blue collar)':c}</b></td><td class="r">${LB[c].p.size}</td><td class="r">${LB[c].al}</td><td class="r">${LB[c].sl}</td><td class="r">${LB[c].ot}</td></tr>`).join('')}<tr class="wk-tot"><td><b>Total</b></td><td class="r"><b>${LB['White Collar'].p.size+LB['Labour'].p.size}</b></td><td class="r"><b>${tot('al')}</b></td><td class="r"><b>${tot('sl')}</b></td><td class="r"><b>${tot('ot')}</b></td></tr></tbody></table>`})()}${['White Collar','Labour'].map(c=>{const L=D.lv.filter(r=>(r.cat==='White Collar'?'White Collar':'Labour')===c);return `<div class="wk-h4">On leave this week: ${c==='Labour'?'labour (blue collar)':'white collar'} (${new Set(L.map(r=>r.name)).size})</div>`+tbl(['Name','Department','Company','Type','From','To','Days this week','Back on'],L.sort((a,b)=>(a.dept||'').localeCompare(b.dept||'')||a.name.localeCompare(b.name)).map(r=>[esc(r.name),esc(r.dept),r.co,esc(r.type),fmt(r.from),fmt(r.to),r.days,r.back?fmt(r.back):'—']),'None.')}).join('')}<div class="wk-h4">Starting next week</div>${tbl(['Name','Department','Type','From','To','Back on'],D.nx.map(r=>[esc(r.name),esc(r.dept),esc(r.type),fmt(r.from),fmt(r.to),r.back?fmt(r.back):'—']),'No leave starting next week.')}<div class="wk-h4">Requests waiting for approval</div>${tbl(['Name','Type','Dates','Waiting with (who must act)','Days waiting'],D.pend.map(r=>[esc(r.name),esc(r.type),fmt(r.from)+' – '+fmt(r.to),'<b>'+esc(r.who)+'</b>',r.days==null?'—':(r.days>7?'<b style="color:#C0392B">'+r.days+'</b>':r.days)]),'No requests waiting.')}${D.compT.length||D.compE.length?`<div class="wk-h4">Compensatory leave</div>${tbl(['Name','Type','Date','Hours'],D.compT.map(c=>[esc(c.empName||''),'Taken',fmt(c.date),c.hours||'']).concat(D.compE.map(c=>[esc(c.empName||''),'Earned',fmt(c.date),c.hours||''])),'')}`:''}`)
  +(()=>{const FL=wkFlights();const mN=s=>new Date(s+'-01T00:00:00').toLocaleDateString('en-GB',{month:'long',year:'numeric'});return sec('Flight allowance due','This month: everyone with an air ticket in this month\'s payroll, plus everyone whose joining anniversary falls this month and is not in the payroll or paid. Next month: anniversaries. Amount = payroll amount, or the last payment (AED 1,500 if never paid).',`<div class="wk-miss" style="margin-bottom:8px"><span class="g" style="background:#E5F4EE;color:#1D6B4F">${FL.PA?`<b>${FL.PA.length}</b> air tickets in the ${mN(FL.m1)} payroll · ${wkA(FL.payTot)}`:`${mN(FL.m1)} payroll not uploaded yet`}</span><span class="a"><b>${FL.R.filter(x=>x.when==='this'&&!x.paid&&!x.payroll&&!x.leaving).length}</b> due in ${mN(FL.m1)} and not in payroll or paid · ${wkA(FL.t1)}</span><span class="n" style="background:#EEF2F7;color:#1C3557"><b>${FL.R.filter(x=>x.when==='next').length}</b> in ${mN(FL.m2)} · to pay ${wkA(FL.t2)}</span></div>`+tbl(['Name','Department','Company','Joined','Due on','Amount','Last paid','Status'],FL.R.map(x=>[esc(x.name)+(x.leaving?' <span class="wk-pill r">leaving before due</span>':''),esc(x.dept),x.co,fmt(x.join),(x.due?'<b>'+fmt(x.due)+'</b>':'—'),wkA(x.amt),x.last&&x.last!=='Never'?fmt(x.last):(x.extra?'—':'never'),x.uae?'<span class="wk-pill r">UAE national · not applicable · in '+mN(FL.m1)+' payroll ('+wkA(x.payroll)+'), please check</span>':x.payroll?'<span class="wk-pill g">in '+mN(FL.m1)+' payroll · '+wkA(x.payroll)+'</span>'+(x.extra?'<div class="wk-mut">not on its anniversary month</div>':''):x.paid?'<span class="wk-pill g">paid '+fmt(x.paid)+'</span>':x.late?'<span class="wk-pill r">not paid · '+x.lateDays+' days past</span>':x.when==='this'?'<span class="wk-pill a">due this month</span>':'<span class="wk-pill" style="background:#EEF2F7;color:#1C3557">due next month</span>']),'No flight allowance due this month or next month.'))})()
  +(()=>{const LN=wkLoans();const out=LN.reduce((s,x)=>s+x.out,0);return sec('Loans','Active loans and loans given in the last month; staff leaving first',LN.length?`<p class="wk-sub" style="margin:0 0 6px">${LN.filter(x=>x.out>0).length} loans outstanding · total <b>${wkA(out)}</b> · monthly deductions ${wkA(LN.filter(x=>x.out>0).reduce((s,x)=>s+x.mon,0))}</p>`+tbl(['Employee','Loan','Approved','Monthly deduction','Repaid','Outstanding','Status'],LN.map(x=>[esc(x.name)+(x.leaving?' <span class="wk-pill a">leaving</span>':'')+(x.left?' <span class="wk-pill r">left</span>':''),wkA(x.amt),x.date?fmt(x.date):'—',x.mon?wkA(x.mon):'—',wkA(x.paid),x.out>0?'<b>'+wkA(x.out)+'</b>':'—','<span class="wk-pill '+(x.out<=0?'g':x.leaving||x.left?'r':'a')+'">'+esc(x.st)+'</span>']),''):'<p class="wk-empty">No active loans.</p>')})()
- +sec('Documents and probation','Expired or expiring within 30 days, with the renewal status kept by the PRO (Expiry Alerts › Update); probation ending within 30 days (line manager to confirm, HR to issue the letter)',`${tbl(['Name','Department','Document','Expiry','Days left','Renewal status','Who acts'],D.docs.map(x=>[esc(x.name),esc(x.dept),x.doc,fmt(x.exp),'<b style="color:'+(x.dl<0?'#C0392B':'#8A5300')+'">'+(x.dl<0?'expired '+(-x.dl)+' days ago':x.dl)+'</b>',docChip(x.st),'<span class="wk-who2">'+esc(docWho(x.st&&x.st.st))+'</span>']),'No document expiring in the next 30 days.')}<div class="wk-h4">Probation ending</div>${tbl(['Name','Department','Joined','Probation ends (6 months)'],D.prob.map(x=>[esc(x.name),esc(x.dept),fmt(x.join),fmt(x.end)]),'No probation ending in the next 30 days.')}`)
+ +sec('Documents and probation','Expired or expiring within 30 days, with the renewal status kept by the PRO (Expiry Alerts › Update); probation ending within '+PS().probWarn+' days (line manager to confirm, HR to issue the letter)',`${tbl(['Name','Department','Document','Expiry','Days left','Renewal status','Who acts'],D.docs.map(x=>[esc(x.name),esc(x.dept),x.doc,fmt(x.exp),'<b style="color:'+(x.dl<0?'#C0392B':'#8A5300')+'">'+(x.dl<0?'expired '+(-x.dl)+' days ago':x.dl)+'</b>',docChip(x.st),'<span class="wk-who2">'+esc(docWho(x.st&&x.st.st))+'</span>']),'No document expiring in the next 30 days.')}<div class="wk-h4">Probation ending</div>${tbl(['Name','Department','Joined','Probation ends (6 months)'],D.prob.map(x=>[esc(x.name),esc(x.dept),fmt(x.join),fmt(x.end)]),'No probation ending in the next 30 days.')}`)
  +sec('Records to complete','Active staff with key data missing',`<div class="wk-miss">${[['joining date',D.miss.join],['basic salary',D.miss.basic],['visa expiry',D.miss.visa],['Emirates ID expiry',D.miss.eid],['line manager (white collar)',D.miss.lm]].map(([l,c])=>`<span class="${c?'a':'g'}"><b>${c}</b> ${l}</span>`).join('')}</div>`)}
 window.wkPdf=async function(){try{await prLoad(localDateStr(new Date()).slice(0,7));window._wk=null}catch(err){}const D=window._wk||(()=>{const d=wkData();d.leaving=wkLeaving();return d})();let P;try{P=await b3Pdf('Weekly HR Report',D.lbl+': '+fmt(D.ws)+' to '+fmt(D.we)+'   |   CK Architecture Interiors and CKC Building Contracting   |   Confidential',true);}catch(e){alert('Could not load the PDF tools. Please check the internet connection and try again.');return;}
  const {doc,m}=P,NAVY=[28,53,87],GOLD=[201,168,76];const net=D.head.total-D.head.before,ex=D.docs.filter(x=>x.dl<0).length;
@@ -6875,7 +6917,7 @@ window.wkPdf=async function(){try{await prLoad(localDateStr(new Date()).slice(0,
  const T=(head,body,empty,opts)=>{if(!body.length){if(empty)EMPTY(empty);return}doc.autoTable(P.common(Object.assign({startY:y,head:[head],body,margin:{left:m,right:m,top:28,bottom:16}},opts||{})));y=doc.lastAutoTable.finalY+7};
  const sub=t=>{need(28);doc.setFont('helvetica','bold');doc.setFontSize(8.5);doc.setTextColor(160,131,47);doc.text(t.toUpperCase(),m,y);y+=3};
  // 1 action needed
- const actions=[];D.pend.forEach(r=>actions.push(r.name+': leave request ('+r.type+', '+fmt(r.from)+' to '+fmt(r.to)+') waiting for approval'+(r.days!=null?' for '+r.days+' days':'')+'  [action: '+r.who+' to approve]'));Object.values(DB.compRequests||{}).filter(r=>r&&r.status==='Pending').forEach(r=>{const dd=r.submittedAt?Math.floor((Date.now()-r.submittedAt)/864e5):null;actions.push(r.empName+': compensatory leave '+(r.kind==='taken'?'time off':'claim')+' ('+crUnit(r.unit)[1]+' on '+fmt(r.date)+') waiting for approval'+(dd!=null?' for '+dd+' days':'')+'  [action: '+(r.lineManagerName||'line manager')+' (line manager) to approve]')});{const G={};D.docs.forEach(x=>{const s=(x.st&&x.st.st)||'';(G[s]=G[s]||[]).push(x)});Object.entries(G).forEach(([s,L])=>{const n=L.filter(x=>x.dl<0).length;actions.push(L.length+' document'+(L.length>1?'s':'')+' '+(n?'expired or ':'')+'expiring within 30 days - '+docStLabel(s)+' ('+L.slice(0,4).map(x=>x.name+' '+x.doc).join(', ')+(L.length>4?' +'+(L.length-4):'')+')  [action: '+docWho(s)+']')})}D.leaving.forEach(l=>{if(l.loan>0)actions.push(l.name+': loan AED '+Math.round(l.loan).toLocaleString('en-US')+' outstanding  [action: HR to deduct in the final settlement]');if(l.assets.length)actions.push(l.name+': '+l.assets.length+' company asset'+(l.assets.length>1?'s':'')+' to return  [action: employee to return, HR / IT to collect]');if(l.flight.cyclePaid===false)actions.push(l.name+': flight allowance for the current cycle not paid  [action: HR to settle in the final settlement]');actions.push(l.fs?l.name+': final settlement prepared (net '+wkA(l.fs.netPay)+'), '+(l.days<0?'left '+fmt(l.exit):'leaves '+fmt(l.exit)+' ('+l.days+' days)')+'  [action: Finance to pay on exit, after HR / Mr. Cem approval]':l.name+': final settlement not prepared yet, '+(l.days<0?'left '+fmt(l.exit):'leaves '+fmt(l.exit)+' ('+l.days+' days)')+(l.loan>0||l.assets.length||l.flight.cyclePaid===false?'':' - no loan, no assets, flight allowance paid')+'  [action: HR to prepare before '+fmt(l.exit)+']')});{const U_=(wkFlights().R||[]).filter(x=>x.uae);U_.forEach(x=>actions.push(x.name+': air ticket '+wkA(x.payroll)+' in this month\'s payroll, but flight allowance is not applicable to UAE nationals  [action: HR to remove it from the payroll]'))}if(D.prob.length)actions.push(D.prob.length+' probation period'+(D.prob.length>1?'s':'')+' ending in 30 days  [action: line manager to confirm, HR to issue the letter]');{const FL=wkFlights();const a=FL.R.filter(x=>x.when==='this'&&!x.leaving&&!x.paid&&!x.payroll);if(a.length)actions.push(a.length+' flight allowance'+(a.length>1?'s':'')+' due this month, not in the payroll and not paid'+(a.filter(x=>x.late).length?' ('+a.filter(x=>x.late).length+' already past the date)':'')+': '+a.map(x=>x.name+' '+fmt(x.due)).slice(0,5).join(', ')+(a.length>5?' +'+(a.length-5):'')+', total '+wkA(FL.t1)+'  [action: HR to process in payroll, Finance to pay]')}
+ const actions=[];D.pend.forEach(r=>actions.push(r.name+': leave request ('+r.type+', '+fmt(r.from)+' to '+fmt(r.to)+') waiting for approval'+(r.days!=null?' for '+r.days+' days':'')+'  [action: '+r.who+' to approve]'));Object.values(DB.compRequests||{}).filter(r=>r&&r.status==='Pending').forEach(r=>{const dd=r.submittedAt?Math.floor((Date.now()-r.submittedAt)/864e5):null;actions.push(r.empName+': compensatory leave '+(r.kind==='taken'?'time off':'claim')+' ('+crUnit(r.unit)[1]+' on '+fmt(r.date)+') waiting for approval'+(dd!=null?' for '+dd+' days':'')+'  [action: '+(r.lineManagerName||'line manager')+' (line manager) to approve]')});{const G={};D.docs.forEach(x=>{const s=(x.st&&x.st.st)||'';(G[s]=G[s]||[]).push(x)});Object.entries(G).forEach(([s,L])=>{const n=L.filter(x=>x.dl<0).length;actions.push(L.length+' document'+(L.length>1?'s':'')+' '+(n?'expired or ':'')+'expiring within 30 days - '+docStLabel(s)+' ('+L.slice(0,4).map(x=>x.name+' '+x.doc).join(', ')+(L.length>4?' +'+(L.length-4):'')+')  [action: '+docWho(s)+']')})}D.leaving.forEach(l=>{if(l.loan>0)actions.push(l.name+': loan AED '+Math.round(l.loan).toLocaleString('en-US')+' outstanding  [action: HR to deduct in the final settlement]');if(l.assets.length)actions.push(l.name+': '+l.assets.length+' company asset'+(l.assets.length>1?'s':'')+' to return  [action: employee to return, HR / IT to collect]');if(l.flight.cyclePaid===false)actions.push(l.name+': flight allowance for the current cycle not paid  [action: HR to settle in the final settlement]');actions.push(l.fs?l.name+': final settlement prepared (net '+wkA(l.fs.netPay)+'), '+(l.days<0?'left '+fmt(l.exit):'leaves '+fmt(l.exit)+' ('+l.days+' days)')+'  [action: Finance to pay on exit, after HR / Mr. Cem approval]':l.name+': final settlement not prepared yet, '+(l.days<0?'left '+fmt(l.exit):'leaves '+fmt(l.exit)+' ('+l.days+' days)')+(l.loan>0||l.assets.length||l.flight.cyclePaid===false?'':' - no loan, no assets, flight allowance paid')+'  [action: HR to prepare before '+fmt(l.exit)+']')});{const U_=(wkFlights().R||[]).filter(x=>x.uae);U_.forEach(x=>actions.push(x.name+': air ticket '+wkA(x.payroll)+' in this month\'s payroll, but flight allowance is not applicable to UAE nationals  [action: HR to remove it from the payroll]'))}if(D.prob.length)actions.push(D.prob.length+' probation period'+(D.prob.length>1?'s':'')+' ending in '+PS().probWarn+' days  [action: line manager to confirm, HR to issue the letter]');{const FL=wkFlights();const a=FL.R.filter(x=>x.when==='this'&&!x.leaving&&!x.paid&&!x.payroll);if(a.length)actions.push(a.length+' flight allowance'+(a.length>1?'s':'')+' due this month, not in the payroll and not paid'+(a.filter(x=>x.late).length?' ('+a.filter(x=>x.late).length+' already past the date)':'')+': '+a.map(x=>x.name+' '+fmt(x.due)).slice(0,5).join(', ')+(a.length>5?' +'+(a.length-5):'')+', total '+wkA(FL.t1)+'  [action: HR to process in payroll, Finance to pay]')}
  H('Action needed','What HR or management should act on this week');if(actions.length){doc.autoTable(P.common({startY:y,head:[['#','What','Who acts']],body:actions.map((a,i)=>{const [w,h]=wkSplit(a);return [i+1,w,h||'-']}),styles:{font:'helvetica',fontSize:8.6,cellPadding:2,lineColor:[222,226,232],lineWidth:0.2,textColor:[31,42,55],valign:'middle'},columnStyles:{0:{cellWidth:8,halign:'center',fontStyle:'bold',textColor:[28,53,87]},2:{cellWidth:64,fontStyle:'bold',textColor:[28,53,87],fillColor:[253,242,222]}},didParseCell:d=>{if(d.section==='body'&&d.column.index===1){const s=String(d.cell.raw);if(/^[^:]{2,40}:/.test(s))d.cell.styles.fontStyle='bold'}}}));y=doc.lastAutoTable.finalY+7}else{EMPTY('Nothing needs action this week.')}
  // headcount
  {const HB=wkHeadBreak(D),N=HB.now,B=HB.before;H('Headcount','Staff on the books at the end of the week, by company and category');const TT={wc:N.CK.wc+N.CKC.wc,lab:N.CK.lab+N.CKC.lab},TB={wc:B.CK.wc+B.CKC.wc,lab:B.CK.lab+B.CKC.lab};const ch=(a,b)=>a===b?'no change':(a>b?'+':'')+(a-b);
@@ -6903,7 +6945,7 @@ window.wkPdf=async function(){try{await prLoad(localDateStr(new Date()).slice(0,
  {const LN=wkLoans();H('Loans','Active loans and loans given in the last month; staff leaving first');if(LN.length){doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(80,80,80);doc.text(LN.filter(x=>x.out>0).length+' loans outstanding · total '+wkA(LN.reduce((s,x)=>s+x.out,0))+' · monthly deductions '+wkA(LN.filter(x=>x.out>0).reduce((s,x)=>s+x.mon,0)),m+8.5,y);y+=3}
   T(['Employee','Loan','Approved','Monthly','Repaid','Outstanding','Status'],LN.map(x=>[x.name+(x.leaving?' (leaving)':'')+(x.left?' (left)':''),wkA(x.amt),x.date?fmt(x.date):'-',x.mon?wkA(x.mon):'-',wkA(x.paid),x.out>0?wkA(x.out):'-',x.st]),'No active loans.',{didParseCell:d=>{if(d.section==='body'&&/\(leaving\)|\(left\)/.test(String(d.row.raw[0]))&&d.column.index===5){d.cell.styles.textColor=[192,57,43];d.cell.styles.fontStyle='bold'}}})}
  // 5 documents and probation
- H('Documents and probation','Expired or expiring within 30 days, with the renewal status kept by the PRO; probation ending within 30 days (line manager to confirm, HR to issue the letter)');T(['Name','Department','Document','Expiry','Days left','Renewal status','Who acts'],D.docs.map(x=>[x.name,x.dept,x.doc,fmt(x.exp),x.dl<0?'expired '+(-x.dl)+' days ago':x.dl,docStLabel(x.st&&x.st.st)+(x.st&&x.st.note?'\n'+x.st.note:''),docWho(x.st&&x.st.st)]),'No document expiring in the next 30 days.',{didParseCell:d=>{if(d.section==='body'&&d.column.index===4&&/expired/.test(String(d.cell.raw))){d.cell.styles.textColor=[192,57,43];d.cell.styles.fontStyle='bold'}}});sub('Probation ending');T(['Name','Department','Joined','Probation ends'],D.prob.map(x=>[x.name,x.dept,fmt(x.join),fmt(x.end)]),'No probation ending in the next 30 days.');
+ H('Documents and probation','Expired or expiring within 30 days, with the renewal status kept by the PRO; probation ending within '+PS().probWarn+' days (line manager to confirm, HR to issue the letter)');T(['Name','Department','Document','Expiry','Days left','Renewal status','Who acts'],D.docs.map(x=>[x.name,x.dept,x.doc,fmt(x.exp),x.dl<0?'expired '+(-x.dl)+' days ago':x.dl,docStLabel(x.st&&x.st.st)+(x.st&&x.st.note?'\n'+x.st.note:''),docWho(x.st&&x.st.st)]),'No document expiring in the next 30 days.',{didParseCell:d=>{if(d.section==='body'&&d.column.index===4&&/expired/.test(String(d.cell.raw))){d.cell.styles.textColor=[192,57,43];d.cell.styles.fontStyle='bold'}}});sub('Probation ending');T(['Name','Department','Joined','Probation ends'],D.prob.map(x=>[x.name,x.dept,fmt(x.join),fmt(x.end)]),'No probation ending in the next 30 days.');
  // 6 records
  H('Records to complete','Active staff with key data missing');T(['Joining date','Basic salary','Visa expiry','Emirates ID expiry','Line manager (white collar)'],[[D.miss.join,D.miss.basic,D.miss.visa,D.miss.eid,D.miss.lm]],'',{columnStyles:{0:{halign:'center'},1:{halign:'center'},2:{halign:'center'},3:{halign:'center'},4:{halign:'center'}}});
  need(14);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(110,110,110);doc.text('Prepared by HR from the HR Portal\'s own records on '+fmt(localDateStr(new Date()))+'. Settlement figures are a preview; final amounts are confirmed in Final Settlement.',m,y+2);
@@ -6984,6 +7026,102 @@ window.briefProvision=function(){
   briefSpeak(p.join(' '));
 };
 window.renderCostPage=renderCostPage;window.renderProvisionPage=renderProvisionPage;
+// ── ⚙️ Portal Settings page (27b) ──
+let psLast={},psLastAcc={};
+function psSay(id,t,c){const o={t,c,at:Date.now()};if(id==='psAccMsg')psLastAcc=o;else psLast=o;const e=document.getElementById(id);if(e){e.style.color=c;e.textContent=t;}}
+const PS_KINDS=[['annual','Annual'],['half','Half day'],['sick','Sick'],['emergency','Emergency'],['compassion','Compassionate'],['maternity','Maternity'],['paternity','Paternity'],['wfh','Work from home'],['hajj','Hajj'],['umrah','Umrah'],['business','Business'],['study','Study'],['unpaid','Unpaid'],['other','Other']];
+function psNum(id,val,def,min,max,unit){return '<div class="form-group" style="margin:0;"><label>'+esc(unit.label)+'</label><div style="display:flex;align-items:center;gap:8px;"><input type="number" id="ps_'+id+'" value="'+esc(val)+'" min="'+min+'" max="'+max+'" step="1" style="max-width:110px;"'+(unit.ro?' disabled':'')+'><span style="font-size:12px;color:#666;">'+esc(unit.after||'')+'</span></div><div style="font-size:11px;color:#888;margin-top:3px;">Default: '+esc(def)+(unit.after?' '+esc(unit.after):'')+'</div></div>';}
+function psUnitSel(id,val,ro){return '<select id="ps_'+id+'" style="max-width:120px;"'+(ro?' disabled':'')+'>'+[['d','days'],['w','weeks'],['m','months']].map(([k,l])=>'<option value="'+k+'"'+(k===val?' selected':'')+'>'+l+'</option>').join('')+'</select>';}
+function psKindBoxes(key,val,ro){const on=psList(val);return '<div style="display:flex;flex-wrap:wrap;gap:6px 14px;">'+PS_KINDS.map(([k,l])=>'<label style="display:flex;align-items:center;gap:5px;font-size:13px;font-weight:500;"><input type="checkbox" id="ps_'+key+'_'+k+'"'+(on.includes(k)?' checked':'')+(ro?' disabled':'')+'>'+esc(l)+'</label>').join('')+'</div>';}
+function psCard(title,note,inner){return '<div class="card"><h3 style="margin:0 0 4px;font-size:15px;color:#1C3557;">'+title+'</h3><p style="margin:0 0 12px;font-size:12.5px;color:#666;">'+note+'</p>'+inner+'</div>';}
+const psGrid=h=>'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">'+h+'</div>';
+window.renderPSPage=function(){
+  const box=document.getElementById('psBody');if(!box)return;
+  if(!psCanView()){box.innerHTML='<div class="card">This page is not available for your account.</div>';return;}
+  const S=PS(),D=PS_DEF,ro=!psCanEdit(),d=DB.portalSettings||{};
+  const N=(id,label,after,min,max)=>psNum(id,S[id],D[id],min,max,{label,after,ro});
+  let h='';
+  h+='<div class="card" style="background:#f7f9fc;border:1px solid #dde3ec;"><div style="font-size:13px;">'+(ro?'<b>View only.</b> Your account can see these settings but not change them.':'Changes apply across the portal as soon as you save. Every save is written to the Audit Log with the old and new values.')
+    +(d.updAt?'<br><span style="color:#666;">Last saved by '+esc(d.updBy||'')+' on '+new Date(d.updAt).toLocaleString('en-GB')+'</span>':'<br><span style="color:#666;">Nothing saved yet: the portal is using the default values shown under each box.</span>')+'</div></div>';
+  h+=psCard('1. Leave approval escalation','A request still in HR Review after this many hours is marked "Escalated" on Leave Approvals and the dashboard. Both HR admins can act on it at any time.',
+    psGrid(N('escHours','Escalate after','hours',1,720)+'<div class="form-group" style="margin:0;"><label>Name shown ("Escalated to …")</label><input type="text" id="ps_escTo" value="'+esc(S.escTo)+'" maxlength="40"'+(ro?' disabled':'')+'><div style="font-size:11px;color:#888;margin-top:3px;">Default: '+esc(D.escTo)+'</div></div>'));
+  const band=(i,lo,hasMax)=>'<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f0f0f0;font-size:13px;"><span style="min-width:90px;">Band '+i+'</span>'
+    +(hasMax?'<span>leave of up to</span><input type="number" id="ps_nb'+i+'Max" value="'+S['nb'+i+'Max']+'" min="1" max="365" style="max-width:80px;"'+(ro?' disabled':'')+'><span>days</span>':'<span>leave longer than band 3</span>')
+    +'<span>needs</span><input type="number" id="ps_nb'+i+'N" value="'+S['nb'+i+'N']+'" min="0" max="52" style="max-width:70px;"'+(ro?' disabled':'')+'>'+psUnitSel('nb'+i+'U',S['nb'+i+'U'],ro)
+    +'<span style="color:#888;font-size:11px;">Default: '+(hasMax?'up to '+D['nb'+i+'Max']+' days, ':'')+psUnitTxt(D['nb'+i+'N'],D['nb'+i+'U'])+'</span></div>';
+  h+=psCard('2–5. Leave notice rule','How much advance notice staff must give, by length of leave (calendar days). The staff leave form and HR Review use this.',
+    band(1,1,true)+band(2,0,true)+band(3,0,true)+band(4,0,false)
+    +'<div style="margin-top:12px;">'+psGrid(N('strictAbove','Strict above (blocked; HR exception only)','days',0,366))+'</div>'
+    +'<div style="margin-top:14px;"><label style="font-weight:600;font-size:13px;">Leave types that need no notice</label>'+psKindBoxes('noNotice',S.noNotice,ro)+'<div style="font-size:11px;color:#888;margin-top:3px;">Default: half day, sick, emergency, compassionate, maternity, paternity, work from home</div></div>'
+    +'<div style="margin-top:14px;"><label style="font-weight:600;font-size:13px;">Leave types never blocked, even when long and at short notice</label>'+psKindBoxes('neverBlock',S.neverBlock,ro)+'<div style="font-size:11px;color:#888;margin-top:3px;">Default: sick, maternity, emergency, Hajj, Umrah</div></div>');
+  h+=psCard('6. Handover','Approved leave longer than this needs HR to confirm the handover. It turns red (overdue) this many days before the leave starts.',
+    psGrid(N('hoOver','Handover needed for leave longer than','days',0,366)+N('hoBefore','Confirm handover before the leave starts','days',0,60)));
+  h+=psCard('7. Probation','Used for "probation ending" in the Weekly HR Report and for sick leave during probation in the leave reports.',
+    psGrid(N('probMonths','Probation length','months',0,24)+N('probWarn','Show "probation ending" this many days before','days',0,180)));
+  const faRo=ro||currentRole!=='admin';
+  h+=psCard('8. Flight allowance amount','One amount for the whole portal: due and overdue lists, new payments, the HR Assistant and Total Cost Analysis. Past payments keep the amount recorded on them.',
+    '<div class="form-group" style="margin:0;max-width:260px;"><label>Amount per year</label><div style="display:flex;align-items:center;gap:8px;"><span>AED</span><input type="number" id="ps_faAmt" value="'+faAmt()+'" min="1" max="100000" step="1" style="max-width:120px;"'+(faRo?' disabled':'')+'></div><div style="font-size:11px;color:#888;margin-top:3px;">Default: AED 1,500 · same value as Total Cost Analysis › Settings'+(faRo&&!ro?' · only Dev and Darleendy can change it':'')+'</div></div>');
+  h+=psCard('9. Unauthorised absence colours','Days of unauthorised absence in a month. Fewer than "dark amber" shows orange.',
+    psGrid(N('uaAmber','Dark amber from','days a month',1,31)+N('uaRed','Red from','days a month',1,31)));
+  h+=psCard('10. Letters','How long a letter sent to a staff member can be downloaded.',
+    psGrid(N('lqEmpDays','Staff can download for','days',1,90)+N('lqAdminDays','HR can download for','days',1,365)));
+  h+=psCard('11. Work anniversary milestones','Years shown on the dashboards and in milestone messages. Every yearly anniversary still gets the personal thank-you in the staff portal.',
+    '<div class="form-group" style="margin:0;max-width:340px;"><label>Milestone years (comma separated)</label><input type="text" id="ps_milestones" value="'+esc(S.milestones)+'" maxlength="60"'+(ro?' disabled':'')+'><div style="font-size:11px;color:#888;margin-top:3px;">Default: '+esc(D.milestones)+'</div></div>');
+  h+=psCard('13. Backup reminder','The backup reminder appears when the last backup is this many days old.',psGrid(N('backupDays','Remind after','days',1,90)));
+  if(!ro)h+='<div class="card" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;"><button class="btn btn-primary" onclick="psSave()">💾 Save settings</button><button class="btn" onclick="psResetForm()">Put back the defaults (then Save)</button><span id="psMsg" style="font-size:13px;color:'+(psLast.c||'#666')+';">'+(Date.now()-(psLast.at||0)<15000?esc(psLast.t):'')+'</span></div>';
+  if(currentAdmin==='dev'){
+    const A=DB.psAccess||{},sel=(who)=>'<select id="psAcc_'+who+'" style="max-width:160px;">'+[['','No access'],['view','View only'],['edit','View and edit']].map(([k,l])=>'<option value="'+k+'"'+((A[who]||'')===k?' selected':'')+'>'+l+'</option>').join('')+'</select>';
+    h+=psCard('🔒 Who can open this page','Only you can change this. Kashif and staff can never open this page. The database rules enforce the same.',
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;"><div class="form-group" style="margin:0;"><label>Darleendy</label>'+sel('darleendy')+'</div><div class="form-group" style="margin:0;"><label>Mr. Cem</label>'+sel('cem')+'</div></div><div style="margin-top:10px;"><button class="btn btn-gold btn-sm" onclick="psSaveAccess()">Save access</button> <span id="psAccMsg" style="font-size:13px;color:'+(psLastAcc.c||'#666')+';">'+(Date.now()-(psLastAcc.at||0)<15000?esc(psLastAcc.t):'')+'</span></div>');
+  }
+  box.innerHTML=h;
+};
+window.psResetForm=function(){const D=PS_DEF;
+  Object.keys(D).forEach(k=>{if(k==='noNotice'||k==='neverBlock'){const on=psList(D[k]);PS_KINDS.forEach(([x])=>{const e=document.getElementById('ps_'+k+'_'+x);if(e)e.checked=on.includes(x);});return;}const e=document.getElementById('ps_'+k);if(e)e.value=D[k];});
+  const f=document.getElementById('ps_faAmt');if(f&&!f.disabled)f.value=1500;
+  const m=document.getElementById('psMsg');if(m){m.style.color='#a35a00';m.textContent='Defaults put back in the form. Press Save to apply them.';}
+};
+function psCollect(){const D=PS_DEF,o={},err=[];
+  Object.keys(D).forEach(k=>{
+    if(k==='noNotice'||k==='neverBlock'){o[k]=PS_KINDS.map(([x])=>x).filter(x=>{const e=document.getElementById('ps_'+k+'_'+x);return e&&e.checked;}).join(',');return;}
+    const e=document.getElementById('ps_'+k);if(!e)return;const raw=String(e.value).trim();
+    if(typeof D[k]==='number'){const n=Number(raw);if(raw===''||!Number.isInteger(n)||n<Number(e.min)||n>Number(e.max))err.push('"'+((e.closest('.form-group')||{}).querySelector?((e.closest('.form-group').querySelector('label')||{}).textContent||k):k)+'" must be a whole number from '+e.min+' to '+e.max+'.');else o[k]=n;}
+    else o[k]=raw;});
+  if(!err.length){
+    if(!(o.nb1Max<o.nb2Max&&o.nb2Max<o.nb3Max))err.push('Notice bands must go up: band 1 days < band 2 days < band 3 days.');
+    if(!(o.uaAmber<o.uaRed))err.push('Red must start at more days than dark amber.');
+    if(!o.escTo)err.push('Enter the name shown for escalation.');
+    if(!/^[0-9]{1,2}(,[0-9]{1,2})*$/.test(String(o.milestones).replace(/\s+/g,'')))err.push('Milestone years: whole numbers separated by commas, for example 5,10,15.');
+    else o.milestones=String(o.milestones).replace(/\s+/g,'').split(',').map(Number).filter((n,i,a)=>n>0&&a.indexOf(n)===i).sort((a,b)=>a-b).join(',');
+    if(!o.milestones)err.push('Enter at least one milestone year.');
+  }
+  return {o,err};}
+window.psSave=async function(){
+  if(!psCanEdit()){alert('Your account can view these settings but not change them.');return;}
+  const msg=document.getElementById('psMsg');const {o,err}=psCollect();
+  if(err.length){msg.style.color='#c0392b';msg.textContent=err.join(' ');return;}
+  const before=PS(),ch=[];
+  Object.keys(PS_DEF).forEach(k=>{if(String(before[k])!==String(o[k]))ch.push(k+': '+before[k]+' → '+o[k]);});
+  const fe=document.getElementById('ps_faAmt'),faOld=faAmt();let faNew=faOld;
+  if(fe&&!fe.disabled){const n=Number(fe.value);if(!Number.isInteger(n)||n<1||n>100000){msg.style.color='#c0392b';msg.textContent='Flight allowance amount must be a whole number from 1 to 100000.';return;}faNew=n;}
+  if(!ch.length&&faNew===faOld){msg.style.color='#666';msg.textContent='Nothing changed.';return;}
+  if(!confirm('Save these changes?\n\n'+ch.concat(faNew!==faOld?['flight allowance: AED '+faOld+' → AED '+faNew]:[]).join('\n')))return;
+  try{
+    if(ch.length){o.updBy=adminName;o.updAt=Date.now();await set(ref(db,'portalSettings/values'),o);await logAudit('Portal Settings Saved','Portal Settings',ch.join(' | ').slice(0,1500));}
+    if(faNew!==faOld){await set(ref(db,'costSettings/flightAnnual'),faNew);await logAudit('Portal Settings Saved','Flight allowance amount','AED '+faOld+' → AED '+faNew);}
+    psSay('psMsg','✓ Saved. The portal now uses the new values.','#1A7A6E');
+  }catch(e){msg.style.color='#c0392b';msg.textContent='Could not save: '+((e&&e.message)||e)+(/permission/i.test(String(e&&e.message))?' (the Firebase rules for 27b may not be published yet)':'');}
+};
+window.psSaveAccess=async function(){
+  if(currentAdmin!=='dev')return;const m=document.getElementById('psAccMsg');const A=DB.psAccess||{},ch=[];
+  try{for(const who of ['darleendy','cem']){const v=document.getElementById('psAcc_'+who).value,old=A[who]||'';if(v===old)continue;
+      if(v)await set(ref(db,'portalSettings/access/'+who),v);else await remove(ref(db,'portalSettings/access/'+who));
+      ch.push((who==='cem'?'Mr. Cem':'Darleendy')+': '+(old||'no access')+' → '+(v||'no access'));}
+    if(!ch.length){m.style.color='#666';m.textContent='Nothing changed.';return;}
+    await logAudit('Portal Settings Access','Portal Settings',ch.join(' | '));psSay('psAccMsg','✓ Saved: '+ch.join('; '),'#1A7A6E');
+  }catch(e){m.style.color='#c0392b';m.textContent='Could not save: '+((e&&e.message)||e);}
+};
+
 function initBatch3Listeners(){
   const act=id=>{const p=document.getElementById('page-'+id);return p&&p.classList.contains('active');};
   const mk=(node,key,fn)=>onValue(ref(db,node),snap=>{DB[key]=snap.val()||{};fn();},()=>{_b2RulesOk=false;DB[key]=DB[key]||{};fn();});
@@ -7036,7 +7174,7 @@ function lrCompute(o){
     // not employed at all in the period (and nothing recorded): leave out
     if(joinM&&joinM>wt&&!recs.length)return;
     if(exitM&&exitM<wf&&!recs.length)return;
-    let probEnd=null;if(e.join){const pe=new Date(e.join);if(!isNaN(pe)){pe.setMonth(pe.getMonth()+6);probEnd=pe;}}
+    let probEnd=null;if(e.join){const pe=new Date(e.join);if(!isNaN(pe)){pe.setMonth(pe.getMonth()+PS().probMonths);probEnd=pe;}}
     const sickUnpaidOf=(l,d)=>{if(!probEnd||!l.from)return 0;const f=new Date(l.from),t=new Date(l.to||l.from);if(f>=probEnd)return 0;if(t<probEnd)return d;const total=Math.round((t-f)/86400000)+1,before=Math.round((probEnd-f)/86400000);return d*(before/total);};
     const dedOf=l=>leaveCounts(l)?leaveDeductFor(l.type,leaveDaysOf(l),compRelation(l.relation,l.notes||l.reason)):0;
     const ent=parseFloat(e.annualLeaveEnt||30),entitled=isNaN(ent)?30:ent;
@@ -7072,7 +7210,7 @@ function lrCompute(o){
         else if(kind==='business')tag='Official business';
         else if(kind==='maternity'||kind==='paternity')tag='Separate entitlement';
       }else if(String(l.status||'').toLowerCase()==='pending')pend++;
-      recRows.push({type:l.type||'',from:l.from||'',to:l.to||l.from||'',days:d,status:l.status||'Approved',ded,note:[tag,l.notes||''].filter(Boolean).join(' | ')});
+      recRows.push({type:l.type||'',from:l.from||'',to:l.to||l.from||'',days:d,status:l.status||'Approved',ded,note:[tag,l.notes||''].filter(Boolean).join(' | '),kind,counted,unp:(counted&&kind==='sick')?sickUnpaidOf(l,d):0});
     });
     const adjRows=[];yearRows.forEach(yr=>{(adjG[e.name]||[]).filter(a=>adjOf(a,yr.y)).forEach(a=>adjRows.push({y:yr.y,type:a.type||'',days:parseFloat(a.days||0)||0,notes:a.notes||'',by:a.by||''}));});
     const takenPeriod=yearRows.reduce((s,r)=>s+r.usedWin,0);
@@ -7098,6 +7236,7 @@ function lrCompute(o){
 function lrCompTxt(h){return fmtCompHours(h);}
 function renderLeaveReportPage(){
   const el=document.getElementById('lrBody');if(!el)return;
+  ltFill();
   const fill=(id,html)=>{const s=document.getElementById(id);if(!s)return;const cur=s.value;s.innerHTML=html;if(cur&&[...s.options].some(o=>o.value===cur))s.value=cur;};
   const emps=Object.entries(DB.employees||{}).filter(([k,e])=>e&&e.name);
   const yl=lrYearList(),cur=new Date().getFullYear();
@@ -7114,6 +7253,7 @@ function renderLeaveReportPage(){
   if(O.bad){window._lrR=null;el.innerHTML='<div class="empty-state"><p>The From month must not be after the To month.</p></div>';return;}
   const R=lrCompute(O);window._lrR=R;
   if(!R.rows.length){el.innerHTML='<div class="empty-state"><p>No employees match these choices.</p></div>';return;}
+  {const K=ltKinds(),pb=document.getElementById('lrPdfBtn');if(pb)pb.textContent=K?'⬇ Download PDF':'⬇ Download PDF (one page per employee)';if(K){ltRender(R,K,el);return;}}
   const card=(l,val,c)=>'<div style="flex:1;min-width:130px;padding:12px 14px;border-radius:9px;background:#f4f7fb;border:1px solid #d9e2ef;"><div style="font-size:11px;color:#888;">'+l+'</div><div style="font-size:19px;font-weight:700;color:'+(c||'#1C3557')+';">'+val+'</div></div>';
   const takenOf=r=>R.multi?r.takenPeriod:r.used;
   let h='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">'+card('Employees',R.rows.length)+card(R.multi?'Annual leave taken (period)':'Annual leave taken',lrN(R.rows.reduce((a,r)=>a+takenOf(r),0))+' days')+card(R.multi?'Annual balance at period end (total)':'Annual leave balance (total)',lrN(R.rows.reduce((a,r)=>a+r.balance,0))+' days')+card('Sick leave taken',lrN(R.T.sick)+' days')+card('Compensatory balance (total)',esc(lrCompTxt(R.T.comp)))+'</div>';
@@ -7136,9 +7276,80 @@ window.lrQuick=function(kind){
   if(kind==='year')set(y,1,y,12);else if(kind==='ytd')set(y,1,y,t.getMonth()+1);else if(kind==='last')set(Math.max(LEAVE_START_YEAR,y-1),1,Math.max(LEAVE_START_YEAR,y-1),12);else if(kind==='all')set(yl[yl.length-1],1,y,t.getMonth()+1);
   renderLeaveReportPage();
 };
+// ── 27c: Employee Leave Reports by leave type (all types = the full report as before; one or more types = a report of just those) ──
+const LT_KINDS=[['annual','Annual'],['half','Half day'],['sick','Sick'],['unpaid','Unpaid'],['wfh','Work from home'],['emergency','Emergency'],['compassion','Compassionate'],['maternity','Maternity'],['paternity','Paternity'],['hajj','Hajj'],['umrah','Umrah'],['business','Business'],['study','Study'],['other','Other']];
+const ltLabel=k=>(LT_KINDS.find(x=>x[0]===k)||[k,k])[1];
+function ltFill(){const box=document.getElementById('lrTypes');if(!box||box.dataset.done)return;box.dataset.done='1';
+  box.innerHTML='<label style="display:flex;align-items:center;gap:5px;font-size:13px;font-weight:600;"><input type="checkbox" id="lrT_all" checked onchange="ltTick(\'all\')">All leave types</label>'
+    +LT_KINDS.map(([k,l])=>'<label style="display:flex;align-items:center;gap:5px;font-size:13px;"><input type="checkbox" id="lrT_'+k+'" onchange="ltTick(\''+k+'\')">'+esc(l)+'</label>').join('');}
+window.ltTick=function(k){const all=document.getElementById('lrT_all');
+  if(k==='all'){if(all.checked)LT_KINDS.forEach(([x])=>{const e=document.getElementById('lrT_'+x);if(e)e.checked=false;});else all.checked=true;}
+  else{const any=LT_KINDS.some(([x])=>(document.getElementById('lrT_'+x)||{}).checked);all.checked=!any;}
+  renderLeaveReportPage();};
+function ltKinds(){const all=document.getElementById('lrT_all');if(!all||all.checked)return null;const ks=LT_KINDS.map(([x])=>x).filter(x=>(document.getElementById('lrT_'+x)||{}).checked);return ks.length?ks:null;}
+// One row per employee who took any of the chosen types in the period (approved leave only)
+function ltData(R,kinds){
+  const rows=R.rows.map(r=>{const recs=r.records.filter(x=>x.counted&&kinds.includes(x.kind));const by={};kinds.forEach(k=>by[k]=0);let uns=0;
+    recs.forEach(x=>{by[x.kind]+=x.days;uns+=x.unp||0;});const total=kinds.reduce((a,k)=>a+by[k],0);
+    return {r,recs,by,uns,total};}).filter(x=>x.recs.length);
+  const tot={};kinds.forEach(k=>tot[k]=rows.reduce((a,x)=>a+x.by[k],0));
+  const total=rows.reduce((a,x)=>a+x.total,0),uns=rows.reduce((a,x)=>a+x.uns,0);
+  const pend=R.rows.reduce((a,r)=>a+r.records.filter(x=>!x.counted&&String(x.status).toLowerCase()==='pending'&&kinds.includes(x.kind)).length,0);
+  return {rows,tot,total,uns,pend,none:R.rows.length-rows.length,names:kinds.map(ltLabel).join(', '),showUns:kinds.includes('sick')};}
+function ltRender(R,kinds,el){
+  const D=ltData(R,kinds);
+  const card=(l,val)=>'<div style="flex:1;min-width:130px;padding:12px 14px;border-radius:9px;background:#f4f7fb;border:1px solid #d9e2ef;"><div style="font-size:11px;color:#888;">'+l+'</div><div style="font-size:19px;font-weight:700;color:#1C3557;">'+val+'</div></div>';
+  let h='<div style="padding:9px 14px;margin-bottom:12px;border-radius:8px;background:#eef3fa;border:1px solid #d6e0ef;color:#34507a;font-size:12.5px;">Showing <b>'+esc(D.names)+'</b> only, '+esc(R.per)+'. Approved leave only. Downloads give this report; tick "All leave types" for the full report with balances.</div>';
+  h+='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">'+card('Employees with this leave',D.rows.length)+kinds.map(k=>card(ltLabel(k)+' (days)',lrN(D.tot[k]))).join('')+(kinds.length>1?card('Total days',lrN(D.total)):'')+(D.showUns?card('Sick unpaid (probation)',lrN(D.uns)+' days'):'')+'</div>';
+  if(D.pend)h+='<div style="font-size:12.5px;color:#7a5a00;margin-bottom:10px;">'+D.pend+' request'+(D.pend>1?'s':'')+' of these types still pending (not counted).</div>';
+  if(!D.rows.length){el.innerHTML=h+'<div class="empty-state"><p>No approved '+esc(D.names.toLowerCase())+' leave in '+esc(R.per)+' for the staff chosen.</p></div>';return;}
+  h+='<div class="table-wrap"><table><thead><tr><th>Employee</th><th>ID</th><th>Company</th><th>Department</th>'+kinds.map(k=>'<th style="text-align:center;">'+esc(ltLabel(k))+'</th>').join('')+(kinds.length>1?'<th style="text-align:center;">Total</th>':'')+(D.showUns?'<th style="text-align:center;">Sick unpaid (probation)</th>':'')+'<th style="text-align:center;">Records</th></tr></thead><tbody>'
+    +D.rows.map(x=>'<tr><td><strong>'+esc(x.r.name)+'</strong>'+(x.r.status==='Inactive'?' <span style="color:#888;font-size:11px;">(left)</span>':'')+'</td><td>'+esc(x.r.empId)+'</td><td>'+esc(cmShortEnt(x.r.entity))+'</td><td>'+esc(x.r.dept)+'</td>'+kinds.map(k=>'<td style="text-align:center;">'+(x.by[k]?lrN(x.by[k]):'')+'</td>').join('')+(kinds.length>1?'<td style="text-align:center;font-weight:700;">'+lrN(x.total)+'</td>':'')+(D.showUns?'<td style="text-align:center;">'+(x.uns?lrN(x.uns):'')+'</td>':'')+'<td style="text-align:center;">'+x.recs.length+'</td></tr>').join('')
+    +'<tr style="background:#e8ecf3;font-weight:700;"><td colspan="4">Total ('+D.rows.length+' employees)</td>'+kinds.map(k=>'<td style="text-align:center;">'+lrN(D.tot[k])+'</td>').join('')+(kinds.length>1?'<td style="text-align:center;">'+lrN(D.total)+'</td>':'')+(D.showUns?'<td style="text-align:center;">'+lrN(D.uns)+'</td>':'')+'<td style="text-align:center;">'+D.rows.reduce((a,x)=>a+x.recs.length,0)+'</td></tr></tbody></table></div>';
+  if(D.none)h+='<div style="font-size:12px;color:#888;margin-top:8px;">'+D.none+' other employee'+(D.none>1?'s':'')+' in this selection had none of this leave.</div>';
+  el.innerHTML=h;}
+function ltFileName(ext,R,kinds){return 'CK_Leave_Report_'+kinds.map(k=>ltLabel(k).replace(/[^A-Za-z0-9]+/g,'-')).join('-')+'_'+R.fileKey+'_'+(v('lrEntity')?v('lrEntity').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,''):'All-Companies')+'.'+ext;}
+async function ltPDF(R,kinds){
+  const D=ltData(R,kinds);if(!D.rows.length){alert('No approved '+D.names.toLowerCase()+' leave in '+R.per+' for the staff chosen.');return;}
+  let P;try{P=await b3Pdf('Leave Report: '+D.names,R.label+'  |  approved leave only',kinds.length<=3);}catch(e){alert('Could not load the PDF tools. Please check the internet connection and try again.');return;}
+  const {doc,m,NAVY}=P;
+  const tbl=o=>Object.assign({theme:'grid',margin:{left:m,right:m,top:30,bottom:16},styles:{font:'helvetica',fontSize:7.5,cellPadding:1.5,lineColor:[222,226,232],lineWidth:0.2,textColor:[40,40,40],valign:'middle'},headStyles:{fillColor:NAVY,textColor:255,fontStyle:'bold',halign:'center'},alternateRowStyles:{fillColor:[247,249,252]},didDrawPage:()=>P.drawHeader()},o);
+  doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(...NAVY);doc.text('Summary by employee',m,29);
+  const head=['Employee','ID','Company','Department'].concat(kinds.map(ltLabel),kinds.length>1?['Total']:[],D.showUns?['Sick unpaid (probation)']:[],['Records']);
+  const body=D.rows.map(x=>[x.r.name+(x.r.status==='Inactive'?' (left)':''),x.r.empId,cmShortEnt(x.r.entity),x.r.dept].concat(kinds.map(k=>x.by[k]?lrN(x.by[k]):''),kinds.length>1?[lrN(x.total)]:[],D.showUns?[x.uns?lrN(x.uns):'']:[],[x.recs.length]));
+  body.push(['Total ('+D.rows.length+' employees)','','',''].concat(kinds.map(k=>lrN(D.tot[k])),kinds.length>1?[lrN(D.total)]:[],D.showUns?[lrN(D.uns)]:[],[D.rows.reduce((a,x)=>a+x.recs.length,0)]));
+  doc.autoTable(tbl({startY:31,head:[head],body,columnStyles:{0:{halign:'left',fontStyle:'bold'},3:{halign:'left'}},didParseCell:d=>{if(d.section==='body'&&d.column.index>3)d.cell.styles.halign='center';if(d.section==='body'&&d.row.index===body.length-1){d.cell.styles.fontStyle='bold';d.cell.styles.fillColor=[232,236,243];}}}));
+  let y=doc.lastAutoTable.finalY+8;if(y>P.H-30){doc.addPage();P.drawHeader();y=31;}
+  doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(...NAVY);doc.text('Leave records',m,y);
+  const rb=[];D.rows.forEach(x=>x.recs.forEach(l=>rb.push([x.r.name,ltLabel(l.kind),l.type,l.from?fmt(l.from):'',l.to?fmt(l.to):'',lrN(l.days),l.note||''])));
+  doc.autoTable(tbl({startY:y+2,head:[['Employee','Kind','Leave type (as recorded)','From','To','Days','Notes']],body:rb,columnStyles:{0:{halign:'left'},2:{halign:'left'},5:{halign:'center'},6:{halign:'left'}}}));
+  P.finish(ltFileName('pdf',R,kinds));}
+async function ltExcel(R,kinds){
+  const D=ltData(R,kinds);if(!D.rows.length){alert('No approved '+D.names.toLowerCase()+' leave in '+R.per+' for the staff chosen.');return;}
+  let X;try{X=await b3Xl();}catch(e){alert('Could not load the Excel tools. Please check the internet connection and try again.');return;}
+  const {wb,title,table}=X;
+  const head=['Employee','ID','Company','Department'].concat(kinds.map(k=>ltLabel(k)+' (days)'),kinds.length>1?['Total (days)']:[],D.showUns?['Sick unpaid, probation (days)']:[],['Records']);
+  const body=D.rows.map(x=>[x.r.name+(x.r.status==='Inactive'?' (left)':''),x.r.empId,cmShortEnt(x.r.entity),x.r.dept].concat(kinds.map(k=>Number(lrN(x.by[k]))),kinds.length>1?[Number(lrN(x.total))]:[],D.showUns?[Number(lrN(x.uns))]:[],[x.recs.length]));
+  body.push(['Total ('+D.rows.length+' employees)','','',''].concat(kinds.map(k=>Number(lrN(D.tot[k]))),kinds.length>1?[Number(lrN(D.total))]:[],D.showUns?[Number(lrN(D.uns))]:[],[D.rows.reduce((a,x)=>a+x.recs.length,0)]));
+  const ws=wb.addWorksheet('By employee',{views:[{showGridLines:false,state:'frozen',ySplit:5}]});
+  title(ws,'Leave Report: '+D.names+' - '+R.per,R.label+'  |  approved leave only',head.length);ws.getRow(4).height=4;
+  table(ws,5,head,body,{left:[0,2,3],totalLast:true});
+  for(let r=6;r<=5+body.length;r++)for(let c=5;c<=head.length;c++){const cell=ws.getCell(r,c);if(typeof cell.value==='number')cell.numFmt='0.0#';}
+  [30,10,10,22].concat(head.slice(4).map(()=>14)).forEach((w,i)=>ws.getColumn(i+1).width=w);
+  ws.autoFilter={from:{row:5,column:1},to:{row:4+body.length,column:head.length}};
+  const wr=wb.addWorksheet('Leave records',{views:[{showGridLines:false,state:'frozen',ySplit:5}]});
+  title(wr,'Leave Records: '+D.names+' - '+R.per,R.label+'  |  approved leave only',10);wr.getRow(4).height=4;
+  const rr=[];D.rows.forEach(x=>x.recs.forEach(l=>rr.push([x.r.name,x.r.empId,cmShortEnt(x.r.entity),x.r.dept,ltLabel(l.kind),l.type,l.from?fmt(l.from):'',l.to?fmt(l.to):'',Number(lrN(l.days)),l.note||''])));
+  table(wr,5,['Employee','ID','Company','Department','Kind','Leave type (as recorded)','From','To','Days','Notes'],rr,{left:[0,3,4,5,9]});
+  for(let r=6;r<=5+rr.length;r++){const c=wr.getCell(r,9);if(typeof c.value==='number')c.numFmt='0.0#';}
+  [30,10,10,22,14,22,13,13,9,50].forEach((w,i)=>wr.getColumn(i+1).width=w);
+  wr.autoFilter={from:{row:5,column:1},to:{row:5+rr.length,column:10}};
+  await X.download(ltFileName('xlsx',R,kinds));}
+
 function lrFileName(ext,R,only){const nm=only&&R.rows.length===1?R.rows[0].name.replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,''):'';return 'CK_Employee_Leave_Report_'+R.fileKey+'_'+(nm||(v('lrEntity')?v('lrEntity').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,''):'All-Companies'))+'.'+ext;}
 function lrGet(onlyKey){const O=lrOpts();if(O.bad){alert('The From month must not be after the To month.');return null;}const R=lrCompute(Object.assign(O,onlyKey?{empKey:onlyKey}:{}));if(!R.rows.length){alert('No employees match these choices.');return null;}return R;}
 window.lrDownloadPDF=async function(onlyKey){
+  {const K=ltKinds();if(K&&!onlyKey){const R0=lrGet();if(R0)await ltPDF(R0,K);return;}}
   const R=lrGet(onlyKey);if(!R)return;
   let P;try{P=await b3Pdf('Employee Leave Report',R.label,true);}catch(e){alert('Could not load the PDF tools. Please check the internet connection and try again.');return;}
   const {doc,W,H,m,NAVY}=P,CW=W-2*m;
@@ -7217,6 +7428,7 @@ window.lrDownloadPDF=async function(onlyKey){
   P.finish(lrFileName('pdf',R,!!onlyKey));
 };
 window.lrDownloadExcel=async function(){
+  {const K=ltKinds();if(K){const R0=lrGet();if(R0)await ltExcel(R0,K);return;}}
   const R=lrGet();if(!R)return;
   let X;try{X=await b3Xl();}catch(e){alert('Could not load the Excel tools. Please check the internet connection and try again.');return;}
   const {wb,title,table}=X;
@@ -7375,7 +7587,7 @@ window.roSave=async function(){
 // and Darleendy approves it: the PDF (her signature and the company stamp on it) goes to the employee's portal.
 // The PDF is built in the browser and kept in the same free Realtime Database. It is deleted automatically after a few days;
 // the log (who, what, when) is kept for good.
-const LQ_EMP_DAYS=7,LQ_ADMIN_DAYS=10;      // how long the employee / HR can still download the letter
+// how long the employee / HR can still download the letter: Portal Settings (lqEmpDays(), lqAdminDays())
 // Who can sign and send: each person's own signature + company stamp pictures are used when THEY generate the letter.
 const LQ_SIGNERS={darleendy:{name:'MARY DARLEENDY VILBAR',title:'Human Resource Manager'},dev:{name:'DEV MANDREKAR',title:'HR Director'}};
 function lqMe(){return LQ_SIGNERS[currentAdmin]||null;}
@@ -7897,10 +8109,10 @@ window.lqSend=async function(){
   const r=((DB.letterReq||{})[q.ek]||{})[q.rid];if(!r)return;
   const gaps=lqT(m).paras.map(p=>String(m[p[0]]||'')).join(' ').match(/\[[^\]]{2,40}\]/g);
   if(gaps&&!confirm('The letter still has gaps to fill in: '+gaps.join(', ')+'. Send it anyway?'))return;
-  if(!confirm('Sign and send this letter to '+(r.empName||'the employee')+'? They will be able to download it from their portal for '+LQ_EMP_DAYS+' days.'))return;
+  if(!confirm('Sign and send this letter to '+(r.empName||'the employee')+'? They will be able to download it from their portal for '+lqEmpDays()+' days.'))return;
   const doc=await lqBuildPdf(m,st);const pdf=doc.output('datauristring');
   if(pdf.length>1400000){alert('The PDF came out too large to store ('+Math.round(pdf.length/1024)+' KB). Please re-upload smaller stamp pictures.');return;}
-  const now=Date.now(),empUntil=now+LQ_EMP_DAYS*86400000,admUntil=now+LQ_ADMIN_DAYS*86400000;
+  const now=Date.now(),empUntil=now+lqEmpDays()*86400000,admUntil=now+lqAdminDays()*86400000;
   try{
     await set(ref(db,'letterFiles/'+q.ek+'/'+q.rid),{pdf,name:lqFileName(m),refNo:m.ref,expiresAt:empUntil,adminUntil:admUntil,ts:now});
     const lk=push(ref(db,'letterLog')).key;
@@ -7909,7 +8121,7 @@ window.lqSend=async function(){
     try{await set(push(ref(db,'docHistory')),{empKey:q.ek,empName:r.empName||m.name,docType:lqT(m).name,docTypeKey:lqT(m).hist,refNo:m.ref,issueDate:new Date().toISOString().split('T')[0],generatedBy:adminName,status:'Issued'});}catch(e){}
     logAudit('Letter sent',r.empName||'',m.ref+' to '+(m.a1||'whom it may concern'));
   }catch(err){alert('The letter could not be sent: '+(err&&err.message||err));return;}
-  lqClose();alert('Sent. '+(r.empName||'The employee')+' can now download it from their portal. You can also download it from the log below for '+LQ_ADMIN_DAYS+' days.');
+  lqClose();alert('Sent. '+(r.empName||'The employee')+' can now download it from their portal. You can also download it from the log below for '+lqAdminDays()+' days.');
 };
 window.lqDecline=async function(){
   const q=window._lq;if(!q)return;
@@ -8023,6 +8235,10 @@ function initListeners(){
     },()=>{window._compLoadFailed=true;_mirrorLoaded.compLeave=true;scheduleStaffMirrorSync();});
   }
   if(currentRole==='ceo'||currentRole==='pro'){onValue(ref(db,'compLeave'),snap=>{DB.compLeave=snap.val()||{};try{updateDash();}catch(e){}},()=>{DB.compLeave={};});}
+  // Portal Settings (27b): everyone signed in reads the values; Dev, Darleendy and Cem read who may open the page
+  onValue(ref(db,'portalSettings/values'),snap=>{DB.portalSettings=snap.val()||{};psRefresh();},()=>{DB.portalSettings={};psRefresh();});
+  if(currentAdmin==='dev'||currentAdmin==='darleendy'||currentAdmin==='cem'){onValue(ref(db,'portalSettings/access'),snap=>{DB.psAccess=snap.val()||{};psNavUpdate();},()=>{DB.psAccess={};psNavUpdate();});}
+  psNavUpdate();
   if(currentRole==='admin'){try{initBatch2Listeners();initBatch3Listeners();}catch(e){console.error(e);}try{lqStart();}catch(e){console.error(e);}}
   if(currentRole==='ceo'){try{initBatch2Listeners(true);initBatch3Listeners();}catch(e){console.error(e);}try{lqStart();}catch(e){console.error(e);}}
   // When the last backup was taken: Dev and Darleendy get the weekly reminder, Cem can see the status (view only)
@@ -8044,6 +8260,7 @@ window.closeMobileSidebar=function(){
   document.getElementById('mobileSidebarOverlay').classList.remove('mobile-open');
 };
 window.showPage=function(page,el){
+  if(page==='psettings'&&!psCanView())return; // Dev, and anyone Dev allows
   if(page==='comp'&&currentRole!=='admin')return; // Dev and Darleendy only
   if(page==='usage'&&currentRole!=='admin'&&currentRole!=='ceo')return; // Dev, Darleendy and Cem
   if((page==='headcount'||page==='simulator'||page==='checklists'||page==='ack'||page==='unanswered'||page==='cost'||page==='prov'||page==='lrep'||page==='lro'||page==='lq')&&currentRole!=='admin'&&!(currentRole==='ceo'&&['headcount','simulator','ack','cost','prov','lrep','lq'].includes(page)))return; // Dev and Darleendy; Cem can view the reporting pages
@@ -8073,6 +8290,7 @@ window.showPage=function(page,el){
     setTimeout(()=>buildEmpDropdown('stEmpSel'),100);
   }
   if(page==='portalaccess')renderPortalAccess();
+  if(page==='psettings')renderPSPage();
   if(page==='comp')renderCompPage();
   if(page==='backup')renderBackupPage();
   if(page==='headcount')initHeadcountPage();
@@ -8408,10 +8626,10 @@ function updateDash(){
         hrCard.style.display='block';
         hrBody.innerHTML=pending.map(r=>{
           const hours=(Date.now()-r.submittedAt)/3600000;
-          const escalated=hours>48;
+          const escalated=hours>PS().escHours;
           return`<div style="padding:6px 0;border-bottom:1px solid #f0f0f0;font-size:13px;">
             <strong>${esc(r.empName)}</strong> — ${esc(r.leaveType+(r.half?' · half day ('+(r.half==='first'?'first half':'second half')+')':''))}, ${fmt(r.startDate)} to ${fmt(r.endDate)}
-            ${escalated?' <span style="color:#c0392b;font-weight:700;">⚠️ Escalated to Dev</span>':''}
+            ${escalated?' <span style="color:#c0392b;font-weight:700;">⚠️ Escalated to '+esc(PS().escTo)+'</span>':''}
           </div>`;
         }).join('');
       } else hrCard.style.display='none';
@@ -9532,13 +9750,13 @@ function updateFlightStats(){
   const upcomingFiltered=upcoming.filter(d=>d.daysUntilDue>=0);
 
   document.getElementById('fa-due').textContent=dueThisMonth.length;
-  document.getElementById('fa-due-amt').textContent=dueThisMonth.length?`AED ${(dueThisMonth.length*1500).toLocaleString('en-AE')}`:'';
+  document.getElementById('fa-due-amt').textContent=dueThisMonth.length?`AED ${(dueThisMonth.length*faAmt()).toLocaleString('en-AE')}`:'';
   document.getElementById('fa-overdue').textContent=overdue.length;
-  document.getElementById('fa-overdue-amt').textContent=overdue.length?`AED ${(overdue.length*1500).toLocaleString('en-AE')}`:'';
+  document.getElementById('fa-overdue-amt').textContent=overdue.length?`AED ${(overdue.length*faAmt()).toLocaleString('en-AE')}`:'';
   document.getElementById('fa-paid-yr').textContent=paidThisYear.length;
   document.getElementById('fa-paid-yr-amt').textContent=paidThisYear.length?`AED ${paidThisYearAmt.toLocaleString('en-AE')}`:'';
   document.getElementById('fa-upcoming').textContent=upcomingFiltered.length;
-  document.getElementById('fa-upcoming-amt').textContent=upcomingFiltered.length?`AED ${(upcomingFiltered.length*1500).toLocaleString('en-AE')}`:'';
+  document.getElementById('fa-upcoming-amt').textContent=upcomingFiltered.length?`AED ${(upcomingFiltered.length*faAmt()).toLocaleString('en-AE')}`:'';
 }
 
 window.renderFlight=function(){
@@ -9679,7 +9897,7 @@ window.saveFlightPayment=function(){
   // Year is always derived from the actual payment date - not from due date
   const year=String(new Date(paidDate).getFullYear());
   const data={
-    empName, year, amount:1500, paidDate,
+    empName, year, amount:faAmt(), paidDate,
     ref:payRef, notes, paidBy:adminName, ts:Date.now()
   };
   // Check if edit mode
@@ -12613,7 +12831,7 @@ window.runReport=function(type){
     ws_data.push(['PAYMENT HISTORY']);
     ws_data.push(['Employee','Year','Amount (AED)','Paid Date','Payroll Ref','Paid By']);
     Object.values(DB.flightAllowance).sort((a,b)=>b.paidDate>a.paidDate?1:-1)
-      .forEach(p=>ws_data.push([p.empName,p.year,1500,p.paidDate,p.ref,p.paidBy]));
+      .forEach(p=>ws_data.push([p.empName,p.year,parseFloat(p.amount||1500),p.paidDate,p.ref,p.paidBy]));
     ws_data.push(['']);
     ws_data.push(['YEARLY PAYMENT SUMMARY (Jan–Dec)']);
     ws_data.push(['Year','Total Paid (AED)','No. of Payments','vs Previous Year (%)']);
@@ -12923,7 +13141,7 @@ function refreshLeaveSummary(empName){
   const lsY=String(window._lsYear||Math.max(new Date().getFullYear(),2026));
   let alDays=0,slDays=0,wfhDays=0,unpaidSick=0;
   // Sick leave is paid only after 6 months of service from the join date; before that it is unpaid (but never taken from annual leave)
-  let probEnd=null;if(emp&&emp.join){const pe=new Date(emp.join);if(!isNaN(pe)){pe.setMonth(pe.getMonth()+6);probEnd=pe;}}
+  let probEnd=null;if(emp&&emp.join){const pe=new Date(emp.join);if(!isNaN(pe)){pe.setMonth(pe.getMonth()+PS().probMonths);probEnd=pe;}}
   const sickUnpaidOf=(l,d)=>{
     if(!probEnd||!l.from)return 0;
     const f=new Date(l.from),t=new Date(l.to||l.from);
@@ -13001,7 +13219,7 @@ document.getElementById('loginPass').addEventListener('keydown',e=>{if(e.key==='
 // ══ Nov 2026: leave summary for admins, unauthorised (unpaid) leave flags, annual-leave extensions, "who is on leave" for chosen staff ══
 // Unauthorised absence = Unpaid Leave ticked "Unauthorised absence" (field ua). Unpaid leave approved in advance is never flagged. An extension of an approved annual leave is any leave record
 // (annual or unpaid) with the tick "Extension of an approved annual leave" (field ext).
-const UP_COL = d => d >= 4 ? { c: '#c0392b', bg: '#fdecea', rgb: [192, 57, 43], l: 'Red (4+ days)' } : d >= 3 ? { c: '#9a5b00', bg: '#fbe3c0', rgb: [185, 119, 14], l: 'Dark amber (3 days)' } : d > 0 ? { c: '#d35400', bg: '#fff1e0', rgb: [230, 126, 34], l: 'Orange (1-2 days)' } : null;
+const UP_COL = d => { const S = PS(); return d >= S.uaRed ? { c: '#c0392b', bg: '#fdecea', rgb: [192, 57, 43], l: 'Red (' + S.uaRed + '+ days)' } : d >= S.uaAmber ? { c: '#9a5b00', bg: '#fbe3c0', rgb: [185, 119, 14], l: 'Dark amber (' + (S.uaRed - S.uaAmber > 1 ? S.uaAmber + '-' + (S.uaRed - 1) + ' days' : S.uaAmber + (S.uaAmber === 1 ? ' day' : ' days')) + ')' } : d > 0 ? { c: '#d35400', bg: '#fff1e0', rgb: [230, 126, 34], l: 'Orange (' + (S.uaAmber > 2 ? '1-' + (S.uaAmber - 1) + ' days' : '1 day') + ')' } : null; };
 function upDays(l) { // [{d: 'YYYY-MM-DD', n: 1 or 0.5}]
   const f = String(l.from || ''), t0 = String(l.to || l.from || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) return [];
   if (l.type === 'Half Day Leave' || String(l.days) === '0.5') return [{ d: f, n: 0.5 }];
@@ -13045,7 +13263,7 @@ function lsumRender() {
   const extOnly = extBy.filter(r => r.ext.length && !rows.some(x => x.name === r.name));
   document.getElementById('dashUnpaidFlagBody').innerHTML = (rows.length || extOnly.length) ? `<div style="overflow-x:auto;"><table style="width:100%;font-size:12.5px;border-collapse:collapse;"><thead><tr style="text-align:left;color:#555;"><th style="padding:6px;">Employee</th><th>Department</th>${months.map(m => `<th style="text-align:center;">${upMonthName(m)}</th>`).join('')}<th style="text-align:center;">Extensions (12 months)</th></tr></thead><tbody>
       ${rows.concat(extOnly).map(r => { const ex = (extBy.find(x => x.name === r.name) || { ext: [] }).ext; return `<tr style="border-top:1px solid #f0f0f0;"><td style="padding:6px;font-weight:600;">${esc(r.name)}</td><td>${esc(r.dept)}</td>${months.map(m => `<td style="text-align:center;" title="${esc(((r.m[m] || {}).dates || []).join(', '))}">${upChip((r.m[m] || {}).days || 0)}</td>`).join('')}<td style="text-align:center;">${ex.length ? `<b title="${esc(ex.map(l => fmt(l.from) + ' to ' + fmt(l.to)).join('; '))}">${ex.length}</b>` : '<span style="color:#bbb">—</span>'}</td></tr>`; }).join('')}</tbody></table></div>
-    <div style="font-size:11px;color:#888;margin-top:8px;">Days of unauthorised absence per month (Unpaid Leave ticked "Unauthorised absence"; unpaid leave approved in advance is never coloured): <span style="color:#d35400;font-weight:700;">orange</span> 1-2 days · <span style="color:#9a5b00;font-weight:700;">dark amber</span> 3 days · <span style="color:#c0392b;font-weight:700;">red</span> 4 or more. Hover a number to see the dates. Full details: Reports &amp; Downloads, "Unauthorised Absence &amp; Unpaid Leave".</div>`
+    <div style="font-size:11px;color:#888;margin-top:8px;">Days of unauthorised absence per month (Unpaid Leave ticked "Unauthorised absence"; unpaid leave approved in advance is never coloured): <span style="color:#d35400;font-weight:700;">orange</span> <span class="psUaO">1-2</span> days · <span style="color:#9a5b00;font-weight:700;">dark amber</span> <span class="psUaA">3</span> days · <span style="color:#c0392b;font-weight:700;">red</span> <span class="psUaR">4</span> or more. Hover a number to see the dates. Full details: Reports &amp; Downloads, "Unauthorised Absence &amp; Unpaid Leave".</div>`
     : '<div class="empty-state"><p>No unauthorised absence or extensions in the last 3 months.</p></div>';
 }
 // ── Reports & Downloads: "Unauthorised / unpaid leave" (12 months)
@@ -13058,7 +13276,7 @@ function upReportXlsx() {
   const a = [['CK ARCHITECTURE INTERIORS LLC  |  CKC BUILDING CONTRACTING LLC'], ['UNAUTHORISED ABSENCE (last 12 months) — Generated: ' + today], ['Only Unpaid Leave ticked "Unauthorised absence". Unpaid leave approved in advance: see tab "Approved unpaid leave" (never flagged).'], ['Employee', 'Emp ID', 'Department', 'Month', 'Days', 'Flag', 'Dates']];
   L.forEach(r => months.forEach(m => { const c = r.m[m]; if (c) a.push([r.name, r.empId, r.dept, upMonthName(m), c.days, flagTxt(c.days), c.dates.join(', ')]); }));
   a.push([''], ['TOTAL PER EMPLOYEE (12 months)'], ['Employee', 'Department', 'Unauthorised days', 'Months flagged red', 'Approved unpaid days', 'Extensions']);
-  L.forEach(r => a.push([r.name, r.dept, Object.values(r.m).reduce((s, x) => s + x.days, 0), Object.values(r.m).filter(x => x.days >= 4).length, Object.values(r.ap).reduce((s, x) => s + x.days, 0), r.ext.length]));
+  L.forEach(r => a.push([r.name, r.dept, Object.values(r.m).reduce((s, x) => s + x.days, 0), Object.values(r.m).filter(x => x.days >= PS().uaRed).length, Object.values(r.ap).reduce((s, x) => s + x.days, 0), r.ext.length]));
   const c3 = [['APPROVED UNPAID LEAVE (approved in advance, never flagged) — last 12 months'], [''], ['Employee', 'Emp ID', 'Department', 'Month', 'Days', 'Dates']];
   L.forEach(r => months.forEach(m => { const c = r.ap[m]; if (c) c3.push([r.name, r.empId, r.dept, upMonthName(m), c.days, c.dates.join(', ')]); }));
   const b = [['ANNUAL LEAVE EXTENSIONS (last 12 months)'], [''], ['Employee', 'Department', 'From', 'To', 'Leave type', 'Notes']];
@@ -13078,7 +13296,7 @@ function upReportPdf() {
   generateReportPDF({ title: 'UNAUTHORISED ABSENCE AND UNPAID LEAVE', subtitle: 'Last 12 months. Coloured: days of unauthorised absence per month (orange 1-2, dark amber 3, red 4 or more). Unpaid leave approved in advance is listed without colour. Dates = days of the month. Annual leave extensions listed under the same employee.',
     filename: 'CK_Unauthorised_Unpaid_Leave', columns: [{ label: 'Employee', width: 40 }, { label: 'Department', width: 30 }, { label: 'Month', width: 20 }, { label: 'Days', width: 10 }, { label: 'Flag', width: 34 }, { label: 'Dates (day of month)', width: 70 }],
     rows: rows.length ? rows : [['No unauthorised absence, unpaid leave or extensions in the last 12 months', '', '', '', '', '']], cellFill: (ri, ci) => ci === 4 && fills[ri] ? fills[ri] : null,
-    summaryLines: [`Employees listed: ${L.length}`, `Unauthorised absence days: ${L.reduce((s, r) => s + Object.values(r.m).reduce((a, x) => a + x.days, 0), 0)} · approved unpaid days: ${L.reduce((s, r) => s + Object.values(r.ap).reduce((a, x) => a + x.days, 0), 0)}`, `Red months (4+ days): ${L.reduce((s, r) => s + Object.values(r.m).filter(x => x.days >= 4).length, 0)}`, `Extensions recorded: ${L.reduce((s, r) => s + r.ext.length, 0)}`] });
+    summaryLines: [`Employees listed: ${L.length}`, `Unauthorised absence days: ${L.reduce((s, r) => s + Object.values(r.m).reduce((a, x) => a + x.days, 0), 0)} · approved unpaid days: ${L.reduce((s, r) => s + Object.values(r.ap).reduce((a, x) => a + x.days, 0), 0)}`, `Red months (${PS().uaRed}+ days): ${L.reduce((s, r) => s + Object.values(r.m).filter(x => x.days >= PS().uaRed).length, 0)}`, `Extensions recorded: ${L.reduce((s, r) => s + r.ext.length, 0)}`] });
 }
 // ── "Who is on leave" for chosen staff (e.g. Zaheer Islam, Arlenne): all departments, with leave type
 window.toggleCompView = async function (k, on) {
