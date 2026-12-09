@@ -826,7 +826,7 @@ tr:hover td{background:#fafbfc;}
           <label style="font-size:13px;display:block;margin:4px 0 10px;"><input type="checkbox" id="lrLeft" onchange="renderLeaveReportPage()"> Include staff who have left</label>
           <div class="form-group" style="margin-bottom:12px;"><label>Leave types</label><div id="lrTypes" style="display:flex;flex-wrap:wrap;gap:6px 16px;"></div><div style="font-size:11.5px;color:#888;margin-top:4px;">"All leave types" gives the full report (balances, one page per employee). Tick one or more types (for example Sick, Unpaid, Work from home) for a report of just those types.</div></div>
           <div class="btn-row" style="margin-bottom:8px;"><button class="btn" onclick="lrQuick('year')">This year</button> <button class="btn" onclick="lrQuick('ytd')">Year to date</button> <button class="btn" onclick="lrQuick('last')">Last year</button> <button class="btn" onclick="lrQuick('all')">All history</button></div>
-          <div class="btn-row"><button class="btn btn-gold" id="lrPdfBtn" onclick="lrDownloadPDF()">⬇ Download PDF (one page per employee)</button> <button class="btn btn-gold" onclick="lrDownloadExcel()">⬇ Download Excel</button></div>
+          <div class="btn-row"><button class="btn" style="background:#1C3557;color:#fff;" onclick="lrPreviewPDF()">👁 Preview</button> <button class="btn btn-gold" id="lrPdfBtn" onclick="lrDownloadPDF()">⬇ Download PDF (one page per employee)</button> <button class="btn btn-gold" onclick="lrDownloadExcel()">⬇ Download Excel</button></div>
         </div>
         <div id="lrBody"></div>
         <div class="card" style="margin-top:14px;"><div id="lrNotes" style="font-size:12.5px;color:#555;line-height:1.6;"></div></div>
@@ -6545,6 +6545,7 @@ async function b3Pdf(title,filters,portrait){
   const finish=(name)=>{const n=doc.getNumberOfPages();const today=new Date().toLocaleDateString('en-AE',{day:'2-digit',month:'long',year:'numeric'});
     for(let i=1;i<=n;i++){doc.setPage(i);doc.setDrawColor(200,200,200);doc.setLineWidth(0.3);doc.line(m,H-11,W-m,H-11);doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(140,140,140);
       if(W<250){doc.text('CK Architecture Interiors LLC  |  CKC Building Contracting LLC  —  HR  |  Confidential',m,H-7.5);doc.text('Generated '+today,m,H-4);doc.text('Page '+i+' of '+n,W-m,H-7.5,{align:'right'});}else{doc.text('CK Architecture Interiors LLC  |  CKC Building Contracting LLC  —  HR  |  Confidential',m,H-6.5);doc.text('Generated '+today,W/2,H-6.5,{align:'center'});doc.text('Page '+i+' of '+n,W-m,H-6.5,{align:'right'});}}
+    if(window._pdfPreview){window._pdfPreview=false;pdfShowPreview(doc,name);return;}
     doc.save(name);};
   return {doc,W,H,m,NAVY,cards,common,section,totalStyle,drawHeader,finish};
 }
@@ -7264,7 +7265,7 @@ function renderLeaveReportPage(){
   const mid=r=>R.multi
     ?'<td>'+(r.yearRows.length?(r.yearRows[0].y===r.yearRows[r.yearRows.length-1].y?r.yearRows[0].y:r.yearRows[0].y+' - '+r.yearRows[r.yearRows.length-1].y):'-')+'</td><td>'+lrN(r.takenPeriod)+'</td><td style="font-weight:700;color:'+(r.balance<0?'#c0392b':'#1A7A6E')+';">'+lrN(r.balance)+'</td>'
     :'<td>'+lrN(r.entitled)+'</td><td>'+(r.adj>0?'+':'')+lrN(r.adj)+'</td><td><b>'+lrN(r.entitled+r.adj)+'</b></td><td>'+lrN(r.used)+'</td><td style="font-weight:700;color:'+(r.balance<0?'#c0392b':'#1A7A6E')+';">'+lrN(r.balance)+'</td>';
-  h+='<div style="overflow-x:auto;"><table><thead><tr>'+head+'</tr></thead><tbody>'+R.rows.map(r=>'<tr><td><b>'+esc(r.name)+'</b>'+(r.status==='Inactive'?' <span style="font-size:11px;color:#888;">(left)</span>':'')+'<div style="font-size:11px;color:#888;">'+esc(r.empId)+' '+esc(r.dept)+'</div></td><td>'+esc(cmShortEnt(r.entity))+'</td>'+mid(r)+'<td>'+lrN(r.sick)+(r.unpaidSick>0?' <span style="font-size:10.5px;color:#c0392b;">('+lrN(r.unpaidSick)+' unpaid)</span>':'')+'</td><td>'+lrN(r.wfh)+'</td><td>'+esc(lrCompTxt(r.comp.close))+'</td><td><button class="btn btn-sm btn-gold" data-k="'+esc(r.k)+'" onclick="lrDownloadPDF(this.dataset.k)">📄 PDF</button></td></tr>').join('')+'</tbody></table></div>';
+  h+='<div style="overflow-x:auto;"><table><thead><tr>'+head+'</tr></thead><tbody>'+R.rows.map(r=>'<tr><td><b>'+esc(r.name)+'</b>'+(r.status==='Inactive'?' <span style="font-size:11px;color:#888;">(left)</span>':'')+'<div style="font-size:11px;color:#888;">'+esc(r.empId)+' '+esc(r.dept)+'</div></td><td>'+esc(cmShortEnt(r.entity))+'</td>'+mid(r)+'<td>'+lrN(r.sick)+(r.unpaidSick>0?' <span style="font-size:10.5px;color:#c0392b;">('+lrN(r.unpaidSick)+' unpaid)</span>':'')+'</td><td>'+lrN(r.wfh)+'</td><td>'+esc(lrCompTxt(r.comp.close))+'</td><td style="white-space:nowrap;"><button class="btn btn-sm" style="background:#1C3557;color:#fff;" data-k="'+esc(r.k)+'" onclick="lrPreviewPDF(this.dataset.k)" title="View this report here, without downloading">👁 View</button> <button class="btn btn-sm btn-gold" data-k="'+esc(r.k)+'" onclick="lrDownloadPDF(this.dataset.k)">📄 PDF</button></td></tr>').join('')+'</tbody></table></div>';
   el.innerHTML=h;
   const nb=document.getElementById('lrNotes');
   if(nb)nb.innerHTML='<b>How this is worked out</b><br>• Same rules as the Leave Summary window: balance = annual entitlement + adjustments for the year − days taken that come off annual leave (annual, half day, emergency, Hajj, Umrah, and compassionate leave beyond 3 or 5 days). Sick, work from home, maternity, paternity, study and unpaid leave do not reduce it.<br>• Only approved leave is counted. Pending and rejected requests are listed on the report but not counted. A leave is placed in the month it starts.<br>• The leave year is 1 January to 31 December. The period can be part of a year (for example Jan to Mar) or several years (for example Jan 2021 to Mar 2026). For several years each employee gets a year-by-year table: each year\'s balance is at the end of that year, or at the last month you chose for the final year. Years before someone joined, or after they left, are left out.<br>• Entitlement for every year is the entitlement on the employee record today (earlier changes are not stored). Carry-over from one year to the next appears only if it was entered as an adjustment, so each year\'s balance stands on its own. The balance is worked out from the leave records, not from the balance figure stored on the employee record.<br>• Compensatory leave: brought forward = earned minus taken before the first month chosen; then earned and taken in the period; balance at the end of it (one day = 8 hours). Adjustments belong to a year by their date if they have one, otherwise by the year entered on them.';
@@ -7346,7 +7347,42 @@ async function ltExcel(R,kinds){
   wr.autoFilter={from:{row:5,column:1},to:{row:5+rr.length,column:10}};
   await X.download(ltFileName('xlsx',R,kinds));}
 
-function lrFileName(ext,R,only){const nm=only&&R.rows.length===1?R.rows[0].name.replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,''):'';return 'CK_Employee_Leave_Report_'+R.fileKey+'_'+(nm||(v('lrEntity')?v('lrEntity').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,''):'All-Companies'))+'.'+ext;}
+
+// ── 27d: preview a report PDF inside the portal (no download needed) ──
+let _pvUrl=null;
+function pdfShowPreview(doc,name){
+  let ov=document.getElementById('pdfPreviewOv');
+  if(!ov){ov=document.createElement('div');ov.id='pdfPreviewOv';
+    ov.style.cssText='position:fixed;inset:0;z-index:9500;background:rgba(15,25,40,.6);display:flex;align-items:stretch;justify-content:center;padding:18px;';
+    ov.innerHTML='<div style="background:#fff;border-radius:12px;width:min(1100px,100%);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.35);">'
+      +'<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 14px;background:#1C3557;color:#fff;">'
+      +'<div style="font-weight:700;font-size:14px;" id="pdfPvTitle"></div>'
+      +'<div style="display:flex;gap:6px;flex-wrap:wrap;"><button class="btn btn-sm btn-gold" id="pdfPvDl">⬇ Download</button><button class="btn btn-sm" style="background:#fff;color:#1C3557;" id="pdfPvTab">Open in new tab</button><button class="btn btn-sm" style="background:#fff;color:#1C3557;" onclick="pdfClosePreview()">✕ Close</button></div></div>'
+      +'<div id="pdfPvPages" style="flex:1;overflow:auto;background:#e9ecf1;padding:12px;text-align:center;"></div></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener('click',e=>{if(e.target===ov)pdfClosePreview();});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('pdfPreviewOv')&&document.getElementById('pdfPreviewOv').style.display!=='none')pdfClosePreview();});}
+  if(_pvUrl){URL.revokeObjectURL(_pvUrl);_pvUrl=null;}
+  _pvUrl=URL.createObjectURL(doc.output('blob'));
+  document.getElementById('pdfPvTitle').textContent=name.replace(/\.pdf$/i,'').replace(/_/g,' ');
+  document.getElementById('pdfPvDl').onclick=()=>doc.save(name);
+  document.getElementById('pdfPvTab').onclick=()=>{window.open(_pvUrl,'_blank');};
+  ov.style.display='flex';
+  // Pages are drawn on screen (same viewer as HR Policies), so it works on phones too and nothing is downloaded
+  const box=document.getElementById('pdfPvPages'),tok=(window._pvTok=(window._pvTok||0)+1);
+  box.innerHTML='<div style="padding:30px;color:#555;">Preparing the preview…</div>';
+  (async()=>{try{
+    const lib=await pdfjsLoad();const pdf=await lib.getDocument({data:new Uint8Array(doc.output('arraybuffer'))}).promise;
+    if(tok!==window._pvTok)return;box.innerHTML='';
+    const avail=Math.min(box.clientWidth-24,900),dpr=Math.min(window.devicePixelRatio||1,2);
+    for(let n=1;n<=pdf.numPages;n++){if(tok!==window._pvTok)return;const pg=await pdf.getPage(n),v1=pg.getViewport({scale:1}),sc=avail/v1.width,vp=pg.getViewport({scale:sc*dpr});
+      const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;c.style.cssText='width:'+Math.round(v1.width*sc)+'px;max-width:100%;height:auto;display:block;margin:0 auto 12px;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.18);';
+      box.appendChild(c);await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;}
+    box.insertAdjacentHTML('beforeend','<div style="font-size:11.5px;color:#666;">'+pdf.numPages+' page'+(pdf.numPages>1?'s':'')+'</div>');
+  }catch(e){if(tok!==window._pvTok)return;box.innerHTML='<iframe title="Report preview" src="'+_pvUrl+'" style="width:100%;height:100%;min-height:70vh;border:0;"></iframe><div style="font-size:11.5px;color:#666;">If nothing shows here, use "Open in new tab" or "Download".</div>';}})();}
+window.pdfClosePreview=function(){const ov=document.getElementById('pdfPreviewOv');if(ov)ov.style.display='none';window._pvTok=(window._pvTok||0)+1;const b=document.getElementById('pdfPvPages');if(b)b.innerHTML='';if(_pvUrl){const u=_pvUrl;_pvUrl=null;setTimeout(()=>URL.revokeObjectURL(u),60000);}};
+window.lrPreviewPDF=async function(onlyKey){window._pdfPreview=true;try{await lrDownloadPDF(onlyKey);}finally{window._pdfPreview=false;}};
+function lrFileName(ext,R,only){const nm=R.rows.length===1?R.rows[0].name.replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,''):'';return 'CK_Employee_Leave_Report_'+R.fileKey+'_'+(nm||(v('lrEntity')?v('lrEntity').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,''):'All-Companies'))+'.'+ext;}
 function lrGet(onlyKey){const O=lrOpts();if(O.bad){alert('The From month must not be after the To month.');return null;}const R=lrCompute(Object.assign(O,onlyKey?{empKey:onlyKey}:{}));if(!R.rows.length){alert('No employees match these choices.');return null;}return R;}
 window.lrDownloadPDF=async function(onlyKey){
   {const K=ltKinds();if(K&&!onlyKey){const R0=lrGet();if(R0)await ltPDF(R0,K);return;}}
