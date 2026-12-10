@@ -2220,7 +2220,7 @@ tr:hover td{background:#fafbfc;}
 
 <script type="module">
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getDatabase, ref, set as _fbSet, push, get, remove as _fbRemove, onValue, query, orderByChild, equalTo } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { getDatabase, ref, set as _fbSet, push, get, remove as _fbRemove, onValue, query, orderByChild, equalTo, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { getAuth, signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword, sendPasswordResetEmail, setPersistence, browserSessionPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
 const FC = {
@@ -4444,14 +4444,26 @@ window.rejectLeaveRequest=function(key,atStage){
 // request into the official Leave Register and deducts the balance. Kept admin-side only
 // because that's the session with write access to `leave` and `employees` under the
 // database rules; employee (line manager) sessions can only write to leaveRequests itself.
+// 10 Dec 2026 (27e): when Dev and Darleendy (or two tabs / phone + PC) were open at the same time,
+// each copy added the same approved request to the Leave Register, so it showed twice.
+// Now: one session "claims" the request first (a database transaction); only the winner writes it,
+// and the register record has a fixed key ("lr_" + request key) so a second copy can never be made.
+const _lrSyncBusy={};
+function lrSameLeave(l,r){return l&&normName(l.empName)===normName(r.empName)&&String(l.type||'')===String(r.leaveType||'')&&l.from===r.startDate&&(l.to||l.from)===(r.endDate||r.startDate)&&String(l.status||'')!=='Cancelled';}
 window.syncApprovedLeaveRequests=function(){
   Object.entries(DB.leaveRequests||{}).forEach(([k,r])=>{
-    if(r.stage==='Completed'&&r.status==='Approved'&&!r.syncedToLeaveRegister){
-      const newLeaveRef=push(ref(db,'leave'));
-      set(newLeaveRef,{
+    if(!(r&&r.stage==='Completed'&&r.status==='Approved'&&!r.syncedToLeaveRegister)||_lrSyncBusy[k])return;
+    _lrSyncBusy[k]=true;
+    runTransaction(ref(db,'leaveRequests/'+k+'/syncedToLeaveRegister'),cur=>cur===true?undefined:true).then(async res=>{
+      if(!res||!res.committed)return; // another session already did it
+      const regKey='lr_'+k;
+      // already in the register (added earlier by hand or by an older version)? link to it, do not add again
+      const existing=DB.leave&&DB.leave[regKey]?[regKey,DB.leave[regKey]]:Object.entries(DB.leave||{}).find(([lk,l])=>lrSameLeave(l,r));
+      if(existing){await set(ref(db,'leaveRequests/'+k+'/leaveRegisterKey'),existing[0]);logAudit('Leave Request Linked to Register',r.empName,r.leaveType+' '+r.startDate+' to '+r.endDate+' (already in the register, not added again)');return;}
+      await set(ref(db,'leave/'+regKey),{
         empName:r.empName,type:r.leaveType,from:r.startDate,to:r.endDate,
         status:'Approved',approvedBy:r.lineManagerName||'Line Manager',
-        reason:r.reason,ts:Date.now(),source:'Employee Self-Service Request',
+        reason:r.reason,ts:Date.now(),source:'Employee Self-Service Request',requestKey:k,
         ...(isHalfReq(r)?{days:'0.5'}:{}),...(r.half?{half:r.half,notes:'Half day ('+halfLbl(r.half)+')'}:{}),
         ...(compRelation(null,r.reason)?{relation:compRelation(null,r.reason)}:{}),
         ...(alWW(r.workWeek)&&!isHalfReq(r)?{workWeek:alWW(r.workWeek)}:{})
@@ -4461,12 +4473,11 @@ window.syncApprovedLeaveRequests=function(){
       if(alWW(r.workWeek)&&leaveKind(r.leaveType)==='annual'&&!isHalfReq(r)){try{const ef=alRequestEffect(r.empName,{type:r.leaveType,from:r.startDate,to:r.endDate,workWeek:r.workWeek});if(ef)ded=Math.max(0,ef.counted);}catch(e){}}
       if(emp&&ded>0&&emp[1].annualLeaveBalance!=null){
         const newBal=Math.max(0,parseFloat(emp[1].annualLeaveBalance)-ded);
-        set(ref(db,'employees/'+r.empKey+'/annualLeaveBalance'),newBal);
+        await set(ref(db,'employees/'+r.empKey+'/annualLeaveBalance'),newBal);
       }
-      set(ref(db,'leaveRequests/'+k+'/syncedToLeaveRegister'),true);
-      set(ref(db,'leaveRequests/'+k+'/leaveRegisterKey'),newLeaveRef.key);
+      await set(ref(db,'leaveRequests/'+k+'/leaveRegisterKey'),regKey);
       logAudit('Leave Request Synced to Register',r.empName,r.leaveType+' '+r.startDate+' to '+r.endDate);
-    }
+    }).catch(err=>console.error('Leave register sync',err)).finally(()=>{delete _lrSyncBusy[k];});
   });
 };
 
@@ -13154,14 +13165,25 @@ function healthChecks(){const H=[];const E=Object.entries(DB.employees||{}).filt
  // 10. leavers register gratuity differs from the calculation
  {const R=[];Object.values(DB.leavers||{}).forEach(l=>{if(!l||!l.sourceEmpKey)return;const e=DB.employees[l.sourceEmpKey];if(!e||!e.exitDate)return;let g=null;try{g=calcEOSBAt(e,cmDate(e.exitDate))}catch(err){}if(!g)return;const st=parseFloat(l.gratuity)||0;if(Math.abs(st-g.eosb)>1)R.push([l.name||e.name,fmt(e.exitDate),'AED '+(cmFmt?cmFmt(st):st),'AED '+(cmFmt?cmFmt(g.eosb):Math.round(g.eosb))])});
   add('lvgrat','a','Leavers register gratuity differs from the calculation','Usually the basic salary or dates were changed after the person left; confirm which figure was paid.',R,['Leaver','Exit date','In the register','Calculated now'],null)}
+ // 11. the same leave entered twice in the Leave Register (27e)
+ {const G=lrDupGroups();const R=G.map(g=>[g.keep.empName||'',g.keep.type||'',fmt(g.keep.from)+' – '+fmt(g.keep.to||g.keep.from),String(g.extra.length)]);
+  add('lvdup','r','Same leave entered twice in the Leave Register','The leave shows twice in lists and reports, and the days can be counted twice in the leave balance. Fix keeps one copy (the one linked to the staff request) and removes the extra.',R,['Employee','Leave type','Dates','Extra copies'],'lvdup')}
  return H}
+// groups of Leave Register records that are the same leave (same person, type and dates, not cancelled)
+function lrDupGroups(){const by={};Object.entries(DB.leave||{}).forEach(([k,l])=>{if(!l||!l.from||String(l.status||'')==='Cancelled')return;const id=[normName(l.empName),String(l.type||''),l.from,l.to||l.from,String(l.half||'')].join('|');(by[id]=by[id]||[]).push([k,l])});
+ const linked=new Set(Object.values(DB.leaveRequests||{}).map(r=>r&&r.leaveRegisterKey).filter(Boolean));
+ return Object.values(by).filter(L=>L.length>1).map(L=>{L.sort((a,b)=>(linked.has(b[0])-linked.has(a[0]))||((a[1].ts||0)-(b[1].ts||0)));return {keepKey:L[0][0],keep:L[0][1],extra:L.slice(1)}})}
 async function renderHealthPage(){const el=document.getElementById('healthBody');if(!el)return;el.innerHTML='<p style="color:#888">Checking and fixing…</p>';let R={linked:0,mgr:0,sal:0};try{R=await autoHeal()}catch(err){}const D=_autoHealDone[localDateStr(new Date())]||R;const H=healthChecks().filter(h=>h.id!=='gross'||h.rows.length);window._health=H;const red=H.filter(h=>h.lvl==='r').length;
  const fixedTxt=(D.linked||D.mgr||D.sal)?`<div style="background:#E5F4EE;border:1px solid #BFE3D3;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13.5px;"><b>✓ Fixed automatically today:</b> ${D.linked} record${D.linked===1?'':'s'} linked to the correct employee name · ${D.mgr} manager name${D.mgr===1?'':'s'} · ${D.sal} salary breakdown${D.sal===1?'':'s'} balanced (other allowances; gross and basic unchanged). All logged in the audit trail.</div>`:'';
  el.innerHTML=fixedTxt+(H.length?`<div style="background:${red?'#FFF4F2':'#FFF8E6'};border:1px solid ${red?'#F3C9C2':'#F0D9A6'};border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13.5px;"><b>${H.length} check${H.length>1?'s':''} need attention</b> (${red} important). These could not be fixed automatically because the portal cannot know the right answer (for example an exit date, or who the new line manager is).</div>`:'<div style="background:#E5F4EE;border:1px solid #BFE3D3;border-radius:10px;padding:12px 14px;font-size:14px;"><b>✓ All checks passed.</b> Leave balances, names, managers, salaries, exit dates, loans and leaver records agree.</div>')
  +H.map(h=>`<div class="card" style="margin-bottom:12px;border-left:4px solid ${h.lvl==='r'?'#C0392B':'#C9A84C'};"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;"><div><b style="font-size:15px;color:#1C3557;">${esc(h.title)}</b> <span class="badge" style="background:${h.lvl==='r'?'#FBE7E5':'#FDF2DE'};color:${h.lvl==='r'?'#9E2F24':'#8A5300'}">${h.rows.length}</span><div style="font-size:12.5px;color:#666;margin-top:3px;">${esc(h.why)}</div></div>${h.fix?`<button class="btn btn-sm btn-primary" onclick="healthFix('${h.fix}')">Fix automatically</button>`:''}</div>
   <div style="overflow-x:auto;margin-top:8px;max-height:280px;overflow-y:auto;"><table><thead><tr>${h.head.map(x=>'<th>'+esc(x)+'</th>').join('')}</tr></thead><tbody>${h.rows.map(r=>'<tr>'+r.map(c=>'<td>'+esc(String(c))+'</td>').join('')+'</tr>').join('')}</tbody></table></div></div>`).join('');
  const b=document.getElementById('healthBadge');if(b){b.textContent=H.length||'';b.style.display=H.length?'inline-block':'none'}}
-window.healthFix=async function(kind){if(kind==='mgrname'){if(!confirm('Update the stored line manager / final approver names to their current names?'))return;let n=0;for(const [k,e] of Object.entries(DB.employees||{})){if(!e)continue;const lm=e.lineManagerKey&&DB.employees[e.lineManagerKey];if(lm&&e.lineManagerName!==lm.name){await set(ref(db,'employees/'+k+'/lineManagerName'),lm.name);e.lineManagerName=lm.name;n++}const ap=e.additionalApproverKey&&DB.employees[e.additionalApproverKey];if(ap&&e.additionalApproverName!==ap.name){await set(ref(db,'employees/'+k+'/additionalApproverName'),ap.name);e.additionalApproverName=ap.name;n++}}logAudit('Data health: manager names updated','',n+' names');alert(n+' name'+(n===1?'':'s')+' updated.')}
+window.healthFix=async function(kind){if(kind==='lvdup'){const G=lrDupGroups();const n0=G.reduce((s,g)=>s+g.extra.length,0);if(!n0){renderHealthPage();return}
+  if(!confirm('Remove '+n0+' extra cop'+(n0===1?'y':'ies')+' of leave that was entered twice?\n\n'+G.slice(0,12).map(g=>'• '+g.keep.empName+' — '+g.keep.type+' '+fmt(g.keep.from)+' to '+fmt(g.keep.to||g.keep.from)).join('\n')+(G.length>12?'\n…and '+(G.length-12)+' more':'')+'\n\nOne copy of each stays. Leave balances then correct themselves.'))return;
+  let n=0;for(const g of G){for(const [k] of g.extra){try{await remove(ref(db,'leave/'+k));n++}catch(err){}}logAudit('Duplicate leave removed',g.keep.empName,g.keep.type+' '+g.keep.from+' to '+(g.keep.to||g.keep.from)+' ('+g.extra.length+' extra)')}
+  alert(n+' extra cop'+(n===1?'y':'ies')+' removed.');renderHealthPage();return}
+ if(kind==='mgrname'){if(!confirm('Update the stored line manager / final approver names to their current names?'))return;let n=0;for(const [k,e] of Object.entries(DB.employees||{})){if(!e)continue;const lm=e.lineManagerKey&&DB.employees[e.lineManagerKey];if(lm&&e.lineManagerName!==lm.name){await set(ref(db,'employees/'+k+'/lineManagerName'),lm.name);e.lineManagerName=lm.name;n++}const ap=e.additionalApproverKey&&DB.employees[e.additionalApproverKey];if(ap&&e.additionalApproverName!==ap.name){await set(ref(db,'employees/'+k+'/additionalApproverName'),ap.name);e.additionalApproverName=ap.name;n++}}logAudit('Data health: manager names updated','',n+' names');alert(n+' name'+(n===1?'':'s')+' updated.')}
  if(kind==='detached'){let idx=null;try{idx=buildNameIndex()}catch(err){}const names=new Set(Object.values(DB.employees||{}).filter(e=>e&&e.name).map(e=>normName(e.name)));const todo=[];RN_COLL.forEach(([c])=>Object.entries(DB[c]||{}).forEach(([rk,r])=>{if(!r||r.empKey||!r.empName||names.has(normName(r.empName)))return;let m=null;try{m=matchEmpByName(r.empName,idx)}catch(err){}if(m&&m.e)todo.push([c,rk,r.empName,m.e.name])}));
   if(!todo.length){alert('No record has a clear match. Use Leave Register › Fix names for the rest.');return}const byPair={};todo.forEach(([c,rk,a,b])=>{const k=a+' → '+b;byPair[k]=(byPair[k]||0)+1});
   if(!confirm('Link these records to the employee with the closest name?\n\n'+Object.entries(byPair).map(([k,n])=>k+' ('+n+')').join('\n')+'\n\nOnly the name on the record changes; dates, days and amounts stay as they are.'))return;let n=0;for(const [c,rk,a,b] of todo){try{await set(ref(db,c+'/'+rk+'/empName'),b);if(DB[c]&&DB[c][rk])DB[c][rk].empName=b;n++}catch(err){}}logAudit('Data health: records linked by name','',n+' records');alert(n+' record'+(n===1?'':'s')+' linked.')}
