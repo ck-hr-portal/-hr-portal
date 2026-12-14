@@ -1305,6 +1305,7 @@ tr:hover td{background:#fafbfc;}
                 <div class="form-group"><label>Build-up message (before the main day)</label><textarea id="annPreMsg" rows="3"></textarea></div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;"><button type="button" class="btn btn-sm" onclick="festPreview(true)">👁️ Preview: day before</button><button type="button" class="btn btn-sm" onclick="festPreview(false)">👁️ Preview: main day</button><span style="font-size:11px;color:#888;align-self:center;">Shows you the live background and greeting as staff will see it. Nothing is saved.</span></div>
               </div></div>
+            <div class="form-group" style="margin-top:10px;"><label>🖼️ Banner picture (optional)</label><input type="text" id="annImg" placeholder="e.g. christmas-2026.gif" oninput="annPreview()"><p style="font-size:11px;color:#888;margin-top:4px;">Upload the picture to GitHub first (same place as the logos), then type its exact file name here. Staff then see the picture instead of the drawn card. Pictures only, no names or personal data.</p></div>
             <div class="form-group" style="margin-top:10px;"><label>Category</label><select id="annCat"><option>General</option><option>HR Policy</option><option>Safety</option><option>Event</option><option>Urgent</option></select></div>
             <div class="form-grid" style="margin-top:10px;">
               <div class="form-group"><label>Live From</label><input type="date" id="annStart"></div>
@@ -10954,10 +10955,14 @@ const ANN_THEMES={
     art:()=>'<svg viewBox="0 0 260 160" preserveAspectRatio="xMaxYMid meet" width="100%" height="100%">'+[[60,70,'#fde047','#a16207'],[110,52,'#38bdf8','#075985'],[165,74,'#a78bfa','#5b21b6'],[215,56,'#4ade80','#166534']].map((b,i)=>'<path d="M'+b[0]+' '+(b[1]+30)+' Q'+(b[0]+(i%2?8:-8))+' '+(b[1]+60)+' '+b[0]+' '+(b[1]+88)+'" stroke="rgba(255,255,255,.7)" fill="none" stroke-width="1.5"/><ellipse cx="'+b[0]+'" cy="'+b[1]+'" rx="21" ry="26" fill="'+b[2]+'"/><ellipse cx="'+(b[0]-7)+'" cy="'+(b[1]-9)+'" rx="5" ry="8" fill="rgba(255,255,255,.45)"/><path d="M'+(b[0]-4)+' '+(b[1]+26)+' L'+(b[0]+4)+' '+(b[1]+26)+' L'+b[0]+' '+(b[1]+32)+'Z" fill="'+b[3]+'"/>').join('')+[[20,20,'#fff3b0'],[90,14,'#fff'],[140,22,'#fde047'],[240,24,'#fff'],[30,120,'#fff'],[250,120,'#fff3b0'],[130,130,'#fde047']].map((p,i)=>'<rect x="'+p[0]+'" y="'+p[1]+'" width="7" height="3.5" fill="'+p[2]+'" transform="rotate('+(i*41)+' '+p[0]+' '+p[1]+')"/>').join('')+'</svg>'}
 };
 // One card that looks festive when a theme is chosen
+function annImgOk(s){return /^[A-Za-z0-9._-]{1,80}\.(gif|png|jpe?g|webp)$/i.test(String(s||''));}
 function annCard(a,opts){
   opts=opts||{};
   const T=ANN_THEMES[a.theme];
   if(!T)return '';
+  if(annImgOk(a.img))return '<div class="fest-card fest-img" style="background:transparent;box-shadow:0 4px 14px rgba(0,0,0,.18);max-width:900px;margin-left:auto;margin-right:auto;">'+
+    (opts.dismissKey?'<button class="fest-x" title="Hide this greeting for now" style="position:absolute;top:8px;right:8px;z-index:2;background:rgba(255,255,255,.85);border:none;border-radius:50%;width:30px;height:30px;cursor:pointer;font-size:14px;color:#1C3557;" onclick="dismissFest(\''+opts.dismissKey+'\')">✕</button>':'')+
+    '<img src="'+esc(a.img)+'" alt="'+esc(a.title||'Season greetings from the HR Department')+'" style="width:100%;height:auto;display:block;border-radius:14px;" onerror="this.closest(\'.fest-card\').style.display=\'none\'"></div>';
   const footer=opts.footer||'';
   return '<div class="fest-card" style="'+(T.border?'border-left:7px solid '+T.border+';':'')+'">'+
     '<div class="fest-head"><img src="ckc_logo.png" alt="CKC Building Contracting"><span class="fest-div"></span><img src="ck_logo.png" alt="CK Architecture Interiors">'+
@@ -10998,7 +11003,7 @@ window.annThemeChanged=function(fill){
 window.annPreview=function(){
   const el=document.getElementById('annPreview');if(!el)return;
   const key=v('annTheme');
-  el.innerHTML=ANN_THEMES[key]?'<div style="font-size:11px;color:#888;margin:8px 0 4px;">Preview — this is how staff will see it:</div>'+annCard({theme:key,title:v('annTitle')||'Your title here',message:v('annMsg')||'Your message here',by:adminName},{footer:'HR Department'}):'';
+  el.innerHTML=ANN_THEMES[key]?'<div style="font-size:11px;color:#888;margin:8px 0 4px;">Preview — this is how staff will see it:</div>'+annCard({theme:key,title:v('annTitle')||'Your title here',message:v('annMsg')||'Your message here',by:adminName,img:(document.getElementById('annImg')||{}).value||''},{footer:'HR Department'}):'';
 };
 
 // Only Dev and Darleendy can publish/edit/delete — same restriction already enforced
@@ -11008,6 +11013,7 @@ window.saveAnn=function(){
   const editKey=v('annEditKey');
   const data={
     title:v('annTitle'),message:v('annMsg'),category:v('annCat'),theme:v('annTheme')||'',
+    ...(v('annImg').trim()?{img:v('annImg').trim()}:{}),
     startDate:v('annStart')||new Date().toISOString().split('T')[0],
     expiryDate:v('annExpiry'),
     by:adminName,ts:editKey?DB.announcements[editKey]?.ts||Date.now():Date.now(),
@@ -11017,6 +11023,8 @@ window.saveAnn=function(){
   if(FEST_LIVE_THEMES[data.theme]&&(document.getElementById('annLive')||{}).checked){data.live=true;if(v('annMain'))data.mainDate=v('annMain');data.preTitle=v('annPreTitle')||'';data.preMsg=v('annPreMsg')||'';
     if(data.mainDate&&((data.startDate&&data.mainDate<data.startDate)||(data.expiryDate&&data.mainDate>data.expiryDate))){alert('The main festival day must be between Live From and Live Until.');return;}}
   if(!data.title){alert('Title required');return;}
+  if(data.img&&!annImgOk(data.img)){alert('Banner picture: type only the file name, for example christmas-2026.gif (letters, numbers, - _ . and ending .gif, .png, .jpg or .webp).');return;}
+  if(data.img&&!data.theme){alert('Banner picture: please also choose a festive theme (for example Christmas), so the picture shows as the festive greeting.');return;}
   if(!data.expiryDate){alert('Please set a "Live Until" date so this announcement moves to the log automatically once it expires.');return;}
   const op=editKey?set(ref(db,'announcements/'+editKey),data):set(push(ref(db,'announcements')),data);
   op.then(()=>{
@@ -11027,7 +11035,7 @@ window.saveAnn=function(){
 };
 window.editAnn=function(key){
   const a=DB.announcements[key];
-  sv('annEditKey',key);sv('annTitle',a.title);sv('annMsg',a.message);sv('annCat',a.category);sv('annTheme',a.theme||'');annPreview();
+  sv('annEditKey',key);sv('annTitle',a.title);sv('annMsg',a.message);sv('annCat',a.category);sv('annTheme',a.theme||'');sv('annImg',a.img||'');annPreview();
   sv('annStart',a.startDate||'');sv('annExpiry',a.expiryDate||'');{const c=document.getElementById('annAck');if(c)c.checked=!!a.ackRequired;}
   {const c=document.getElementById('annLive');if(c)c.checked=a.live!==false;sv('annMain',a.mainDate||'');sv('annPreTitle',a.preTitle||'');sv('annPreMsg',a.preMsg||'');annLiveToggleForm();}
   document.getElementById('annFormTitle').textContent='✏️ Editing Announcement';
@@ -11036,7 +11044,7 @@ window.editAnn=function(key){
   window.scrollTo(0,0);
 };
 window.cancelAnnEdit=function(){
-  sv('annEditKey','');sv('annTitle','');sv('annMsg','');sv('annStart','');sv('annExpiry','');sv('annTheme','');{const c=document.getElementById('annAck');if(c)c.checked=false;}sv('annMain','');sv('annPreTitle','');sv('annPreMsg','');{const c=document.getElementById('annLive');if(c)c.checked=true;}try{annLiveToggleForm();}catch(e){}annPreview();
+  sv('annEditKey','');sv('annTitle','');sv('annMsg','');sv('annStart','');sv('annExpiry','');sv('annTheme','');sv('annImg','');{const c=document.getElementById('annAck');if(c)c.checked=false;}sv('annMain','');sv('annPreTitle','');sv('annPreMsg','');{const c=document.getElementById('annLive');if(c)c.checked=true;}try{annLiveToggleForm();}catch(e){}annPreview();
   document.getElementById('annFormTitle').textContent='+ New Announcement';
   document.getElementById('annSaveBtn').textContent='Publish';
   document.getElementById('annCancelBtn').style.display='none';
