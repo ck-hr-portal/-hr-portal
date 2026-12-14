@@ -427,11 +427,13 @@ tr:hover td{background:#fafbfc;}
       <div class="form-group"><label>Leave Type</label><select id="hlType" onchange="hlCalc()"></select></div>
       <div class="form-group" id="hlRelWrap" style="display:none;"><label>Relationship to the person who passed away</label>
         <select id="hlRel"><option value="">— select —</option><option value="spouse">Spouse</option><option value="other">Parent / Child / Sibling / Grandparent / Grandchild</option></select></div>
+      <div class="form-group" id="hlSessionWrap"><label>Full or half day?</label><select id="hlSession" onchange="hlCalc()"><option value="full">Full day(s)</option><option value="first">Half day: first half</option><option value="second">Half day: second half</option></select></div>
       <div class="form-group"><label id="hlStartLabel">Start Date</label><input type="date" id="hlStart" onchange="hlCalc()"></div>
       <div class="form-group" id="hlEndWrap"><label>End Date</label><input type="date" id="hlEnd" onchange="hlCalc()"></div>
       <div class="form-group"><label>Total Days</label><input type="text" id="hlDays" readonly style="background:#f5f5f5;font-weight:700;"></div>
       <div class="form-group"><label>Reliever Name (optional)</label><input type="text" id="hlReliever"></div>
       <div id="hlNotice" style="display:none;grid-column:1/-1;border-radius:7px;padding:10px 12px;font-size:12.5px;line-height:1.5;"></div>
+      <label id="hlSeenWrap" style="display:none;grid-column:1/-1;gap:8px;align-items:flex-start;font-size:13px;background:#E5F4EE;border:1px solid #BFE3D3;border-radius:7px;padding:10px 12px;"><input type="checkbox" id="hlSeen" style="width:18px;height:18px;margin:0;"> <span><b>Seen by HR at work</b>: approve now, no doctor’s certificate needed (it still counts towards the half days of the year).</span></label>
       <div class="form-group" style="grid-column:1/-1;"><label>Reason / Comments</label><textarea id="hlReason" rows="2" style="width:100%;padding:10px;border:1.5px solid #e0e0e0;border-radius:7px;font-size:13px;font-family:inherit;"></textarea></div>
       <div class="form-group" style="grid-column:1/-1;"><label>Reason for the exception (required when the notice rule is not met)</label><textarea id="hlExc" rows="2" style="width:100%;padding:10px;border:1.5px solid #e0e0e0;border-radius:7px;font-size:13px;font-family:inherit;"></textarea></div>
     </div>
@@ -464,6 +466,7 @@ tr:hover td{background:#fafbfc;}
       <div></div>
       <div id="lrNoticeBox" style="display:none;grid-column:1/-1;border-radius:7px;padding:10px 12px;font-size:12.5px;line-height:1.5;"></div>
       <div id="lrAlcBox" style="display:none;grid-column:1/-1;"></div>
+      <div id="lrHsBox" style="display:none;grid-column:1/-1;"></div>
       <div class="form-group" style="grid-column:1/-1;"><label>Reason / Comments</label><textarea id="lrReason" rows="3" style="width:100%;padding:10px;border:1.5px solid #e0e0e0;border-radius:7px;font-size:13px;font-family:inherit;"></textarea></div>
       <div id="lrExtraFields" style="display:none;grid-column:1/-1;">
         <div style="border-top:1px dashed #ccc;margin:4px 0 12px;"></div>
@@ -1614,6 +1617,8 @@ tr:hover td{background:#fafbfc;}
             </table>
           </div>
         </div>
+        <div class="page-header" style="margin-top:24px;"><h2 style="font-size:16px;">🩺 Half-day sick leave: certificates</h2><p>A doctor’s certificate is required once a person has more half-day sick leaves in a year than allowed in Portal Settings; HR may also ask for one for any half-day sick leave.</p></div>
+        <div class="card" id="hsCertCard"><div id="hsCertBody"></div></div>
         <div class="page-header" style="margin-top:24px;"><h2 style="font-size:16px;">Full History</h2></div>
         <div class="card">
           <div class="table-wrap" style="max-height:400px;overflow-y:auto;">
@@ -4338,7 +4343,7 @@ window.renderAdminMyApprovals=function(){
       <div style="font-size:13px;margin:4px 0;">${esc(r.leaveType+(r.half?' · half day ('+(r.half==='first'?'first half':'second half')+')':''))} — ${fmt(r.startDate)} to ${fmt(r.endDate)} (${r.totalDays} day${r.totalDays>1?'s':''})${r.workWeek?' · '+esc(alWWName(r.workWeek)):''}</div>
       ${r.reason?`<div style="font-size:12px;color:#555;">Reason: ${esc(r.reason)}</div>`:''}
       ${r.hrComments?`<div style="font-size:12px;color:#1A7A6E;">HR note: ${esc(r.hrComments)}</div>`:''}
-      ${r.alCalc?alBox('Leave calculation: '+r.alCalc,!!r.alCalcRed):''}
+      ${r.alCalc?alBox('Leave calculation: '+r.alCalc,!!r.alCalcRed):''}${hsInfoHtml(k,r,false)}
       <textarea id="apc_${k}" rows="2" placeholder="Optional comment" style="width:100%;margin-top:8px;padding:6px;border:1px solid #ddd;border-radius:5px;font-size:12px;"></textarea>
       <div class="btn-row" style="margin-top:8px;">
         <button class="btn btn-sm btn-primary" onclick="decideLeaveApproval('${k}','${role}',true)">✓ Approve</button>
@@ -4367,7 +4372,7 @@ window.renderHRReviewQueue=function(){
         ${r.nativeAddress?'<br><strong>Address:</strong> '+esc(r.nativeAddress):''}
         ${r.nativeContact?'<br><strong>Contact:</strong> '+esc(r.nativeContact):''}
         ${r.relieverName?'<br><strong>Reliever:</strong> '+esc(r.relieverName):''}
-        ${r.remarks?'<br><strong>Remarks:</strong> '+esc(r.remarks):''}${hrNoticeFlag(r)}</td>
+        ${r.remarks?'<br><strong>Remarks:</strong> '+esc(r.remarks):''}${hrNoticeFlag(r)}${hsInfoHtml(k,r,true)}</td>
       <td style="font-size:11px;">${fmt(new Date(r.submittedAt).toISOString().split('T')[0])}${escalated?'<br><span style="color:#c0392b;font-weight:700;">⚠️ Escalated to '+esc(PS().escTo)+' — '+Math.floor(hoursWaiting)+'h waiting</span>':''}</td>
       <td style="font-size:11px;">${r.lineManagerName?esc(r.lineManagerName):'<span style="color:#c0392b;">Not set</span>'}</td>
       <td>${canAct?`<textarea id="hrc_${k}" rows="2" style="width:140px;font-size:11px;padding:4px;border:1px solid #ddd;border-radius:4px;"></textarea>`:''}</td>
@@ -4375,6 +4380,8 @@ window.renderHRReviewQueue=function(){
         <button class="btn btn-sm btn-primary" ${noManager?'disabled title="Set a Line Manager on this employee\'s record first"':''} onclick="completeHRReview('${k}')">Complete & Forward</button>
         <button class="btn btn-sm" style="background:#e67e22;color:#fff;" title="Send it back: the employee is told what to correct and submits a new request" onclick="returnLeaveForCorrection('${k}')">↩ Return for correction</button>
         <button class="btn btn-sm btn-danger" onclick="rejectLeaveRequest('${k}','HR Review')">✗ Reject</button>
+        ${hsIsHalfSick(r)&&!hsCert(k,r)?`<button class="btn btn-sm" style="margin-top:4px;" onclick="hsAskCert('${k}')">Ask for certificate</button>`:''}
+        ${(r.half==='first'||r.half==='second')?`<button class="btn btn-sm" style="margin-top:4px;" onclick="hsSwitchHalf('${k}')">Change to ${r.half==='first'?'second':'first'} half</button>`:''}
       `:'<span style="font-size:11px;color:#888;">View only</span>'}</td>
     </tr>`;
   }).join(''):'<tr><td colspan="9"><div class="empty-state"><p>Nothing waiting for HR review</p></div></td></tr>';
@@ -4394,6 +4401,7 @@ window.renderHRReviewQueue=function(){
     }).join('');
   }
   renderHandoverTable(canAct);
+  try{renderHsCard(canAct);}catch(e){console.error(e);}
   const ow=document.getElementById('hlOnBehalfWrap');if(ow)ow.style.display=canAct?'block':'none';
 };
 function alReqEffect(r){
@@ -4415,6 +4423,7 @@ window.completeHRReview=function(key){
   const alEff=alReqEffect(r),alTxt=alEff?alEffectText(alEff):'';
   const fwd={...r,totalDays:realDays,stage:'Line Manager Approval',hrReviewedBy:adminName,hrReviewedAt:Date.now(),hrComments:comments};
   if(alTxt){fwd.alCalc=alTxt.slice(0,1500);fwd.alCalcRed=!!((alEff.unpaid>0&&!alEff.unpaidType)||alEff.uncovered.length);}
+  if(hsIsHalfSick(r)&&!r.cert&&hsCert(key,r)==='required'){fwd.cert='required';fwd.certDue=hsDueFor(r);fwd.certBy=adminSignName||adminName;fwd.certAt=Date.now();}
   set(ref(db,'leaveRequests/'+key),fwd).then(()=>{
     logAudit('HR Review Completed',r.empName,(comments||'')+(fixed?' [days corrected from '+r.totalDays+' to '+realDays+']':''));
   });
@@ -4654,6 +4663,9 @@ window.renderMyLeaveRequests=function(){
     if(hw.length)bh+=`<div style="margin-bottom:10px;padding:10px 12px;background:#fff3e0;border:1px solid #f0c27b;border-radius:7px;color:#a35a00;font-size:12.5px;line-height:1.5;"><strong>Approved, handover pending.</strong> Your leave (${hw.map(r=>esc(r.leaveType+(r.half?' · half day ('+(r.half==='first'?'first half':'second half')+')':''))+', '+fmt(r.startDate)+' to '+fmt(r.endDate)).join('; ')}) is approved by all approvers. The last step is the handover, which HR confirms ${psDaysTxt(PS().hoBefore)} before you go. Once confirmed, it turns green. ${esc(HANDOVER_WARN)}</div>`;
     if(hp.length)bh+=`<div style="margin-bottom:10px;padding:10px 12px;background:#fdecea;border:1px solid #e6b0aa;border-radius:7px;color:#c0392b;font-size:12.5px;line-height:1.5;"><strong>Handover needed now.</strong> Your approved leave (${hp.map(r=>esc(r.leaveType+(r.half?' · half day ('+(r.half==='first'?'first half':'second half')+')':''))+', '+fmt(r.startDate)+' to '+fmt(r.endDate)).join('; ')}) shows as <strong>Unauthorised / Incomplete</strong> because HR has not confirmed your handover and your leave starts within a week. ${esc(HANDOVER_WARN)}</div>`;
     if(hu.length)bh+=`<div style="margin-bottom:10px;padding:10px 12px;background:#fdecea;border:1px solid #e6b0aa;border-radius:7px;color:#c0392b;font-size:12.5px;line-height:1.5;"><strong>Marked as unpaid.</strong> HR has marked this leave as unpaid because the handover was not completed: ${hu.map(r=>fmt(r.startDate)+' to '+fmt(r.endDate)).join('; ')}.</div>`;
+    {Object.entries(DB.leaveRequests||{}).filter(([k,r])=>r&&r.empKey===currentEmpKey&&hsLive(r)&&(r.cert==='required'||r.cert==='asked')).forEach(([k,r])=>{const due=r.certDue||hsDueFor(r),left=hsWorkLeft(due);
+      bh+='<div style="margin-bottom:10px;padding:10px 12px;background:#fdecea;border:2px solid #c0392b;border-radius:7px;color:#7A1F16;font-size:12.5px;line-height:1.5;"><strong>Doctor\u2019s certificate not received yet</strong><br>Half-day sick leave, '+fmt(r.startDate)+' ('+halfLbl(r.half)+').<br>Due to HR by <b>'+fmt(due)+(left<0?' (overdue)':' ('+left+' working day'+(left===1?'':'s')+' left)')+'</b>.<br><b>Without it, this half day will be marked as unpaid leave.</b></div>';});
+     Object.entries(DB.leaveRequests||{}).filter(([k,r])=>r&&r.empKey===currentEmpKey&&r.cert==='unpaid').forEach(([k,r])=>{bh+='<div style="margin-bottom:10px;padding:10px 12px;background:#fdecea;border:1px solid #e6b0aa;border-radius:7px;color:#c0392b;font-size:12.5px;line-height:1.5;"><strong>Marked as unpaid.</strong> No doctor\u2019s certificate was received for the half-day sick leave on '+fmt(r.startDate)+'.</div>';});}
     bn.style.display=bh?'block':'none';bn.innerHTML=bh;
   }
   document.getElementById('empMyRequests').innerHTML=rows.length?rows.map(r=>{
@@ -4710,7 +4722,7 @@ window.renderMyApprovals=function(){
       <div style="font-size:13px;margin:4px 0;">${esc(r.leaveType+(r.half?' · half day ('+(r.half==='first'?'first half':'second half')+')':''))} — ${fmt(r.startDate)} to ${fmt(r.endDate)} (${r.totalDays} day${r.totalDays>1?'s':''})${r.workWeek?' · '+esc(alWWName(r.workWeek)):''}</div>
       ${r.reason?`<div style="font-size:12px;color:#555;">Reason: ${esc(r.reason)}</div>`:''}
       ${r.hrComments?`<div style="font-size:12px;color:#1A7A6E;">HR note: ${esc(r.hrComments)}</div>`:''}
-      ${r.alCalc?alBox('Leave calculation: '+r.alCalc,!!r.alCalcRed):''}
+      ${r.alCalc?alBox('Leave calculation: '+r.alCalc,!!r.alCalcRed):''}${hsInfoHtml(k,r,false)}
       <textarea id="apc_${k}" rows="2" placeholder="Optional comment" style="width:100%;margin-top:8px;padding:6px;border:1px solid #ddd;border-radius:5px;font-size:12px;"></textarea>
       <div class="btn-row" style="margin-top:8px;">
         <button class="btn btn-sm btn-primary" onclick="decideLeaveApproval('${k}','${role}',true)">✓ Approve</button>
@@ -4746,6 +4758,80 @@ window.decideLeaveApproval=async function(key,role,approve){
     alert('Your decision could not be saved ('+((err&&err.code)||(err&&err.message)||'unknown error')+'). Please refresh the page and try again. If it still fails, take a screenshot and send it to Dev.');
   }
 };
+// ══ 14 Dec 2026 (27g): HALF-DAY SICK LEAVE RULE ══
+// A set number of half-day sick leaves a year (Portal Settings, default 3) need no doctor's certificate.
+// Beyond that a certificate is required within a set number of working days, or HR may mark the half day unpaid.
+// HR may ask for a certificate for any half-day sick. Staff are never told how many they have left.
+const HS_POLICY='Sick leave is only for genuine illness. HR may ask for a doctor’s certificate for any sick leave.';
+function hsIsHalfSick(r){return !!r&&leaveKind(r.originalLeaveType||r.leaveType)==='sick'&&isHalfReq(r);}
+function hsLive(r){return !!r&&r.status!=='Rejected'&&r.status!=='Cancelled';}
+function hsList(empKey,empName,year){const y=String(year),out=[];
+  Object.entries(DB.leaveRequests||{}).forEach(([k,r])=>{if(r&&r.empKey===empKey&&hsIsHalfSick(r)&&hsLive(r)&&String(r.startDate||'').slice(0,4)===y)out.push({k,date:r.startDate,sub:r.submittedAt||0,r})});
+  if(currentRole==='admin'||currentRole==='ceo'||currentRole==='pro'){const linked=new Set(Object.values(DB.leaveRequests||{}).map(r=>r&&r.leaveRegisterKey).filter(Boolean));const nn=normName(empName);
+    Object.entries(DB.leave||{}).forEach(([lk,l])=>{if(!l||linked.has(lk)||l.requestKey)return;if(normName(l.empName)!==nn||leaveKind(l.originalType||l.type)!=='sick')return;if(String(l.days)!=='0.5'&&!l.half)return;if(String(l.status||'')==='Cancelled'||String(l.from||'').slice(0,4)!==y)return;out.push({k:'L:'+lk,date:l.from,sub:l.ts||0,reg:true})});}
+  return out.sort((a,b)=>String(a.date).localeCompare(String(b.date))||(a.sub-b.sub));}
+function hsNth(k,r){const L=hsList(r.empKey,r.empName,String(r.startDate||'').slice(0,4));const i=L.findIndex(x=>x.k===k);return i>=0?i+1:L.length+1;}
+// working days after a date (Sundays and public holidays skipped)
+function hsAddWork(s,n){const H=alHolidayMap();const d=new Date(s+'T00:00:00');let c=0,g=0;while(c<n&&g<400){g++;d.setDate(d.getDate()+1);const x=localDateStr(d);if(d.getDay()===0)continue;const h=H[x];if(h&&h.st!=='cancelled')continue;c++}return localDateStr(d);}
+function hsWorkLeft(due){const t=localDateStr(new Date());if(due<t)return -1;const H=alHolidayMap();const d=new Date(t+'T00:00:00');let c=0,g=0;while(localDateStr(d)<due&&g<400){g++;d.setDate(d.getDate()+1);if(d.getDay()===0)continue;const h=H[localDateStr(d)];if(h&&h.st!=='cancelled')continue;c++}return c;}
+function hsDueFor(r){const t=localDateStr(new Date()),base=String(r.startDate||t)>t?r.startDate:t;return hsAddWork(r.startDate&&r.startDate>=t?r.startDate:base,PS().hsCertDays);}
+// certificate state: required / asked / received / unpaid / seen, or '' (none needed)
+function hsCert(k,r){if(!hsIsHalfSick(r))return '';if(r.cert)return r.cert;if(!hsLive(r))return '';return hsNth(k,r)>PS().hsAllow?'required':'';}
+function hsHM(ts){const d=new Date(ts);return z2(d.getHours())+':'+z2(d.getMinutes());}
+function hsLate(r){if(!r||r.half!=='first'||!r.submittedAt)return false;const d=new Date(r.submittedAt);return localDateStr(d)===r.startDate&&hsHM(r.submittedAt)>PS().hsLate;}
+function hsPattern(s){if(!s)return '';const d=new Date(s+'T00:00:00'),w=d.getDay(),H=alHolidayMap();if(w===1)return 'Monday';if(w===6)return 'Saturday';const p=new Date(d),n=new Date(d);p.setDate(p.getDate()-1);n.setDate(n.getDate()+1);const hp=H[localDateStr(p)],hn=H[localDateStr(n)];if((hp&&hp.st!=='cancelled')||(hn&&hn.st!=='cancelled'))return 'next to a public holiday';return '';}
+function hsBox(html,kind){const c=kind==='red'?['#fdecea','#c0392b','#7A1F16']:kind==='gold'?['#FFF4DB','#C9A84C','#5C4208']:['#fff3e0','#f0c27b','#a35a00'];return '<div style="margin-top:6px;padding:8px 10px;background:'+c[0]+';border:'+(kind==='red'?'2px':'1px')+' solid '+c[1]+';border-radius:7px;color:'+c[2]+';font-size:12px;line-height:1.5;">'+html+'</div>';}
+// what HR and approvers see on a half-day sick request
+function hsInfoHtml(k,r,forHR){if(!hsIsHalfSick(r))return '';const L=hsList(r.empKey,r.empName,String(r.startDate||'').slice(0,4)),n=hsNth(k,r),c=hsCert(k,r),out=[];
+  out.push('Half-day sick in '+String(r.startDate).slice(0,4)+': <b>'+n+(n===1?'st':n===2?'nd':n===3?'rd':'th')+'</b> ('+PS().hsAllow+' allowed without a certificate)');
+  if(r.submittedAt)out.push('Applied '+fmt(localDateStr(new Date(r.submittedAt)))+' at '+hsHM(r.submittedAt));
+  const pt=L.map(x=>hsPattern(x.date)).filter(Boolean).length;if(pt>=2)out.push('Pattern: '+pt+' of '+L.length+' on a Monday, Saturday or next to a public holiday');
+  let h='<div style="font-size:11px;color:#555;margin-top:4px;">'+out.join('<br>')+'</div>';
+  if(c==='required'||c==='asked')h+=hsBox('<b>Doctor’s certificate required'+(c==='asked'?' (asked by HR)':'')+'.</b> Due to HR by '+fmt(r.certDue||hsDueFor(r))+'. Approving does not replace the certificate; without it HR may mark the half day as unpaid.','red');
+  else if(c==='received')h+=hsBox('Certificate received'+(r.certBy?' by '+esc(r.certBy):''),'');
+  else if(c==='seen')h+=hsBox('Seen by HR at work: no certificate needed','');
+  else if(c==='unpaid')h+=hsBox('Marked as unpaid: no certificate received','red');
+  return h;}
+// staff leave form: policy line, late reminder and the red certificate warning
+let hsNeedAck=false;
+window.hsStaffBox=function(){const box=document.getElementById('lrHsBox');if(!box)return;const type=v('lrType'),sess=v('lrSession'),start=v('lrStart');hsNeedAck=false;
+  if(leaveKind(type)!=='sick'){box.style.display='none';box.innerHTML='';return;}
+  const half=sess==='first'||sess==='second';let h=hsBox('<b>'+esc(HS_POLICY)+'</b>','gold');
+  if(half&&start){const now=new Date();if(sess==='first'&&start===localDateStr(now)&&hsHM(now.getTime())>PS().hsLate)h+=hsBox('<b>It is after '+esc(PS().hsLate)+'.</b> Next time, please apply for a morning half day before '+esc(PS().hsLate)+'. Your request still goes ahead.','');
+    const used=hsList(currentEmpKey,(DB.employees[currentEmpKey]||{}).name,start.slice(0,4)).length;
+    if(used>=PS().hsAllow){hsNeedAck=true;const due=hsAddWork(start>=localDateStr(now)?start:localDateStr(now),PS().hsCertDays);
+      h+=hsBox('<b style="font-size:13px;">Doctor’s certificate required</b><br>You have used all '+PS().hsAllow+' half days without a certificate in '+start.slice(0,4)+'.<br>Give the doctor’s certificate to HR by <b>'+fmt(due)+'</b> ('+PS().hsCertDays+' working days after you return).<br><b>If HR does not receive it, this half day will be marked as unpaid leave.</b>','red')
+       +'<label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-size:12.5px;"><input type="checkbox" id="lrHsAck" style="width:18px;height:18px;margin:0;"> I understand and will give the certificate to HR.</label>';}}
+  box.style.display='block';box.innerHTML=h;};
+// HR actions
+window.hsAskCert=async function(k){if(currentRole!=='admin')return;const r=DB.leaveRequests[k];if(!r)return;const due=hsDueFor(r);
+  if(!confirm('Ask '+r.empName+' for a doctor’s certificate for the half-day sick leave on '+fmt(r.startDate)+'?\n\nThey will see a red warning: certificate due by '+fmt(due)+', otherwise the half day may be marked as unpaid.'))return;
+  try{await set(ref(db,'leaveRequests/'+k),{...r,cert:'asked',certDue:due,certBy:adminSignName||adminName,certAt:Date.now()});logAudit('Sick certificate asked for',r.empName,'Half day '+r.startDate+', due '+due);}catch(err){alert('Could not save ('+((err&&err.code)||(err&&err.message)||'unknown error')+').');}};
+window.hsCertReceived=async function(k){if(currentRole!=='admin')return;const r=DB.leaveRequests[k];if(!r)return;if(!confirm('Record that HR received the doctor’s certificate from '+r.empName+' for '+fmt(r.startDate)+'?'))return;
+  try{await set(ref(db,'leaveRequests/'+k),{...r,cert:'received',certDue:r.certDue||hsDueFor(r),certBy:adminSignName||adminName,certAt:Date.now()});logAudit('Sick certificate received',r.empName,'Half day '+r.startDate);}catch(err){alert('Could not save ('+((err&&err.code)||(err&&err.message)||'unknown error')+').');}};
+window.hsMarkUnpaid=async function(k){if(currentRole!=='admin')return;const r=DB.leaveRequests[k];if(!r)return;
+  if(!confirm('Mark '+r.empName+'’s half-day sick leave on '+fmt(r.startDate)+' as UNPAID leave?\n\nNo doctor’s certificate was received. The employee will see that it was marked unpaid.'))return;
+  try{if(r.leaveRegisterKey&&DB.leave&&DB.leave[r.leaveRegisterKey])await set(ref(db,'leave/'+r.leaveRegisterKey),{...DB.leave[r.leaveRegisterKey],type:'Unpaid Leave',originalType:DB.leave[r.leaveRegisterKey].type,notes:'Half day sick marked unpaid: no certificate'});
+    await set(ref(db,'leaveRequests/'+k),{...r,originalLeaveType:r.originalLeaveType||r.leaveType,leaveType:'Unpaid Leave',markedUnpaid:true,unpaidBy:adminSignName||adminName,unpaidAt:Date.now(),cert:'unpaid',certDue:r.certDue||hsDueFor(r),certBy:adminSignName||adminName,certAt:Date.now()});
+    logAudit('Half-day sick marked unpaid (no certificate)',r.empName,'Half day '+r.startDate);}catch(err){alert('Could not save ('+((err&&err.code)||(err&&err.message)||'unknown error')+').');}};
+window.hsSwitchHalf=async function(k){if(currentRole!=='admin')return;const r=DB.leaveRequests[k];if(!r||!(r.half==='first'||r.half==='second'))return;const to=r.half==='first'?'second':'first';
+  if(!confirm('Change '+r.empName+'’s request on '+fmt(r.startDate)+' from the '+halfLbl(r.half)+' to the '+halfLbl(to)+'?'))return;
+  try{await set(ref(db,'leaveRequests/'+k),{...r,half:to,reason:String(r.reason||'').replace('[Half day: '+halfLbl(r.half)+']','[Half day: '+halfLbl(to)+']')});logAudit('Half day changed by HR',r.empName,r.startDate+': '+halfLbl(r.half)+' to '+halfLbl(to));}catch(err){alert('Could not save ('+((err&&err.code)||(err&&err.message)||'unknown error')+').');}};
+// HR card: half-day sick certificates and patterns
+function renderHsCard(canAct){const box=document.getElementById('hsCertBody');if(!box)return;const y=String(new Date().getFullYear()),today=localDateStr(new Date());
+  const R=Object.entries(DB.leaveRequests||{}).filter(([k,r])=>hsIsHalfSick(r)&&hsLive(r)&&String(r.startDate||'').slice(0,4)===y).map(([k,r])=>{const c=hsCert(k,r),due=r.certDue||(c==='required'||c==='asked'?hsDueFor(r):'');return {k,r,c,due,n:hsNth(k,r),over:(c==='required'||c==='asked')&&due&&due<today}}).sort((a,b)=>(b.over-a.over)||String(b.r.startDate).localeCompare(String(a.r.startDate)));
+  const nOver=R.filter(x=>x.over).length,nPend=R.filter(x=>!x.over&&(x.c==='required'||x.c==='asked')).length;
+  const chip=(t,bg,fg)=>'<span style="background:'+bg+';color:'+fg+';border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:700;white-space:nowrap;">'+t+'</span>';
+  const st=x=>x.over?chip('Overdue','#fdecea','#9B2F1E'):x.c==='required'||x.c==='asked'?chip((x.c==='asked'?'Asked by HR · ':'')+'Pending · '+hsWorkLeft(x.due)+' working day'+(hsWorkLeft(x.due)===1?'':'s')+' left','#FFF4DB','#7A5A12'):x.c==='received'?chip('Received'+(x.r.certAt?' '+fmt(localDateStr(new Date(x.r.certAt))):''),'#E3F3EA','#1F6B43'):x.c==='unpaid'?chip('Marked unpaid','#fdecea','#9B2F1E'):x.c==='seen'?chip('Seen by HR at work','#E3F3EA','#1F6B43'):chip('Not needed','#EEF1F5','#3D4A63');
+  const act=x=>{if(!canAct)return '';if(x.c==='required'||x.c==='asked')return '<button class="btn btn-sm btn-primary" onclick="hsCertReceived(\''+x.k+'\')">Certificate received</button>'+(x.over&&x.r.stage==='Completed'?' <button class="btn btn-sm btn-danger" onclick="hsMarkUnpaid(\''+x.k+'\')">Mark as unpaid</button>':'');if(!x.c)return '<button class="btn btn-sm" onclick="hsAskCert(\''+x.k+'\')">Ask for certificate</button>';return x.r.certBy?'<span style="font-size:11px;color:#888;">by '+esc(x.r.certBy)+'</span>':'';};
+  const rows=R.slice(0,60).map(x=>'<tr'+(x.over?' style="background:#fdecea;"':'')+'><td><strong>'+esc(x.r.empName)+'</strong></td><td>'+fmt(x.r.startDate)+' · '+halfLbl(x.r.half)+(hsPattern(x.r.startDate)?'<br><span style="font-size:10.5px;color:#a35a00;">'+esc(hsPattern(x.r.startDate))+'</span>':'')+'</td><td>'+esc(x.r.stage==='Completed'?'Approved':x.r.stage)+'</td><td>'+x.n+(x.n===1?'st':x.n===2?'nd':x.n===3?'rd':'th')+'</td><td>'+(x.due?fmt(x.due):'—')+'</td><td>'+st(x)+'</td><td>'+act(x)+'</td></tr>').join('');
+  const byEmp={};R.forEach(x=>{const e=byEmp[x.r.empKey]=byEmp[x.r.empKey]||{n:x.r.empName,c:0,p:0};e.c++;if(hsPattern(x.r.startDate))e.p++;});
+  const P=Object.values(byEmp).filter(e=>e.c>PS().hsAllow||e.p>=2).sort((a,b)=>b.c-a.c);
+  box.innerHTML='<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">'+chip(nOver+' overdue','#fdecea','#9B2F1E')+chip(nPend+' pending','#FFF4DB','#7A5A12')+'</div>'
+   +'<div class="table-wrap" style="max-height:420px;overflow-y:auto;"><table><thead><tr><th>Employee</th><th>Half day</th><th>Stage</th><th>This year</th><th>Certificate due</th><th>Certificate</th><th>Action</th></tr></thead><tbody>'+(rows||'<tr><td colspan="7"><div class="empty-state"><p>No half-day sick leave this year</p></div></td></tr>')+'</tbody></table></div>'
+   +(P.length?'<div style="margin-top:14px;font-weight:700;font-size:13px;color:#1C3557;">Patterns ('+y+')</div><div class="table-wrap"><table><thead><tr><th>Employee</th><th>Half-day sick</th><th>On a Monday, Saturday or next to a public holiday</th><th>Flag</th></tr></thead><tbody>'+P.map(e=>'<tr><td>'+esc(e.n)+'</td><td>'+e.c+'</td><td>'+e.p+' of '+e.c+'</td><td>'+(e.p>=2?chip('Pattern','#fdecea','#9B2F1E'):'')+(e.c>PS().hsAllow?' '+chip('Above '+PS().hsAllow,'#FFF4DB','#7A5A12'):'')+'</td></tr>').join('')+'</tbody></table></div>':'')
+   +'<div style="font-size:11.5px;color:#888;margin-top:8px;">Counts approved and pending half-day sick leave in '+y+' (rejected and cancelled ones do not count). Staff are never told that a request needs no certificate or how many they have left; they only see the warning when a certificate is required. "Mark as unpaid" is offered once the due date has passed and is kept in the Audit Log.</div>';}
+
 // ===== Leave advance-notice rule + HR handover confirmation (v39) =====
 // ══ Dec 2026 (27b): PORTAL SETTINGS ══
 // Values HR used to change in the code now live in the database (portalSettings/values) and are edited on the
@@ -4754,7 +4840,7 @@ window.decideLeaveApproval=async function(key,role,approve){
 // If a value is missing or blank, the portal uses the default below (the value that was in the code before).
 const PS_DEF={escHours:48,escTo:'Dev',nb1Max:3,nb1N:2,nb1U:'w',nb2Max:10,nb2N:3,nb2U:'w',nb3Max:22,nb3N:4,nb3U:'w',nb4N:3,nb4U:'m',strictAbove:10,
   noNotice:'half,sick,emergency,compassion,maternity,paternity,wfh',neverBlock:'sick,maternity,emergency,hajj,umrah',hoOver:3,hoBefore:7,
-  probMonths:6,probWarn:30,uaAmber:3,uaRed:4,lqEmpDays:7,lqAdminDays:10,milestones:'5,10,15,20,25,30',backupDays:7};
+  probMonths:6,probWarn:30,uaAmber:3,uaRed:4,lqEmpDays:7,lqAdminDays:10,milestones:'5,10,15,20,25,30',backupDays:7,hsAllow:3,hsCertDays:3,hsLate:'09:30'};
 function PS(){const d=DB.portalSettings||{},o=Object.assign({},PS_DEF);
   for(const k in PS_DEF){const v=d[k];if(v===undefined||v===null||v==='')continue;
     if(typeof PS_DEF[k]==='number'){const n=Number(v);if(isFinite(n))o[k]=n;}else o[k]=String(v);}
@@ -4900,12 +4986,13 @@ window.openHRLeaveOnBehalf=function(){
   const sel=document.getElementById('hlEmp');
   sel.innerHTML='<option value="">— select employee —</option>'+Object.entries(DB.employees||{}).filter(([k,e])=>e&&e.status!=='Inactive').sort((a,b)=>String(a[1].name||'').localeCompare(String(b[1].name||''))).map(([k,e])=>'<option value="'+esc(k)+'">'+esc(e.name||k)+'</option>').join('');
   document.getElementById('hlType').innerHTML=document.getElementById('lrType').innerHTML;
-  ['hlStart','hlEnd','hlDays','hlReason','hlExc','hlReliever','hlRel'].forEach(i=>sv(i,''));
+  ['hlStart','hlEnd','hlDays','hlReason','hlExc','hlReliever','hlRel'].forEach(i=>sv(i,''));sv('hlSession','full');{const s=document.getElementById('hlSeen');if(s)s.checked=false;}
   hlCalc();
   document.getElementById('hrLeaveOnBehalfModal').classList.add('open');
 };
 window.hlCalc=function(){
-  const type=v('hlType'),half=type==='Half Day Leave',from=v('hlStart'),to=half?from:v('hlEnd');
+  const type=v('hlType'),hs_=v('hlSession'),half=type==='Half Day Leave'||hs_==='first'||hs_==='second',from=v('hlStart'),to=half?from:v('hlEnd');
+  {const sw=document.getElementById('hlSeenWrap');if(sw)sw.style.display=(half&&leaveKind(type)==='sick')?'flex':'none';}
   const ew=document.getElementById('hlEndWrap'),sl=document.getElementById('hlStartLabel'),rw=document.getElementById('hlRelWrap'),nb=document.getElementById('hlNotice');
   if(ew)ew.style.display=half?'none':'flex';
   if(sl)sl.textContent=half?'Date':'Start Date';
@@ -4923,8 +5010,9 @@ window.submitHRLeaveOnBehalf=async function(){
   if(currentRole!=='admin')return;
   const ek=v('hlEmp'),e=DB.employees[ek];
   if(!e){alert('Please choose the employee.');return;}
-  const type=v('hlType'),half=type==='Half Day Leave',start=v('hlStart'),end=half?start:v('hlEnd');
+  const type=v('hlType'),hsSel=v('hlSession'),halfS=hsSel==='first'||hsSel==='second',half=type==='Half Day Leave'||halfS,start=v('hlStart'),end=half?start:v('hlEnd');
   if(!start||!end){alert(half?'Please select the date.':'Please select both a start and end date.');return;}
+  const seen=halfS&&leaveKind(type)==='sick'&&!!(document.getElementById('hlSeen')||{}).checked;
   const days=half?0.5:Math.ceil((new Date(end)-new Date(start))/86400000)+1;
   if(days<0.5){alert('End date must be on or after the start date.');return;}
   let reason=v('hlReason');
@@ -4933,7 +5021,9 @@ window.submitHRLeaveOnBehalf=async function(){
     if(!rel){alert('Please select the relationship to the person who passed away.');return;}
     reason=('[Relationship: '+(rel==='spouse'?'Spouse':'Parent/Child/Sibling/Grandparent/Grandchild')+'] '+reason).trim();
   }
+  if(halfS)reason=('[Half day: '+halfLbl(hsSel)+'] '+reason).trim();
   if(half)reason=('[HR entered] '+reason).trim();
+  if(seen)reason=(reason+' [Seen by HR at work]').trim();
   const exc=v('hlExc'),nc=leaveNoticeCheck(type,start,days);
   const outside=!!(nc&&!nc.met&&(nc.hard||nc.advisory));
   if(nc&&nc.hard&&!exc){alert('Please write the reason for this exception. It is recorded on the request.');return;}
@@ -4950,13 +5040,15 @@ window.submitHRLeaveOnBehalf=async function(){
     hrReviewedBy:'',hrReviewedAt:'',hrComments:'',
     lmDecision:'',lmComments:'',lmActedAt:'',
     addlDecision:'',addlComments:'',addlActedAt:'',
-    submittedByHR:me,
+    submittedByHR:me,...(halfS?{half:hsSel}:{}),
+    ...(seen?{stage:'Completed',status:'Approved',hrReviewedBy:me,hrReviewedAt:Date.now(),hrComments:'Seen by HR at work',lmDecision:'Not needed (recorded by HR)',lmActedAt:Date.now(),cert:'seen',certBy:me,certAt:Date.now()}:{}),
     ...((outside||exc)?{noticeException:true,noticeExceptionNote:exc}:{})
   };
   try{
     await set(push(ref(db,'leaveRequests')),record);usageHitStaff('leave_request');
     logAudit('Leave Submitted by HR for Employee',e.name,type+' '+start+' to '+end+(outside||exc?' | Notice exception'+(exc?': '+exc:''):''));
     closeModal('hrLeaveOnBehalfModal');
+    if(seen){logAudit('Half-day sick recorded by HR (seen at work)',e.name,start+' '+halfLbl(hsSel));alert('Recorded and approved for '+e.name+': half-day sick leave ('+halfLbl(hsSel)+'), seen by HR at work. It goes into the Leave Register.');return;}
     alert('Submitted for '+e.name+'. It is now at HR Review.'+(e.lineManagerKey?'':'\n\nNote: this employee has no Line Manager set yet. Set one in Employee Records before completing HR Review.'));
   }catch(err){alert('Could not save ('+((err&&err.code)||(err&&err.message)||'unknown error')+'). Please refresh and try again.');}
 };
@@ -4966,6 +5058,7 @@ window.openLeaveRequestForm=function(){
   updateLeaveFormVisibility();
   sv('lrNativeAddress','');sv('lrNativeContact','');sv('lrReliever','');sv('lrRemarks','');
   document.getElementById('lrExtraFields').style.display='none';
+  try{hsStaffBox();}catch(e){}
   document.getElementById('leaveReqModal').classList.add('open');
 };
 // The 4 extra fields (native address/contact, reliever, remarks) only apply to
@@ -4987,7 +5080,8 @@ window.updateLeaveFormVisibility=function(){
 window.calcLRDays=function(){
   const half=v('lrSession')==='first'||v('lrSession')==='second';
   const from=v('lrStart'),to=half?v('lrStart'):v('lrEnd');
-  if(!from||!to){sv('lrDays','');updateLeaveFormVisibility();return;}
+  if(!from||!to){sv('lrDays','');updateLeaveFormVisibility();try{hsStaffBox();}catch(e){}return;}
+  try{hsStaffBox();}catch(e){}
   if(half){sv('lrDays','0.5 day ('+halfLbl(v('lrSession'))+')');updateLeaveFormVisibility();try{alStaffShow();}catch(e){}return;}
   const d=Math.ceil((new Date(to)-new Date(from))/86400000)+1;
   sv('lrDays',d>0?d+' day'+(d>1?'s':''):'Invalid dates');
@@ -5010,6 +5104,8 @@ window.submitLeaveRequest=async function(){
   const totalDays=half?0.5:Math.ceil((new Date(endDate)-new Date(startDate))/86400000)+1;
   if(totalDays<0.5){alert('End date must be on or after the start date.');return;}
   const e=DB.employees[currentEmpKey];
+  const hsAck=hsNeedAck&&half&&leaveKind(leaveType)==='sick';
+  if(hsAck){const a=document.getElementById('lrHsAck');if(!a||!a.checked){alert('A doctor\u2019s certificate is required for this half day.\n\nPlease tick "I understand and will give the certificate to HR" before submitting.');return;}}
   const needsExtra=['Annual Leave','Sick Leave','Emergency Leave'].includes(leaveType)&&totalDays>2;
   const nc=leaveNoticeCheck(leaveType,startDate,totalDays);
   if(nc&&nc.hard){
@@ -5020,7 +5116,7 @@ window.submitLeaveRequest=async function(){
    if(alT&&!confirm('Please note about this leave:\n\n'+alT+'\n\nHR confirms the final count. Submit anyway?'))return;}
   if(nc&&nc.advisory&&!confirm('HR notice: leave of '+lnDaysTxt(totalDays)+' needs '+nc.rule.label+' advance notice (earliest start date: '+fmt(nc.earliest)+').\n\nYour notice is shorter than this, so HR may not approve it.\n\nSubmit anyway?'))return;
   const record={
-    empKey:currentEmpKey,empName:e.name,leaveType,startDate,endDate,totalDays,reason,workWeek:alWW(workWeek),...(half?{half:halfSel}:{}),
+    empKey:currentEmpKey,empName:e.name,leaveType,startDate,endDate,totalDays,reason,workWeek:alWW(workWeek),...(half?{half:halfSel}:{}),...(hsAck?{certAck:true}:{}),
     nativeAddress:needsExtra?v('lrNativeAddress'):'',
     nativeContact:needsExtra?v('lrNativeContact'):'',
     relieverName:needsExtra?v('lrReliever'):'',
@@ -5038,7 +5134,8 @@ window.submitLeaveRequest=async function(){
   if(!e.lineManagerKey){alert('Your Line Manager has not been set up yet in the system. Please ask HR to configure it before your request can be reviewed. It will still be submitted.');}
   try{await set(push(ref(db,'leaveRequests')),record);}catch(err){const c=(err&&err.code)||(err&&err.message)||'unknown error';alert('Your request could not be sent ('+c+').'+(/permission/i.test(c)?'\n\nThe portal settings were updated recently: please tell HR (message: permission denied).':'\n\nPlease check your internet connection and try again.'));return;}
   closeModal('leaveReqModal');
-  alert('Your leave request has been submitted for review.'+(totalDays>PS().hoOver?'\n\nBecause this leave is more than '+PS().hoOver+' days, HR must also confirm your handover '+psDaysTxt(PS().hoBefore)+' before you go. Once approved, the status shows amber (handover pending) and turns green when HR confirms. If it is still unconfirmed '+psDaysTxt(PS().hoBefore)+' before you go, it turns red (Unauthorised / Incomplete).':''));
+  if(half&&leaveKind(leaveType)==='sick'&&halfSel==='first'&&startDate===localDateStr(new Date())&&hsHM(Date.now())>PS().hsLate)alert('Note: it is after '+PS().hsLate+'. Next time, please apply for a morning half day before '+PS().hsLate+'. Your request still goes ahead.');
+  alert('Your leave request has been submitted for review.'+(hsAck?'\n\nRemember: give the doctor\u2019s certificate to HR on time, or this half day will be marked as unpaid leave.':'')+(totalDays>PS().hoOver?'\n\nBecause this leave is more than '+PS().hoOver+' days, HR must also confirm your handover '+psDaysTxt(PS().hoBefore)+' before you go. Once approved, the status shows amber (handover pending) and turns green when HR confirms. If it is still unconfirmed '+psDaysTxt(PS().hoBefore)+' before you go, it turns red (Unauthorised / Incomplete).':''));
 };
 
 function applyPROMode(){
@@ -7080,6 +7177,9 @@ window.renderPSPage=function(){
   h+=psCard('11. Work anniversary milestones','Years shown on the dashboards and in milestone messages. Every yearly anniversary still gets the personal thank-you in the staff portal.',
     '<div class="form-group" style="margin:0;max-width:340px;"><label>Milestone years (comma separated)</label><input type="text" id="ps_milestones" value="'+esc(S.milestones)+'" maxlength="60"'+(ro?' disabled':'')+'><div style="font-size:11px;color:#888;margin-top:3px;">Default: '+esc(D.milestones)+'</div></div>');
   h+=psCard('13. Backup reminder','The backup reminder appears when the last backup is this many days old.',psGrid(N('backupDays','Remind after','days',1,90)));
+  h+=psCard('14. Half-day sick leave','Half-day sick leaves a year without a doctor\u2019s certificate; beyond that a certificate is required. Staff are never shown this number.',
+    psGrid(N('hsAllow','Half-day sick a year without a certificate','',0,12)+N('hsCertDays','Working days to give the certificate after return','working days',1,14)
+    +'<div class="form-group" style="margin:0;"><label>Morning half day: remind staff if applied after</label><input type="time" id="ps_hsLate" value="'+esc(S.hsLate)+'"'+(ro?' disabled':'')+'><div style="font-size:11px;color:#888;margin-top:3px;">Default: '+esc(D.hsLate)+' · a reminder only; the request still goes ahead</div></div>'));
   if(!ro)h+='<div class="card" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;"><button class="btn btn-primary" onclick="psSave()">💾 Save settings</button><button class="btn" onclick="psResetForm()">Put back the defaults (then Save)</button><span id="psMsg" style="font-size:13px;color:'+(psLast.c||'#666')+';">'+(Date.now()-(psLast.at||0)<15000?esc(psLast.t):'')+'</span></div>';
   if(currentAdmin==='dev'){
     const A=DB.psAccess||{},sel=(who)=>'<select id="psAcc_'+who+'" style="max-width:160px;">'+[['','No access'],['view','View only'],['edit','View and edit']].map(([k,l])=>'<option value="'+k+'"'+((A[who]||'')===k?' selected':'')+'>'+l+'</option>').join('')+'</select>';
@@ -7106,6 +7206,7 @@ function psCollect(){const D=PS_DEF,o={},err=[];
     if(!/^[0-9]{1,2}(,[0-9]{1,2})*$/.test(String(o.milestones).replace(/\s+/g,'')))err.push('Milestone years: whole numbers separated by commas, for example 5,10,15.');
     else o.milestones=String(o.milestones).replace(/\s+/g,'').split(',').map(Number).filter((n,i,a)=>n>0&&a.indexOf(n)===i).sort((a,b)=>a-b).join(',');
     if(!o.milestones)err.push('Enter at least one milestone year.');
+    if(!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(String(o.hsLate||'')))err.push('Morning half day reminder: enter a time such as 09:30.');
   }
   return {o,err};}
 window.psSave=async function(){
