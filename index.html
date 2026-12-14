@@ -10955,6 +10955,15 @@ const ANN_THEMES={
     art:()=>'<svg viewBox="0 0 260 160" preserveAspectRatio="xMaxYMid meet" width="100%" height="100%">'+[[60,70,'#fde047','#a16207'],[110,52,'#38bdf8','#075985'],[165,74,'#a78bfa','#5b21b6'],[215,56,'#4ade80','#166534']].map((b,i)=>'<path d="M'+b[0]+' '+(b[1]+30)+' Q'+(b[0]+(i%2?8:-8))+' '+(b[1]+60)+' '+b[0]+' '+(b[1]+88)+'" stroke="rgba(255,255,255,.7)" fill="none" stroke-width="1.5"/><ellipse cx="'+b[0]+'" cy="'+b[1]+'" rx="21" ry="26" fill="'+b[2]+'"/><ellipse cx="'+(b[0]-7)+'" cy="'+(b[1]-9)+'" rx="5" ry="8" fill="rgba(255,255,255,.45)"/><path d="M'+(b[0]-4)+' '+(b[1]+26)+' L'+(b[0]+4)+' '+(b[1]+26)+' L'+b[0]+' '+(b[1]+32)+'Z" fill="'+b[3]+'"/>').join('')+[[20,20,'#fff3b0'],[90,14,'#fff'],[140,22,'#fde047'],[240,24,'#fff'],[30,120,'#fff'],[250,120,'#fff3b0'],[130,130,'#fde047']].map((p,i)=>'<rect x="'+p[0]+'" y="'+p[1]+'" width="7" height="3.5" fill="'+p[2]+'" transform="rotate('+(i*41)+' '+p[0]+' '+p[1]+')"/>').join('')+'</svg>'}
 };
 // One card that looks festive when a theme is chosen
+// 27i: small countdown line under a festive banner picture (Christmas 25 Dec, New Year 1 Jan, or the main festival day if set)
+function annCountdown(a){const t=localDateStr(new Date()),y=String(a.startDate||t).slice(0,4);let main=a.mainDate||'',name='',em='',day='';
+  if(a.theme==='christmas'){main=main||y+'-12-25';name='Christmas';em='🎄';day='Merry Christmas!';}
+  else if(a.theme==='newyear'){if(!main){const s=String(a.startDate||t);main=s.slice(5,7)==='01'?y+'-01-01':(Number(y)+1)+'-01-01';}name='the New Year';em='🎆';day='Happy New Year '+main.slice(0,4)+'!';}
+  else if(a.mainDate){name=ANN_THEMES[a.theme]?ANN_THEMES[a.theme].label:'the big day';em=ANN_THEMES[a.theme]?ANN_THEMES[a.theme].emoji:'🎉';day=a.title||'';}
+  if(!main||t>main)return '';
+  const n=Math.round((Date.parse(main)-Date.parse(t))/864e5);
+  const txt=n===0?day:n===1?'Tomorrow is '+name:n+' days to '+name;if(!txt)return '';
+  return '<div style="text-align:center;padding:10px 0 4px;background:#fff;border-radius:0 0 14px 14px;"><span style="display:inline-block;background:#1C3557;border:1.5px solid #C9A84C;color:#F3EAD6;border-radius:999px;padding:6px 18px;font-size:14px;font-weight:700;letter-spacing:.3px;">'+em+' '+esc(txt)+'</span></div>';}
 function annImgOk(s){return /^[A-Za-z0-9._-]{1,80}\.(gif|png|jpe?g|webp)$/i.test(String(s||''));}
 function annCard(a,opts){
   opts=opts||{};
@@ -10962,7 +10971,7 @@ function annCard(a,opts){
   if(!T)return '';
   if(annImgOk(a.img))return '<div class="fest-card fest-img" style="background:transparent;box-shadow:0 4px 14px rgba(0,0,0,.18);max-width:900px;margin-left:auto;margin-right:auto;">'+
     (opts.dismissKey?'<button class="fest-x" title="Hide this greeting for now" style="position:absolute;top:8px;right:8px;z-index:2;background:rgba(255,255,255,.85);border:none;border-radius:50%;width:30px;height:30px;cursor:pointer;font-size:14px;color:#1C3557;" onclick="dismissFest(\''+opts.dismissKey+'\')">✕</button>':'')+
-    '<img src="'+esc(a.img)+'" alt="'+esc(a.title||'Season greetings from the HR Department')+'" style="width:100%;height:auto;display:block;border-radius:14px;" onerror="this.closest(\'.fest-card\').style.display=\'none\'"></div>';
+    '<img src="'+esc(a.img)+'" alt="'+esc(a.title||'Season greetings from the HR Department')+'" style="width:100%;height:auto;display:block;border-radius:'+(annCountdown(a)?'14px 14px 0 0':'14px')+';" onerror="this.closest(\'.fest-card\').style.display=\'none\'">'+annCountdown(a)+'</div>';
   const footer=opts.footer||'';
   return '<div class="fest-card" style="'+(T.border?'border-left:7px solid '+T.border+';':'')+'">'+
     '<div class="fest-head"><img src="ckc_logo.png" alt="CKC Building Contracting"><span class="fest-div"></span><img src="ck_logo.png" alt="CK Architecture Interiors">'+
