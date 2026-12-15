@@ -653,6 +653,11 @@ tr:hover td{background:#fafbfc;}
           <div class="card-title">🚩 Unauthorised absence: repeat flags (last 3 months)</div>
           <div id="dashUnpaidFlagBody"></div>
         </div>
+        <div class="card" id="dashRegCheck" style="display:none;margin-bottom:16px;border-top:3px solid #c0392b;">
+          <div class="card-title">📋 Register vs Leave Register</div>
+          <p style="font-size:12px;color:#888;margin-bottom:8px;">Compares Ajmal's daily register with the leave register, every day from 15 Dec 2026. Only Dev and Darleendy see this. A line closes by itself once the records match.</p>
+          <div id="dashRegCheckBody"></div>
+        </div>
         <div class="card" id="dashHRReviewCard" style="display:none;margin-bottom:16px;border-top:3px solid #e67e22;">
           <div class="card-title">⏳ Pending HR Review</div>
           <p style="font-size:12px;color:#888;margin-bottom:8px;">Leave requests waiting on HR review — visible to both Dev and Darleendy, since this step isn't assigned to one specific person.</p>
@@ -1060,6 +1065,8 @@ tr:hover td{background:#fafbfc;}
           <div class="toolbar">
             <input class="search-box" type="text" id="loanSearch" placeholder="🔍 Search employee..." oninput="filterLoans()">
             <select id="loanStatusF" onchange="filterLoans()" style="padding:8px 11px;border:1.5px solid #e0e0e0;border-radius:7px;font-size:13px;"><option value="">All Status</option><option>Active</option><option>Fully Repaid</option><option>Written Off</option></select>
+            <button class="btn btn-teal" onclick="loanReportExcel()">⬇ Excel report</button>
+            <button class="btn btn-gold" onclick="loanReportPDF()">⬇ PDF report</button>
             <button class="btn btn-primary" onclick="openLoanModal()">+ New Loan</button>
           </div>
           <div class="table-wrap">
@@ -8330,7 +8337,7 @@ function initListeners(){
   }
   tables.forEach(t=>{
     onValue(ref(db,t),snap=>{
-      DB[t]=snap.val()||{};
+      DB[t]=snap.val()||{};RC_READY[t]=true;
       if(t==='announcements'||t==='leaveRequests'||t==='employees'){try{greetRefreshPassive();}catch(e){}}
       if(t==='announcements'||t==='policies'||t==='employees'||t==='salary'||t==='leavers'){try{b2RefreshPassive();}catch(e){}}
       if(Object.prototype.hasOwnProperty.call(_mirrorLoaded,t)){_mirrorLoaded[t]=true;scheduleStaffMirrorSync();}
@@ -8763,11 +8770,79 @@ window.downloadWorkforceExcel=async function(){
 };
 
 // ── DASHBOARD ─────────────────────────────────────────────────────────────────
+// ── Register vs Leave Register check (Dev and Darleendy only) ──
+const RC_START='2026-12-15';const RC_READY={};let RC_DAYS={},RC_FETCHED=0,RC_STORE={},RC_BUSY=false,RC_LIST=[],RC_SHOW={fixed:false,ok:false};
+const rcPresent=s=>/^present/i.test(String(s||'').trim());
+const rcKey=s=>String(s||'').replace(/[.#$\[\]\/\s]+/g,'_').slice(0,60)||'x';
+function rcExpect(s){const t=String(s||'').toLowerCase();if(/^annual/.test(t))return{w:'annual',type:'Annual Leave'};if(/^sick/.test(t))return{w:'sick',type:'Sick Leave'};if(/^unpaid/.test(t))return{w:'unpaid',type:'Unpaid Leave'};
+ if(/^comp/.test(t))return{w:'compens',type:'Compensatory Leave'};if(/^absent/.test(t))return{w:'',type:'Unpaid Leave',absent:true};if(/^long/.test(t))return{w:'',type:''};
+ const m=t.match(/^(emergency|maternity|paternity|compassionate|hajj|umrah|study|business)/);if(m)return{w:m[1],type:m[1][0].toUpperCase()+m[1].slice(1)+' Leave'};return null;}
+function rcCompute(){
+ const idx=buildNameIndex(),byId={};Object.entries(DB.employees||{}).forEach(([k,e])=>{if(e&&e.empId)byId[String(e.empId).trim().toUpperCase()]={key:k,e}});
+ const lvBy={};Object.entries(DB.leave||{}).forEach(([lk,l])=>{if(!l||!leaveStatusOK(l))return;const m=matchEmpByName(l.empName,idx);if(!m)return;(lvBy[m.key]=lvBy[m.key]||[]).push([lk,l])});
+ const out=[];
+ Object.keys(RC_DAYS).sort().forEach(d=>{const D=RC_DAYS[d];if(!D)return;const meta=D._meta||{},rows=[];
+  Object.values(D).forEach(x=>{if(x&&x.site)(x.people||[]).forEach(q=>{if(q.src==='own'&&rcPresent(q.s))rows.push({n:q.n,id:q.id,s:q.s})})});
+  Object.entries(meta.names||{}).forEach(([s,a])=>(a||[]).forEach(q=>rows.push({n:q.n,id:q.id,s})));
+  rows.forEach(r=>{const hit=(r.id&&byId[String(r.id).trim().toUpperCase()])||matchEmpByName(r.n,idx);const ek=hit?hit.key:'';
+   const lvs=(lvBy[ek]||[]).filter(([lk,l])=>leaveSpanOn(l,d)),full=lvs.filter(([lk,l])=>String(l.days)!=='0.5'&&!l.half);
+   const base={d,n:hit&&hit.e?hit.e.name:r.n,id:r.id||'',ek,rs:r.s,key:d+'/'+rcKey(r.id||r.n)};
+   if(rcPresent(r.s)){if(full.length)out.push({...base,kind:'present',hs:full.map(([k,l])=>l.type).join(', '),lk:full[0][0]});return}
+   const ex=rcExpect(r.s);if(!ex)return;
+   if(!lvs.length){out.push({...base,kind:ex.absent?'absent':'missing',hs:'Nothing recorded',type:ex.type});return}
+   if(ex.w&&!lvs.some(([k,l])=>String(l.type||'').toLowerCase().includes(ex.w)))out.push({...base,kind:'type',hs:lvs.map(([k,l])=>l.type).join(', '),lk:lvs[0][0],type:ex.type});
+  })});
+ return out;
+}
+async function rcSync(list){const now=Date.now(),seen=new Set();
+ for(const x of list){seen.add(x.key);const [d,k]=x.key.split('/'),cur=(RC_STORE[d]||{})[k];
+  if(!cur){const v={f:now,kind:x.kind,n:String(x.n).slice(0,80),rs:String(x.rs).slice(0,40),hs:String(x.hs).slice(0,80)};(RC_STORE[d]=RC_STORE[d]||{})[k]=v;try{await _fbSet(ref(db,'regMatch/'+x.key),v)}catch(e){}}
+  else{if(cur.fixed){delete cur.fixed;try{await _fbSet(ref(db,'regMatch/'+x.key+'/fixed'),null)}catch(e){}}
+   if(cur.kind!==x.kind||cur.hs!==String(x.hs).slice(0,80)){cur.kind=x.kind;cur.hs=String(x.hs).slice(0,80);try{await _fbSet(ref(db,'regMatch/'+x.key),cur)}catch(e){}}}}
+ for(const [d,o] of Object.entries(RC_STORE)){if(!RC_DAYS[d])continue;for(const [k,v] of Object.entries(o||{})){if(!seen.has(d+'/'+k)&&!v.ok&&!v.fixed){v.fixed=now;try{await _fbSet(ref(db,'regMatch/'+d+'/'+k+'/fixed'),now)}catch(e){}}}}}
+async function rcLoad(force){if(RC_BUSY||!RC_READY.employees||!RC_READY.leave)return;if(!force&&Date.now()-RC_FETCHED<5*60000){RC_LIST=rcCompute();RC_BUSY=true;try{await rcSync(RC_LIST)}finally{RC_BUSY=false}rcRender();return}RC_BUSY=true;
+ try{const td=localDateStr(new Date());let d=RC_START;const lo=localDateStr(new Date(Date.now()-45*864e5));if(d<lo)d=lo;const ds=[];while(d<=td){ds.push(d);const t=new Date(d+'T12:00:00');t.setDate(t.getDate()+1);d=localDateStr(t)}
+  const want=(force||!RC_FETCHED)?ds:ds.slice(-3);const got=await Promise.all(want.map(x=>get(ref(db,'proj/days/'+x)).then(s=>[x,s.val()]).catch(()=>[x,undefined])));
+  const st=await get(ref(db,'regMatch')).then(s=>s.val()||{}).catch(()=>null);if(st)RC_STORE=st;
+  got.forEach(([x,v])=>{if(v!==undefined){if(v)RC_DAYS[x]=v;else delete RC_DAYS[x]}});RC_FETCHED=Date.now();
+  RC_LIST=rcCompute();if(st)await rcSync(RC_LIST);}
+ finally{RC_BUSY=false}rcRender();}
+function rcAgo(ts){const h=(Date.now()-ts)/36e5;return h<1?'under 1 hour':h<24?Math.floor(h)+' h':Math.floor(h/24)+(Math.floor(h/24)===1?' day':' days');}
+const RC_KIND={missing:['Missing in HR Portal','Add the leave to the leave register'],absent:['Absent: nothing recorded','Confirm with the line manager, then record it (e.g. Unpaid Leave)'],type:['Leave type differs','Correct the leave register, or ask Ajmal to correct the register'],present:['Register says Present','Ask Ajmal to correct the register, or cancel the leave if the person worked']};
+function rcRender(){const card=document.getElementById('dashRegCheck');if(!card)return;if(currentRole!=='admin'||!['dev@ckhr.internal','darleendy@ckhr.internal'].includes(String((auth.currentUser||{}).email||''))){card.style.display='none';return}
+ card.style.display='block';const body=document.getElementById('dashRegCheckBody');if(!Object.keys(RC_DAYS).length){body.innerHTML='<p style="font-size:12px;color:#888;">No daily register uploaded since '+fmt(RC_START)+' yet.</p>';return}
+ const S=k=>{const [d,i]=k.split('/');return (RC_STORE[d]||{})[i]||{}};
+ const open=RC_LIST.filter(x=>!S(x.key).ok).sort((a,b)=>a.d.localeCompare(b.d)),ok=RC_LIST.filter(x=>S(x.key).ok);
+ const fixed=[];Object.entries(RC_STORE).forEach(([d,o])=>Object.entries(o||{}).forEach(([k,v])=>{if(v&&v.fixed&&Date.now()-v.fixed<7*864e5)fixed.push({d,...v})}));fixed.sort((a,b)=>b.fixed-a.fixed);
+ const oldest=open.reduce((m,x)=>Math.min(m,S(x.key).f||Date.now()),Date.now());
+ const chip=(t,c,bg)=>`<span style="display:inline-block;padding:3px 10px;border-radius:12px;font-size:12px;font-weight:700;background:${bg};color:${c};margin:0 6px 6px 0;">${t}</span>`;
+ let h=(open.length?chip(open.length+' open','#c0392b','#fdecea')+chip('oldest open '+rcAgo(oldest),'#8a5a00','#fff4dc'):chip('✓ All matched','#1e7e45','#e6f6ec'))+chip(fixed.length+' fixed in last 7 days','#1C3557','#eef2f7')+chip(ok.length+' explained','#555','#f1f1f1');
+ if(open.length)h+=`<div class="table-wrap"><table><thead><tr><th>Date</th><th>Employee</th><th>Register says</th><th>HR Portal says</th><th>Issue</th><th>Open for</th><th></th></tr></thead><tbody>${open.map(x=>{const age=Date.now()-(S(x.key).f||Date.now());return`<tr><td>${fmt(x.d)}</td><td><strong>${esc(x.n)}</strong>${x.id?'<br><span style="font-size:11px;color:#888;">'+esc(x.id)+'</span>':''}</td><td>${esc(x.rs)}</td><td>${esc(x.hs)}</td><td><strong style="color:#c0392b;">${RC_KIND[x.kind][0]}</strong><br><span style="font-size:11px;color:#666;">${RC_KIND[x.kind][1]}</span></td><td style="${age>2*864e5?'color:#c0392b;font-weight:700;':''}">${rcAgo(S(x.key).f||Date.now())}</td><td style="white-space:nowrap;">${x.lk?`<button class="btn btn-sm btn-primary" onclick="rcOpen('${x.key}')">Open leave</button>`:x.ek?`<button class="btn btn-sm btn-primary" onclick="rcAdd('${x.key}')">Add leave</button>`:''} <button class="btn btn-sm" style="background:#eef2f7;color:#1C3557;" onclick="rcExplain('${x.key}')">Explained</button></td></tr>`}).join('')}</tbody></table></div>`;
+ h+=`<div style="margin-top:8px;font-size:12px;"><a href="#" onclick="rcToggle('fixed');return false;">${RC_SHOW.fixed?'Hide':'Show'} fixed (${fixed.length})</a> · <a href="#" onclick="rcToggle('ok');return false;">${RC_SHOW.ok?'Hide':'Show'} explained (${ok.length})</a> · <a href="#" onclick="rcExcel();return false;">Download Excel</a> · <a href="#" onclick="rcLoad(true);return false;">Check again now</a></div>`;
+ if(RC_SHOW.fixed)h+=`<div style="margin-top:8px;font-size:12px;">${fixed.map(v=>`✓ ${fmt(v.d)} · <strong>${esc(v.n)}</strong> · ${esc(RC_KIND[v.kind]?RC_KIND[v.kind][0]:v.kind)} · fixed ${new Date(v.fixed).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})} (was open ${rcAgoBetween(v.f,v.fixed)})`).join('<br>')||'None.'}</div>`;
+ if(RC_SHOW.ok)h+=`<div style="margin-top:8px;font-size:12px;">${ok.map(x=>{const v=S(x.key);return`${fmt(x.d)} · <strong>${esc(x.n)}</strong> · ${esc(x.rs)} vs ${esc(x.hs)} · "${esc(v.note||'')}" (${esc(v.by||'')}) <a href="#" onclick="rcUndo('${x.key}');return false;">undo</a>`}).join('<br>')||'None.'}</div>`;
+ body.innerHTML=h;}
+function rcAgoBetween(a,b){const h=(b-a)/36e5;return h<1?'under 1 hour':h<24?Math.floor(h)+' h':Math.floor(h/24)+(Math.floor(h/24)===1?' day':' days');}
+window.rcToggle=function(k){RC_SHOW[k]=!RC_SHOW[k];rcRender();};window.rcLoad=rcLoad;
+const rcFind=key=>RC_LIST.find(x=>x.key===key);
+window.rcOpen=function(key){const x=rcFind(key);if(x&&x.lk&&DB.leave[x.lk])editLeave(x.lk);};
+window.rcAdd=function(key){const x=rcFind(key);if(!x)return;openLeaveModal();const sel=document.getElementById('lvEmpSel');if(sel){const o=[...sel.options].find(o=>o.value.split('|')[0]===x.ek);if(o){sel.value=o.value;sel.onchange&&sel.onchange()}}
+ sv('lvEmp',x.n);sv('lvEmpKey',x.ek);if(x.type)sv('lvType',x.type);sv('lvFrom',x.d);sv('lvTo',x.d);sv('lvApproved',adminName);sv('lvNotes','Added from the daily register check ('+x.rs+' in the register)');};
+window.rcExplain=async function(key){const x=rcFind(key);if(!x)return;const note=prompt('Why does this not need a change? (saved on the record, e.g. "worked half day, register correct")','');if(note===null)return;if(note.trim().length<4){alert('Please write a short reason.');return}
+ const [d,k]=key.split('/');const v=Object.assign({},(RC_STORE[d]||{})[k]||{f:Date.now(),kind:x.kind,n:x.n,rs:x.rs,hs:x.hs},{ok:true,note:note.trim().slice(0,200),by:adminName,at:Date.now()});
+ try{await _fbSet(ref(db,'regMatch/'+key),v);(RC_STORE[d]=RC_STORE[d]||{})[k]=v;logAudit('Register Check Explained',x.n,fmt(x.d)+': '+note.trim());rcRender();}catch(e){alert('Could not save ('+((e&&e.code)||e.message)+').')}};
+window.rcUndo=async function(key){const [d,k]=key.split('/');const v=Object.assign({},(RC_STORE[d]||{})[k]||{});delete v.ok;delete v.note;delete v.by;delete v.at;try{await _fbSet(ref(db,'regMatch/'+key),v);RC_STORE[d][k]=v;rcRender();}catch(e){alert('Could not save.')}};
+window.rcExcel=function(){const S=k=>{const [d,i]=k.split('/');return (RC_STORE[d]||{})[i]||{}};const rows=[['Date','Employee','Emp ID','Register says','HR Portal says','Issue','State','First seen','Explanation','By']];
+ RC_LIST.forEach(x=>{const v=S(x.key);rows.push([x.d,x.n,x.id,x.rs,x.hs,RC_KIND[x.kind][0],v.ok?'Explained':'Open',v.f?new Date(v.f).toLocaleString('en-GB'):'',v.note||'',v.by||''])});
+ Object.entries(RC_STORE).forEach(([d,o])=>Object.values(o||{}).forEach(v=>{if(v&&v.fixed)rows.push([d,v.n,'',v.rs,v.hs,RC_KIND[v.kind]?RC_KIND[v.kind][0]:v.kind,'Fixed '+new Date(v.fixed).toLocaleString('en-GB'),v.f?new Date(v.f).toLocaleString('en-GB'):'','',''])}));
+ const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[11,26,9,16,22,22,22,18,30,12].map(w=>({wch:w}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Register check');XLSX.writeFile(wb,'Register-vs-Leave-Check-'+localDateStr(new Date())+'.xlsx');};
+
 function updateDash(){
   const emps=Object.values(DB.employees).filter(e=>e.status!=='Inactive');
   document.getElementById('s-emp').textContent=emps.length;
   if(typeof renderAdminMyApprovals==='function')renderAdminMyApprovals();
   if(currentRole==='admin'){
+    try{rcLoad(false)}catch(e){}
     const hrCard=document.getElementById('dashHRReviewCard');
     const hrBody=document.getElementById('dashHRReviewBody');
     if(hrCard&&hrBody){
@@ -9716,6 +9791,7 @@ function renderLoans(data){
       <td><span class="badge badge-${status==='Active'?'pending':status==='Fully Repaid'?'approved':'inactive'}">${esc(status)}</span></td>
       <td>
         <button class="btn btn-sm btn-teal" onclick="showRepay('${k}','${esc(l.empName||'')}')">Payments</button>
+        <button class="btn btn-sm" style="background:#eef2f7;color:#1C3557;" title="Print this employee's loan statement" onclick="loanStatementPDF('${k}')">🖨 Statement</button>
         ${(currentRole==='admin'&&outstanding>0&&status!=='Fully Repaid')?`<button class="btn btn-sm btn-gold" onclick="markLoanRecovered('${k}')">✔ Mark recovered</button>`:''}
         <button class="btn btn-sm btn-primary" onclick="editLoan('${k}')">Edit</button>
         <button class="btn btn-sm btn-danger" onclick="delLoan('${k}')">Del</button>
@@ -9756,6 +9832,91 @@ window.saveLoan=function(){
   if(!data.empName||!data.amount){alert('Employee name and amount required');return;}
   const key=v('loKey');const op=key?set(ref(db,'loans/'+key),data):set(push(ref(db,'loans')),data);
   op.then(()=>{logAudit(key?'Edit Loan':'New Loan',data.empName,`AED ${data.amount} — ${data.purpose}`);closeModal('loanModal');showAlert('loan-alert','Loan saved!');});
+};
+// ── Loan reports (consolidated Excel / PDF, and one employee's statement) ──
+function lnN(x){const n=parseFloat(x);return isFinite(n)?n:0;}
+function lnM(n){return 'AED '+(Math.round(n*100)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function lnData(onlyName){
+  const idx=buildNameIndex();
+  return Object.entries(DB.loans||{}).filter(([k,l])=>l&&(!onlyName||normName(l.empName)===normName(onlyName))).map(([k,l])=>{
+    const pays=Object.values(DB.repayments||{}).filter(r=>r&&r.loanKey===k).sort((a,b)=>(a.ts||0)-(b.ts||0));
+    const amt=lnN(l.amount),paid=pays.reduce((s,r)=>s+lnN(r.amt),0),out=Math.max(0,amt-paid),over=paid-amt>0.005?paid-amt:0;
+    let status=l.status||'Active';if(amt>0&&Math.round(paid*100)>=Math.round(amt*100)&&status!=='Written Off')status='Fully Repaid';
+    const m=matchEmpByName(l.empName,idx),e=m&&m.e?m.e:null,last=pays.length?pays[pays.length-1]:null;
+    return{k,l,name:l.empName||'',empId:e?(e.empId||''):'',dept:e?(e.dept||''):'',left:!!(e&&e.status==='Inactive'),amt,paid,out,over,status,pays,
+      wps:pays.filter(r=>/^y/i.test(r.wps||'')).reduce((s,r)=>s+lnN(r.amt),0),pct:amt?Math.min(100,Math.round(paid/amt*100)):0,last:last?(last.month||''):''};
+  }).sort((a,b)=>a.name.localeCompare(b.name)||String(a.l.dateApproved||'').localeCompare(String(b.l.dateApproved||''))||(a.l.ts||0)-(b.l.ts||0));
+}
+function lnTot(L){return{n:L.length,amt:L.reduce((s,x)=>s+x.amt,0),paid:L.reduce((s,x)=>s+x.paid,0),out:L.reduce((s,x)=>s+x.out,0),wps:L.reduce((s,x)=>s+x.wps,0),act:L.filter(x=>x.status==='Active').length,done:L.filter(x=>x.status==='Fully Repaid').length,off:L.filter(x=>x.status==='Written Off').length,over:L.filter(x=>x.over)};}
+function lnDay(){return localDateStr(new Date());}
+window.loanReportExcel=function(){
+  if(currentRole!=='admin'){alert('Only HR can download loan reports.');return;}
+  const L=lnData(),T=lnTot(L),wb=XLSX.utils.book_new(),today=lnDay();
+  const s1=[['Employee Loan Report — '+fmt(today)],[],['Loans issued',T.n],['Total lent (AED)',Math.round(T.amt*100)/100],['Total recovered (AED)',Math.round(T.paid*100)/100],['  of which via WPS payroll (AED)',Math.round(T.wps*100)/100],['  other (final settlement, cash, etc.) (AED)',Math.round((T.paid-T.wps)*100)/100],['Outstanding (AED)',Math.round(T.out*100)/100],['Active loans',T.act],['Fully repaid',T.done],['Written off',T.off]];
+  if(T.over.length){s1.push([],['Check: paid more than the loan amount']);T.over.forEach(x=>s1.push([x.name+' — '+(x.l.purpose||'loan')+' of AED '+x.amt,'over by AED '+(Math.round(x.over*100)/100)]));}
+  s1.push([],['Figures are from the loan and payment records in the HR Portal.']);
+  const w1=XLSX.utils.aoa_to_sheet(s1);w1['!cols']=[{wch:46},{wch:16}];XLSX.utils.book_append_sheet(wb,w1,'Summary');
+  const s2=[['Employee','Emp ID','Left','Purpose','Date approved','Loan (AED)','Monthly deduction (AED)','Instalments','Paid (AED)','Via WPS (AED)','Outstanding (AED)','Recovered %','Status','Last deduction','Approved by','Check']];
+  L.forEach(x=>s2.push([x.name,x.empId,x.left?'Yes':'',x.l.purpose||'',x.l.dateApproved||'',x.amt,lnN(x.l.monthlyDeduct),x.l.instalments||'',Math.round(x.paid*100)/100,Math.round(x.wps*100)/100,Math.round(x.out*100)/100,x.pct+'%',x.status,x.last,x.l.approvedBy||'',x.over?'Paid more than loan by AED '+(Math.round(x.over*100)/100):'']));
+  s2.push(['Total','','','','',T.amt,'','',Math.round(T.paid*100)/100,Math.round(T.wps*100)/100,Math.round(T.out*100)/100]);
+  const w2=XLSX.utils.aoa_to_sheet(s2);w2['!cols']=[26,10,6,28,13,11,12,10,11,11,13,10,12,16,16,30].map(w=>({wch:w}));XLSX.utils.book_append_sheet(wb,w2,'Loans');
+  const s3=[['Employee','Loan','Month','Amount deducted (AED)','Via WPS','Notes','Recorded by','Balance after (AED)']];
+  L.forEach(x=>{let bal=x.amt;x.pays.forEach(r=>{bal-=lnN(r.amt);s3.push([x.name,(x.l.purpose||'Loan')+' · AED '+x.amt+(x.l.dateApproved?' · '+x.l.dateApproved:''),r.month||'',lnN(r.amt),r.wps||'',r.notes||'',r.by||'',Math.round(bal*100)/100])})});
+  const w3=XLSX.utils.aoa_to_sheet(s3);w3['!cols']=[26,40,18,14,8,34,16,14].map(w=>({wch:w}));XLSX.utils.book_append_sheet(wb,w3,'Deductions');
+  const by={};L.forEach(x=>{const o=by[x.name]=by[x.name]||{n:0,amt:0,paid:0,out:0,act:0};o.n++;o.amt+=x.amt;o.paid+=x.paid;o.out+=x.out;if(x.status==='Active')o.act++;});
+  const s4=[['Employee','Loans','Total lent (AED)','Total paid (AED)','Outstanding (AED)','Active loans']];Object.keys(by).sort().forEach(n=>{const o=by[n];s4.push([n,o.n,o.amt,Math.round(o.paid*100)/100,Math.round(o.out*100)/100,o.act])});
+  const w4=XLSX.utils.aoa_to_sheet(s4);w4['!cols']=[26,7,14,14,14,10].map(w=>({wch:w}));XLSX.utils.book_append_sheet(wb,w4,'By employee');
+  XLSX.writeFile(wb,'CK-Loan-Report-'+today+'.xlsx');logAudit('Loan Report','All','Excel downloaded');
+};
+async function lnPdfStart(landscape,title,sub){
+  try{await wfLoadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',()=>!!window.jspdf);
+    await wfLoadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js',()=>!!(window.jspdf&&window.jspdf.jsPDF&&window.jspdf.jsPDF.API.autoTable));}
+  catch(e){alert('Could not load the PDF tools. Please check the internet connection and try again.');return null;}
+  const {jsPDF}=window.jspdf,doc=new jsPDF({orientation:landscape?'landscape':'portrait',unit:'mm',format:'a4'});
+  const W=landscape?297:210,m=12,NAVY=[28,53,87],GOLD=[201,168,76];let ck=null,ckc=null;
+  try{[ck,ckc]=await Promise.all([loadImageAsDataURL('ck_logo.png'),loadImageAsDataURL('ckc_logo.png')]);}catch(e){}
+  const drawn=new Set();const head=()=>{const p=doc.internal.getCurrentPageInfo().pageNumber;if(drawn.has(p))return;drawn.add(p);const h=10;
+    if(ckc)doc.addImage(ckc.dataUrl,'PNG',m,7,h*(ckc.w/ckc.h),h);if(ck)doc.addImage(ck.dataUrl,'PNG',W-m-h*(ck.w/ck.h),7,h*(ck.w/ck.h),h);
+    doc.setFont('helvetica','bold');doc.setFontSize(15);doc.setTextColor(...NAVY);doc.text(title,W/2,13,{align:'center'});
+    doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(110,110,110);doc.text(sub,W/2,18.5,{align:'center'});
+    doc.setDrawColor(...NAVY);doc.setLineWidth(0.7);doc.line(m,22,W-m,22);doc.setDrawColor(...GOLD);doc.line(m,23.2,m+40,23.2);};
+  head();return{doc,W,m,NAVY,GOLD,head};
+}
+function lnPdfEnd(P,file){const n=P.doc.internal.getNumberOfPages();for(let i=1;i<=n;i++){P.doc.setPage(i);P.doc.setFont('helvetica','normal');P.doc.setFontSize(7);P.doc.setTextColor(140);P.doc.text('Figures from the loan and payment records in the HR Portal · Confidential · Page '+i+' of '+n,P.W/2,P.doc.internal.pageSize.getHeight()-6,{align:'center'});}P.doc.save(file);}
+function lnCards(P,y,cards){const gap=3,ch=16,cw=(P.W-2*P.m-gap*(cards.length-1))/cards.length;cards.forEach((c,i)=>{const x=P.m+i*(cw+gap);P.doc.setFillColor(250,251,253);P.doc.setDrawColor(222,226,232);P.doc.setLineWidth(0.3);P.doc.roundedRect(x,y,cw,ch,1.5,1.5,'FD');P.doc.setFillColor(...(c.c||P.NAVY));P.doc.rect(x,y,1.6,ch,'F');
+  P.doc.setFont('helvetica','bold');P.doc.setFontSize(12);P.doc.setTextColor(...P.NAVY);P.doc.text(String(c.n),x+5,y+7.5);P.doc.setFont('helvetica','normal');P.doc.setFontSize(7.5);P.doc.setTextColor(100);P.doc.text(c.l,x+5,y+12.5);});return y+ch;}
+window.loanReportPDF=async function(){
+  if(currentRole!=='admin'){alert('Only HR can download loan reports.');return;}
+  const L=lnData(),T=lnTot(L),today=lnDay();const P=await lnPdfStart(true,'Employee Loan Report','All loans and deductions  |  '+fmt(today));if(!P)return;const {doc,m,NAVY,GOLD}=P;
+  let y=lnCards(P,27,[{n:T.n,l:'Loans issued'},{n:lnM(T.amt),l:'Total lent'},{n:lnM(T.paid),l:'Recovered ('+lnM(T.wps)+' via WPS)',c:[39,174,96]},{n:lnM(T.out),l:'Outstanding',c:[192,57,43]},{n:T.act+' / '+T.done,l:'Active / fully repaid',c:GOLD}]);
+  if(T.over.length){y+=5;doc.setFont('helvetica','bold');doc.setFontSize(8.5);doc.setTextColor(192,57,43);doc.text('Check: '+T.over.map(x=>x.name+' ('+(x.l.purpose||'loan')+') paid '+lnM(x.over)+' more than the loan').join('; ')+'.',m,y,{maxWidth:P.W-2*m});y+=2;}
+  doc.autoTable({startY:y+5,head:[['Employee','Purpose','Approved','Loan','Monthly','Paid','Outstanding','Recovered','Status','Last deduction']],
+    body:L.map(x=>[x.name+(x.left?' (left)':''),x.l.purpose||'',x.l.dateApproved?fmt(x.l.dateApproved):'—',lnM(x.amt),lnM(lnN(x.l.monthlyDeduct)),lnM(x.paid),lnM(x.out),x.pct+'%',x.status,x.last||'—']),
+    foot:[['Total','','',lnM(T.amt),'',lnM(T.paid),lnM(T.out),'','','']],styles:{fontSize:8},headStyles:{fillColor:NAVY},footStyles:{fillColor:[238,242,247],textColor:NAVY,fontStyle:'bold'},
+    columnStyles:{3:{halign:'right'},4:{halign:'right'},5:{halign:'right'},6:{halign:'right',fontStyle:'bold'},7:{halign:'center'}},margin:{left:m,right:m,top:27},didDrawPage:P.head,
+    didParseCell:c=>{if(c.section==='body'&&c.column.index===6&&L[c.row.index]&&L[c.row.index].out>0)c.cell.styles.textColor=[192,57,43];if(c.section==='body'&&L[c.row.index]&&L[c.row.index].over&&c.column.index===5)c.cell.styles.textColor=[192,57,43];}});
+  const body=[];L.forEach(x=>{if(!x.pays.length)return;body.push([{content:x.name+'  ·  '+(x.l.purpose||'Loan')+'  ·  '+lnM(x.amt)+(x.l.dateApproved?'  ·  approved '+fmt(x.l.dateApproved):''),colSpan:6,styles:{fontStyle:'bold',fillColor:[248,243,228],textColor:NAVY}}]);let bal=x.amt;x.pays.forEach(r=>{bal-=lnN(r.amt);body.push([r.month||'',lnM(lnN(r.amt)),r.wps||'',r.notes||'',r.by||'',lnM(bal)])});});
+  if(body.length){doc.addPage();P.head();doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(...NAVY);doc.text('Deductions by employee',m,31);
+    doc.autoTable({startY:34,head:[['Month','Deducted','Via WPS','Notes','Recorded by','Balance after']],body,styles:{fontSize:8},headStyles:{fillColor:NAVY},columnStyles:{1:{halign:'right'},5:{halign:'right'}},margin:{left:m,right:m,top:27},didDrawPage:P.head});}
+  lnPdfEnd(P,'CK-Loan-Report-'+today+'.pdf');logAudit('Loan Report','All','PDF downloaded');
+};
+window.loanStatementPDF=async function(key){
+  if(currentRole!=='admin'){alert('Only HR can download loan reports.');return;}
+  const l0=DB.loans[key];if(!l0)return;const L=lnData(l0.empName),T=lnTot(L),today=lnDay(),x0=L[0]||{};
+  const P=await lnPdfStart(false,'Loan Statement',(l0.empName||'')+'  |  '+fmt(today));if(!P)return;const {doc,m,NAVY,GOLD}=P;
+  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(60);doc.text('Employee: '+(l0.empName||'')+(x0.empId?'   ·   Emp ID: '+x0.empId:'')+(x0.dept?'   ·   '+x0.dept:'')+(x0.left?'   ·   Left the company':''),m,30);
+  let y=lnCards(P,34,[{n:T.n,l:'Loans'},{n:lnM(T.amt),l:'Total lent'},{n:lnM(T.paid),l:'Total paid',c:[39,174,96]},{n:lnM(T.out),l:'Outstanding',c:[192,57,43]}]);
+  L.forEach((x,i)=>{y+=8;if(y>250){doc.addPage();P.head();y=32;}
+    doc.setFont('helvetica','bold');doc.setFontSize(10.5);doc.setTextColor(...NAVY);doc.text('Loan '+(i+1)+': '+(x.l.purpose||'Loan'),m,y);
+    doc.autoTable({startY:y+2,body:[['Loan amount',lnM(x.amt),'Date approved',x.l.dateApproved?fmt(x.l.dateApproved):'—'],['Monthly deduction',lnM(lnN(x.l.monthlyDeduct)),'Instalments',String(x.l.instalments||'—')],['Paid',lnM(x.paid),'Outstanding',lnM(x.out)],['Status',x.status,'Approved by',x.l.approvedBy||'—']],
+      theme:'plain',styles:{fontSize:8.5,cellPadding:1.4},columnStyles:{0:{fontStyle:'bold',textColor:NAVY,cellWidth:38},2:{fontStyle:'bold',textColor:NAVY,cellWidth:38}},margin:{left:m,right:m,top:27},didDrawPage:P.head});
+    let bal=x.amt;const rows=x.pays.map(r=>{bal-=lnN(r.amt);return[r.month||'',lnM(lnN(r.amt)),r.wps||'',r.notes||'',lnM(bal)]});
+    doc.autoTable({startY:doc.lastAutoTable.finalY+2,head:[['Month','Deducted','Via WPS','Notes','Balance after']],body:rows.length?rows:[[{content:'No deductions recorded yet.',colSpan:5,styles:{textColor:[140,140,140]}}]],
+      foot:rows.length?[['Total paid',lnM(x.paid),'','','']]:undefined,styles:{fontSize:8},headStyles:{fillColor:NAVY},footStyles:{fillColor:[238,242,247],textColor:NAVY,fontStyle:'bold'},columnStyles:{1:{halign:'right'},4:{halign:'right'}},margin:{left:m,right:m,top:27},didDrawPage:P.head});
+    y=doc.lastAutoTable.finalY;
+    if(x.over){y+=5;doc.setFont('helvetica','bold');doc.setFontSize(8.5);doc.setTextColor(192,57,43);doc.text('Check: paid '+lnM(x.over)+' more than the loan amount. Please review the payment entries.',m,y);}
+  });
+  lnPdfEnd(P,'Loan-Statement-'+String(l0.empName||'employee').replace(/[^A-Za-z0-9]+/g,'-')+'-'+today+'.pdf');logAudit('Loan Statement',l0.empName||'','PDF downloaded');
 };
 window.delLoan=function(key){if(!confirm('Delete loan record?'))return;remove(ref(db,'loans/'+key)).then(()=>showAlert('loan-alert','Deleted.'));};
 
