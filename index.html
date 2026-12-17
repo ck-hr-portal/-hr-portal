@@ -1334,7 +1334,7 @@ tr:hover td{background:#fafbfc;}
       <!-- BIRTHDAYS -->
       <div id="page-payroll" class="page">
         <div class="page-header"><h2>Payroll</h2></div>
-        <p style="font-size:12.5px;color:#666;margin:-6px 0 14px;">Monthly payroll authorisation: HR uploads → Cem approves → Finance (Sruthi) checks → SIF checked and uploaded to ADCB (Noushad). A separate module: it never changes salaries, loans or any other HR Portal data.</p>
+        <p style="font-size:12.5px;color:#666;margin:-6px 0 14px;">Payroll check (for now, while the Finance roles are vacant): upload the CK and CKC payroll files of a month; the portal compares them with the month before and lists the changes and anything that looks wrong. No approval or SIF steps here. It never changes salaries, loans or any other HR Portal data.</p>
         <div id="prBox"></div>
       </div>
       <div id="page-birthdays" class="page">
@@ -4480,7 +4480,7 @@ window.syncApprovedLeaveRequests=function(){
       if(existing){await set(ref(db,'leaveRequests/'+k+'/leaveRegisterKey'),existing[0]);logAudit('Leave Request Linked to Register',r.empName,r.leaveType+' '+r.startDate+' to '+r.endDate+' (already in the register, not added again)');return;}
       await set(ref(db,'leave/'+regKey),{
         empName:r.empName,type:r.leaveType,from:r.startDate,to:r.endDate,
-        status:'Approved',approvedBy:r.lineManagerName||'Line Manager',
+        status:'Approved',approvedBy:(r.cert==='seen'&&r.certBy)?r.certBy+' (HR, seen at work)':(r.lineManagerName||'Line Manager'),
         reason:r.reason,ts:Date.now(),source:'Employee Self-Service Request',requestKey:k,
         ...(isHalfReq(r)?{days:'0.5'}:{}),...(r.half?{half:r.half,notes:'Half day ('+halfLbl(r.half)+')'}:{}),
         ...(compRelation(null,r.reason)?{relation:compRelation(null,r.reason)}:{}),
@@ -4826,13 +4826,23 @@ window.hsMarkUnpaid=async function(k){if(currentRole!=='admin')return;const r=DB
 window.hsSwitchHalf=async function(k){if(currentRole!=='admin')return;const r=DB.leaveRequests[k];if(!r||!(r.half==='first'||r.half==='second'))return;const to=r.half==='first'?'second':'first';
   if(!confirm('Change '+r.empName+'’s request on '+fmt(r.startDate)+' from the '+halfLbl(r.half)+' to the '+halfLbl(to)+'?'))return;
   try{await set(ref(db,'leaveRequests/'+k),{...r,half:to,reason:String(r.reason||'').replace('[Half day: '+halfLbl(r.half)+']','[Half day: '+halfLbl(to)+']')});logAudit('Half day changed by HR',r.empName,r.startDate+': '+halfLbl(r.half)+' to '+halfLbl(to));}catch(err){alert('Could not save ('+((err&&err.code)||(err&&err.message)||'unknown error')+').');}};
+// 27t: HR completes a pending half-day sick request as "Seen by HR at work" (skips the remaining approvals, no certificate)
+window.hsSeenApprove=async function(k){if(currentRole!=='admin')return;const r=DB.leaveRequests[k];if(!r||r.status!=='Pending'||!hsIsHalfSick(r))return;
+  if(!confirm('Approve '+r.empName+'’s half-day sick leave on '+fmt(r.startDate)+' ('+halfLbl(r.half)+') now as "Seen by HR at work"?\n\nIt is completed at once (the remaining approvals are not needed), no doctor’s certificate is needed, and it goes into the Leave Register. It still counts towards the half days of the year.'))return;
+  const me=adminSignName||adminName,now=Date.now(),u={...r,stage:'Completed',status:'Approved',cert:'seen',certBy:me,certAt:now,reason:String(r.reason||'').includes('[Seen by HR at work]')?r.reason:(String(r.reason||'')+' [Seen by HR at work]').trim()};
+  if(!u.hrReviewedBy){u.hrReviewedBy=me;u.hrReviewedAt=now;}
+  u.hrComments=((r.hrComments?r.hrComments+' · ':'')+'Seen by HR at work').slice(0,500);
+  if(!u.lmDecision){u.lmDecision='Not needed (recorded by HR)';u.lmActedAt=now;}
+  if(r.needsAdditionalApproval&&!u.addlDecision){u.addlDecision='Not needed (recorded by HR)';u.addlActedAt=now;}
+  delete u.certDue;
+  try{await set(ref(db,'leaveRequests/'+k),u);logAudit('Half-day sick recorded by HR (seen at work)',r.empName,r.startDate+' '+halfLbl(r.half)+' · completed from stage: '+r.stage);}catch(err){alert('Could not save ('+((err&&err.code)||(err&&err.message)||'unknown error')+').');}};
 // HR card: half-day sick certificates and patterns
 function renderHsCard(canAct){const box=document.getElementById('hsCertBody');if(!box)return;const y=String(new Date().getFullYear()),today=localDateStr(new Date());
   const R=Object.entries(DB.leaveRequests||{}).filter(([k,r])=>hsIsHalfSick(r)&&hsLive(r)&&String(r.startDate||'').slice(0,4)===y).map(([k,r])=>{const c=hsCert(k,r),due=r.certDue||(c==='required'||c==='asked'?hsDueFor(r):'');return {k,r,c,due,n:hsNth(k,r),over:(c==='required'||c==='asked')&&due&&due<today}}).sort((a,b)=>(b.over-a.over)||String(b.r.startDate).localeCompare(String(a.r.startDate)));
   const nOver=R.filter(x=>x.over).length,nPend=R.filter(x=>!x.over&&(x.c==='required'||x.c==='asked')).length;
   const chip=(t,bg,fg)=>'<span style="background:'+bg+';color:'+fg+';border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:700;white-space:nowrap;">'+t+'</span>';
   const st=x=>x.over?chip('Overdue','#fdecea','#9B2F1E'):x.c==='required'||x.c==='asked'?chip((x.c==='asked'?'Asked by HR · ':'')+'Pending · '+hsWorkLeft(x.due)+' working day'+(hsWorkLeft(x.due)===1?'':'s')+' left','#FFF4DB','#7A5A12'):x.c==='received'?chip('Received'+(x.r.certAt?' '+fmt(localDateStr(new Date(x.r.certAt))):''),'#E3F3EA','#1F6B43'):x.c==='unpaid'?chip('Marked unpaid','#fdecea','#9B2F1E'):x.c==='seen'?chip('Seen by HR at work','#E3F3EA','#1F6B43'):chip('Not needed','#EEF1F5','#3D4A63');
-  const act=x=>{if(!canAct)return '';if(x.c==='required'||x.c==='asked')return '<button class="btn btn-sm btn-primary" onclick="hsCertReceived(\''+x.k+'\')">Certificate received</button>'+(x.over&&x.r.stage==='Completed'?' <button class="btn btn-sm btn-danger" onclick="hsMarkUnpaid(\''+x.k+'\')">Mark as unpaid</button>':'');if(!x.c)return '<button class="btn btn-sm" onclick="hsAskCert(\''+x.k+'\')">Ask for certificate</button>';return x.r.certBy?'<span style="font-size:11px;color:#888;">by '+esc(x.r.certBy)+'</span>':'';};
+  const act=x=>{if(!canAct)return '';const seenBtn=x.r.status==='Pending'&&x.c!=='seen'?'<button class="btn btn-sm" style="background:#E3F3EA;color:#1F6B43;border:1px solid #BFE3D3;margin:2px 0;" title="He or she was seen unwell at work by HR: approve now, no certificate" onclick="hsSeenApprove(\''+x.k+'\')">✓ Seen by HR: approve now</button> ':'';return seenBtn+(()=>{if(x.c==='required'||x.c==='asked')return '<button class="btn btn-sm btn-primary" onclick="hsCertReceived(\''+x.k+'\')">Certificate received</button>'+(x.over&&x.r.stage==='Completed'?' <button class="btn btn-sm btn-danger" onclick="hsMarkUnpaid(\''+x.k+'\')">Mark as unpaid</button>':'');if(!x.c)return '<button class="btn btn-sm" onclick="hsAskCert(\''+x.k+'\')">Ask for certificate</button>';return x.r.certBy?'<span style="font-size:11px;color:#888;">by '+esc(x.r.certBy)+'</span>':'';})();};
   const rows=R.slice(0,60).map(x=>'<tr'+(x.over?' style="background:#fdecea;"':'')+'><td><strong>'+esc(x.r.empName)+'</strong></td><td>'+fmt(x.r.startDate)+' · '+halfLbl(x.r.half)+(hsPattern(x.r.startDate)?'<br><span style="font-size:10.5px;color:#a35a00;">'+esc(hsPattern(x.r.startDate))+'</span>':'')+'</td><td>'+esc(x.r.stage==='Completed'?'Approved':x.r.stage)+'</td><td>'+x.n+(x.n===1?'st':x.n===2?'nd':x.n===3?'rd':'th')+'</td><td>'+(x.due?fmt(x.due):'—')+'</td><td>'+st(x)+'</td><td>'+act(x)+'</td></tr>').join('');
   const byEmp={};R.forEach(x=>{const e=byEmp[x.r.empKey]=byEmp[x.r.empKey]||{n:x.r.empName,c:0,p:0};e.c++;if(hsPattern(x.r.startDate))e.p++;});
   const P=Object.values(byEmp).filter(e=>e.c>PS().hsAllow||e.p>=2).sort((a,b)=>b.c-a.c);
@@ -9882,7 +9892,7 @@ async function lnPdfStart(landscape,title,sub){
     doc.setDrawColor(...NAVY);doc.setLineWidth(0.7);doc.line(m,22,W-m,22);doc.setDrawColor(...GOLD);doc.line(m,23.2,m+40,23.2);};
   head();return{doc,W,m,NAVY,GOLD,head};
 }
-function lnPdfEnd(P,file){const n=P.doc.internal.getNumberOfPages();for(let i=1;i<=n;i++){P.doc.setPage(i);P.doc.setFont('helvetica','normal');P.doc.setFontSize(7);P.doc.setTextColor(140);P.doc.text('Figures from the loan and payment records in the HR Portal · Confidential · Page '+i+' of '+n,P.W/2,P.doc.internal.pageSize.getHeight()-6,{align:'center'});}P.doc.save(file);}
+function lnPdfEnd(P,file,foot){const n=P.doc.internal.getNumberOfPages();for(let i=1;i<=n;i++){P.doc.setPage(i);P.doc.setFont('helvetica','normal');P.doc.setFontSize(7);P.doc.setTextColor(140);P.doc.text((foot||'Figures from the loan and payment records in the HR Portal')+' · Confidential · Page '+i+' of '+n,P.W/2,P.doc.internal.pageSize.getHeight()-6,{align:'center'});}P.doc.save(file);}
 function lnCards(P,y,cards){const gap=3,ch=16,cw=(P.W-2*P.m-gap*(cards.length-1))/cards.length;cards.forEach((c,i)=>{const x=P.m+i*(cw+gap);P.doc.setFillColor(250,251,253);P.doc.setDrawColor(222,226,232);P.doc.setLineWidth(0.3);P.doc.roundedRect(x,y,cw,ch,1.5,1.5,'FD');P.doc.setFillColor(...(c.c||P.NAVY));P.doc.rect(x,y,1.6,ch,'F');
   P.doc.setFont('helvetica','bold');P.doc.setFontSize(12);P.doc.setTextColor(...P.NAVY);P.doc.text(String(c.n),x+5,y+7.5);P.doc.setFont('helvetica','normal');P.doc.setFontSize(7.5);P.doc.setTextColor(100);P.doc.text(c.l,x+5,y+12.5);});return y+ch;}
 window.loanReportPDF=async function(){
@@ -14168,7 +14178,8 @@ function prPrevApproved(m) { return Object.keys(PR.st).filter(k => k < m && ['ap
 async function prLoad(m) { if (PR.data[m]) return PR.data[m]; const s = await get(ref(db, 'payroll/' + m)); PR.data[m] = s.val() || {}; return PR.data[m]; }
 window.prSave = async function () {
   const I = PR.imp; if (!I || I.errs.length || !I.list.length) return; const m = I.list[0].month, st = (PR.st[m] || {}).status || '';
-  if (st && !['draft', 'returned', 'review'].includes(st)) { alert('This month is ' + PR_ST[st][0].toLowerCase() + ' and locked. Ask Cem to send it back first if it must change.'); return; }
+  if (PR_CHECK && st && !['draft', 'returned', 'review'].includes(st)) { alert(prMon(m) + ' is already in the portal (' + PR_ST[st][0].toLowerCase() + ') and stays as it is. It is used as it is for the comparison, so there is no need to upload it again.'); return; }
+  if (!PR_CHECK && st && !['draft', 'returned', 'review'].includes(st)) { alert('This month is ' + PR_ST[st][0].toLowerCase() + ' and locked. Ask Cem to send it back first if it must change.'); return; }
   if (!confirm('Save the payroll for ' + prMon(m) + ' (' + I.list.map(x => x.co).join(' + ') + ')? Nothing else in the HR Portal is changed.')) return;
   const now = Date.now(), who = prWho();
   try { const cur = await prLoad(m);
@@ -14265,13 +14276,14 @@ function prChip(st) { const s = PR_ST[st] || ['Not started', '#999']; return `<s
 function prBoxEl() { return document.getElementById(currentRole === 'employee' ? 'empPayBody' : 'prBox'); }
 function renderPayroll() {
   const box = prBoxEl(); if (!box) return; const role = prRole(); if (!role) { box.innerHTML = ''; return; }
+  if (PR_CHECK && role !== 'hr') { box.innerHTML = role === 'ceo' ? '<div class="card" style="font-size:13px;color:#666;">Payroll is in check-only mode in the HR Portal for now (HR uses it to compare months and find errors).</div>' : ''; if (currentRole === 'employee') { const c = document.getElementById('empPayCard'); if (c) c.style.display = 'none'; } return; }
   if (PR.imp && role === 'hr') return prRenderImport(box);
   const months = Object.keys(PR.st).filter(m => role === 'hr' || role === 'ceo' ? true : role === 'rev' ? ['approved', 'ok', 'paid', 'returned'].includes(PR.st[m].status) && PR.st[m].approvedAt : (PR.st[m].status === 'ok' || PR.st[m].status === 'paid' || (PR.st[m].reopenedAt && PR.st[m].sif))).sort().reverse();
   if (!PR.open || !months.includes(PR.open)) PR.open = months[0] || '';
   let h = '';
-  if (role === 'hr' || role === 'ceo') { const C = []; Object.entries(PR.st).forEach(([m, s]) => Object.entries((s && s.corr) || {}).forEach(([k, c]) => { if (!c.done) C.push([m, k, c]); }));
+  if (!PR_CHECK && (role === 'hr' || role === 'ceo')) { const C = []; Object.entries(PR.st).forEach(([m, s]) => Object.entries((s && s.corr) || {}).forEach(([k, c]) => { if (!c.done) C.push([m, k, c]); }));
     if (C.length) h += `<div class="card" style="margin-bottom:14px;border-left:4px solid #b9770e;background:#fff8ec;"><div class="card-title">🔁 Corrections to include in the next payroll (${C.length})</div>${C.map(([m, k, c]) => `<div style="font-size:13px;padding:6px 0;border-bottom:1px solid #f3e3c3;"><b>${prMon(m)}</b> · ${esc(c.note)} <span style="color:#888;">(${esc(c.by)}, ${new Date(c.at).toLocaleDateString('en-GB')})</span>${role === 'hr' ? ` <button class="btn btn-sm" onclick="prCorrDone('${m}','${k}')">Included ✓</button>` : ''}</div>`).join('')}</div>`; }
-  if (role === 'hr') h += `<div class="card" style="margin-bottom:14px;"><div class="card-title">⬆️ Upload the payroll Excel</div><p style="font-size:12.5px;color:#666;margin:0 0 8px;">Choose the CK and CKC payroll authorisation files for one month (both at once, or one at a time). The portal reads them exactly as prepared and shows a review first. Nothing else in the HR Portal changes.</p><input type="file" accept=".xlsx,.xls" multiple onchange="prFiles(this)"></div>`;
+  if (role === 'hr') h += `<div class="card" style="margin-bottom:14px;"><div class="card-title">⬆️ Upload the payroll Excel</div><p style="font-size:12.5px;color:#666;margin:0 0 8px;">Choose the CK and CKC payroll files for one month (both at once, or one at a time). The portal reads them exactly as prepared and shows a review first. ${PR_CHECK ? 'Each month is checked against the month before it, so upload last month too (for example November) as a reference. Uploading a month again replaces it (the old file is kept in the history).' : ''} Nothing else in the HR Portal changes.</p><input type="file" accept=".xlsx,.xls" multiple onchange="prFiles(this)"></div>`;
   h += `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">${months.map(m => `<button class="btn btn-sm ${m === PR.open ? 'btn-primary' : ''}" onclick="PR_open('${m}')">${prMon(m)}</button>`).join('') || '<span style="color:#888;font-size:13px;">No payroll months yet.</span>'}</div>`;
   if (PR.open) h += prMonthHtml(PR.open, role);
   box.innerHTML = h;
@@ -14279,7 +14291,17 @@ function renderPayroll() {
 }
 window.renderPayroll = renderPayroll;
 window.PR_open = m => { PR.open = m; renderPayroll(); };
+function prMonthCheckHtml(m) {
+  const D = PR.data[m], T = PR.tot[m] || {}, S = PR.st[m] || {}, cos = ['CK', 'CKC'].filter(co => T[co] || (D && D[co]));
+  if (!D) return '<div style="color:#888;font-size:13px;">Loading the details…</div>';
+  let h = prCheckHtml(m, D);
+  h += `<div class="card" style="margin-bottom:14px;"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;"><div class="card-title" style="margin:0;">💼 Files for ${prMon(m)}</div><button class="btn btn-sm" onclick="prExcel('${m}')">📥 Payroll Excel</button></div><div style="font-size:12.5px;margin-top:6px;line-height:1.8;">${cos.map(co => D[co] ? `<b>${co}</b>: ${esc(D[co].file)} · uploaded by ${esc(D[co].upBy)} ${new Date(D[co].upAt).toLocaleString('en-GB')}` : `<b>${co}</b>: not uploaded`).join('<br>')}${cos.length < 2 ? '<br><span style="color:#9a5b00;">Only one company uploaded for this month.</span>' : ''}</div>`;
+  const H = Object.values(S.hist || {}).sort((a, b) => b.at - a.at);
+  h += `<details style="margin-top:8px;"><summary style="cursor:pointer;font-weight:600;font-size:13px;">History (${H.length})</summary>${H.map(x => `<div style="font-size:12.5px;padding:5px 0;border-bottom:1px solid #f0f0f0;"><b>${new Date(x.at).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</b> · ${esc(x.act)} · ${esc(x.by)}${x.note ? `<div style="color:#555;">${esc(x.note)}</div>` : ''}</div>`).join('')}</details></div>`;
+  return h + cos.map(co => D[co] ? prTableHtml(D[co]) : '').join('');
+}
 function prMonthHtml(m, role) {
+  if (PR_CHECK) return prMonthCheckHtml(m);
   const S = PR.st[m] || {}, st = S.status || 'draft', D = PR.data[m], T = PR.tot[m] || {};
   const cos = ['CK', 'CKC'].filter(co => T[co] || (D && D[co]));
   let h = `<div class="card" style="margin-bottom:14px;"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;"><div class="card-title" style="margin:0;">💼 Payroll ${prMon(m)}</div>${prChip(st)}</div>`;
@@ -14325,6 +14347,147 @@ function prSummaryData(m, D) {
     out.cos.push({ co, t: x.totals, pt: p ? p.totals : null, joiners, leavers, ups, downs, extras, notes: rows.filter(r => r.comment) }); });
   return out;
 }
+// ══ Dec 2026: PAYROLL CHECK (check only while Finance roles are vacant): compare a month with the month before ══
+const PR_CHECK = true; // true = check only: no approval / Finance / SIF steps, HR only
+const PRC_ONCE = ['air', 'exp'];
+function prPrevAny(m) { return [...new Set(Object.keys(PR.tot || {}).concat(Object.keys(PR.st || {})))].filter(k => k < m && PR.tot[k]).sort().pop() || ''; }
+function prcKey(r) { return r.emp ? 'id:' + String(r.emp).trim().toUpperCase() : 'nm:' + normName(r.name); }
+function prcMonthDays(m) { const [y, mo] = m.split('-').map(Number), n = new Date(y, mo, 0).getDate(), a = []; for (let d = 1; d <= n; d++)a.push(m + '-' + String(d).padStart(2, '0')); return a; }
+function prcEmp(r, idx, byId) { if (r.emp && byId[String(r.emp).trim().toUpperCase()]) return byId[String(r.emp).trim().toUpperCase()]; const x = matchEmpByName(r.name, idx); return x ? { key: x.key, e: x.e } : null; }
+function prcShort(m) { return m ? new Date(m + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'short' }) : ''; }
+function prCheck(m, D, P, pm) {
+  const idx = buildNameIndex(), byId = {}; Object.entries(DB.employees || {}).forEach(([k, e]) => { if (e && e.empId) byId[String(e.empId).trim().toUpperCase()] = { key: k, e }; });
+  const cur = [], prv = {}; ['CK', 'CKC'].forEach(co => { ((D[co] || {}).rows || []).forEach(r => cur.push({ co, r })); ((P && P[co] || {}).rows || []).forEach(r => prv[prcKey(r)] = { co, r }); });
+  const A = 'AED ', a = v => A + prAED(Math.abs(v)), L = prcShort(pm), T = prcShort(m);
+  const flags = [], F = (lvl, co, r, title, txt) => flags.push({ lvl, co, name: r.name, emp: r.emp || '', title, txt, k: String(co + '_' + (r.emp || r.name) + '_' + title).replace(/[.#$\[\]\/\s]+/g, '_').slice(0, 120) });
+  const seen = {}; cur.forEach(({ co, r }) => { const k = prcKey(r); if (seen[k]) F('red', co, r, 'Listed twice', 'Appears twice in this month’s payroll (' + seen[k] + ' and ' + co + ').'); else seen[k] = co; });
+  const days = prcMonthDays(m), mEnd = new Date(days[days.length - 1] + 'T23:59:59'), mo = Number(m.slice(5, 7));
+  const loans = Object.entries(DB.loans || {}).map(([k, l]) => { const paid = Object.values(DB.repayments || {}).filter(x => x && x.loanKey === k).reduce((s, x) => s + (parseFloat(x.amt) || 0), 0); return { l, out: Math.max(0, (parseFloat(l.amount) || 0) - paid) }; }).filter(x => x.l && x.l.status !== 'Written Off');
+  const changes = [], joiners = [], movers = [];
+  cur.forEach(({ co, r }) => {
+    const p = prv[prcKey(r)], pr = p && p.r, hit = prcEmp(r, idx, byId), e = hit && hit.e;
+    if (P) { if (!pr) joiners.push({ co, r }); else if (p.co !== co) movers.push({ co, from: p.co, r }); }
+    if (pr) {
+      const items = PR_PAY.concat(PR_ADJ).map(f => ({ f, a: prR2(pr[f] || 0), b: prR2(r[f] || 0) })).filter(x => x.a !== x.b).map(x => ({ ...x, d: prR2(x.b - x.a) }));
+      if (items.length || prR2(pr.net) !== prR2(r.net)) changes.push({ co, r, pr, items, dGross: prR2(r.gross - pr.gross), dNet: prR2(r.net - pr.net) });
+      PRC_ONCE.forEach(f => { if (r[f] && pr[f]) { const same = prR2(r[f]) === prR2(pr[f]); F(same ? 'red' : 'amber', co, r, PR_LBL[f] + ' paid again', same ? a(r[f]) + ' was paid in ' + L + ' and again in ' + T + '. Remove it if it is not due again.' : a(pr[f]) + ' in ' + L + ', ' + a(r[f]) + ' in ' + T + '. Confirm it is due again.'); } });
+      if (r.sadj && pr.sadj && prR2(r.sadj) === prR2(pr.sadj)) F('red', co, r, 'Salary adjustment repeated', 'Same adjustment (' + prAED(r.sadj) + ') in ' + L + ' and ' + T + '. Remove it if it was for ' + L + ' only.');
+      else if (r.sadj && Math.abs(r.sadj) > Math.abs(pr.sadj || 0) + 0.005) F('amber', co, r, 'Salary adjustment higher', L + ': ' + prAED(pr.sadj || 0) + ' → ' + T + ': ' + prAED(r.sadj) + '. Confirm the reason.');
+      const payCh = PR_PAY.some(f => prR2(pr[f] || 0) !== prR2(r[f] || 0)); if (payCh && !r.diffNote) F('amber', co, r, 'Pay changed, no reason given', 'Gross went ' + (r.gross > pr.gross ? 'up' : 'down') + ' by ' + a(r.gross - pr.gross) + ', but "Details of difference" is empty in the file.');
+      if (r.prior != null && r.prior !== 0 && Math.abs(r.prior - pr.gross) > 0.01) F('amber', co, r, 'Prior month figure differs', 'The file shows prior month gross ' + a(r.prior) + ', but the ' + L + ' payroll had ' + a(pr.gross) + '.');
+      const once = PRC_ONCE.concat(['sadj']).some(f => r[f]); if (!once && pr.net > 0 && r.net - pr.net > 1000 && (r.net - pr.net) / pr.net > 0.25) F('amber', co, r, 'Large increase', 'Net up ' + Math.round((r.net - pr.net) / pr.net * 100) + '% (' + a(pr.net) + ' → ' + a(r.net) + ') with no one-time item.');
+    } else if (r.sadj) F('amber', co, r, 'Salary adjustment', prAED(r.sadj) + ' this month. Confirm the reason.');
+    if (r.net <= 0) F('red', co, r, 'Net salary zero or less', 'Net salary is ' + prAED(r.net) + '.');
+    if (!e) F('amber', co, r, 'Not in the HR Portal', 'Name / employee number not found in the HR Portal employee list.');
+    else { const left = e.status === 'Inactive' || Object.values(DB.leavers || {}).some(l => l && l.sourceEmpKey === hit.key); if (left) F('red', co, r, 'Has left the company', 'Marked as left in the HR Portal but still in the payroll.'); }
+    if (r.air) {
+      if (e && isUAENational(e)) F('red', co, r, 'Air ticket not allowed', 'UAE nationals do not get the flight allowance.');
+      if (e && e.join) { const j = new Date(e.join + 'T00:00:00'), yrs = (mEnd - j) / (365.25 * 864e5), jm = j.getMonth() + 1, near = jm === mo || jm === (mo === 1 ? 12 : mo - 1) || jm === (mo === 12 ? 1 : mo + 1);
+        if (yrs < 1) F('red', co, r, 'Air ticket too early', 'Less than 1 year of service (joined ' + fmt(e.join) + ').'); else if (!near) F('amber', co, r, 'Air ticket not in anniversary month', 'Joined ' + fmt(e.join) + ', so the air ticket is normally due in ' + j.toLocaleDateString('en-GB', { month: 'long' }) + '.'); }
+      if (e) { const pays = Object.values(DB.flightAllowance || {}).filter(x => x && x.empName === e.name && x.paidDate).map(x => x.paidDate).sort(), early = pays.filter(d => d < m + '-01' && (mEnd - new Date(d + 'T00:00:00')) / 864e5 < 300); if (early.length) F('red', co, r, 'Air ticket already paid', 'The flight allowance log shows it was paid on ' + fmt(early[early.length - 1]) + '.'); }
+      if (Math.abs(Math.abs(r.air) - faAmt()) > 0.01) F('amber', co, r, 'Air ticket amount', a(r.air) + ' (the usual amount is ' + a(faAmt()) + ').');
+    }
+    if (e) {
+      const mine = loans.filter(x => normName(x.l.empName) === normName(e.name)), open = mine.filter(x => x.out > 0.005), owe = open.reduce((s, x) => s + x.out, 0), ded = Math.abs(r.loan || 0);
+      if (ded && !open.length) F('red', co, r, 'Loan deduction without a loan', a(ded) + ' deducted, but there is no open loan on the Loans page.');
+      else if (ded && ded > owe + 0.01) F('red', co, r, 'Loan deduction too high', a(ded) + ' deducted, but only ' + a(owe) + ' is outstanding.');
+      else if (!ded && open.some(x => (parseFloat(x.l.monthlyDeduct) || 0) > 0)) F('amber', co, r, 'Loan not deducted', 'Open loan with ' + a(owe) + ' outstanding, but no deduction this month.');
+      const ul = Object.values(DB.leave || {}).filter(l => l && leaveStatusOK(l) && /unpaid/i.test(l.type || '') && normName(l.empName) === normName(e.name)); const ud = days.filter(d => ul.some(l => leaveSpanOn(l, d))).length;
+      if (ud && !(r.sadj < 0) && !(pr && r.gross < pr.gross - 0.005)) F('amber', co, r, 'Unpaid leave not deducted', ud + ' unpaid leave day' + (ud > 1 ? 's' : '') + ' this month in the leave register, but no deduction is seen.');
+    }
+  });
+  const leavers = P ? Object.values(prv).filter(p => !seen[prcKey(p.r)]) : [];
+  const sum = rows => ({ n: rows.length, gross: prR2(rows.reduce((s, r) => s + r.gross, 0)), net: prR2(rows.reduce((s, r) => s + r.net, 0)), W: rows.filter(r => r.sec === 'W').length, N: rows.filter(r => r.sec !== 'W').length });
+  const prevRows = Object.values(prv);
+  const items = [['air', 'Air tickets (flight allowance)'], ['exp', 'Work expenses / reimbursements'], ['sadj', 'Salary adjustments'], ['loan', 'Loan deductions'], ['bonus', 'Temp bonus'], ['pension', 'Pension']].map(([f, l]) => { const C = cur.filter(x => x.r[f]), Pp = prevRows.filter(x => x.r[f]); return { f, l, n: C.length, v: prR2(C.reduce((s, x) => s + x.r[f], 0)), pn: Pp.length, pv: prR2(Pp.reduce((s, x) => s + x.r[f], 0)), who: C.map(x => x.r.name + ' (' + x.co + ', ' + prAED(Math.abs(x.r[f])) + ')') }; }).filter(x => x.n || x.pn);
+  const byCo = ['CK', 'CKC'].filter(co => D[co] || (P && P[co])).map(co => ({ co, t: sum(cur.filter(x => x.co === co).map(x => x.r)), pt: P && P[co] ? sum(P[co].rows || []) : null }));
+  const order = { red: 0, amber: 1 }, people = {}; flags.forEach(f => { const k = f.co + '|' + (f.emp || f.name); (people[k] = people[k] || { name: f.name, emp: f.emp, co: f.co, list: [] }).list.push(f); });
+  const byPerson = Object.values(people).map(p => { p.list.sort((x, y) => order[x.lvl] - order[y.lvl]); p.lvl = p.list[0].lvl; return p; }).sort((x, y) => order[x.lvl] - order[y.lvl] || x.name.localeCompare(y.name));
+  changes.sort((x, y) => x.r.name.localeCompare(y.r.name));
+  return { cur, m, prev: pm || '', all: sum(cur.map(x => x.r)), pall: P ? sum(prevRows.map(x => x.r)) : null, byCo, flags, byPerson, changes, joiners, leavers, movers, items };
+}
+PR.notes = PR.notes || {};
+function prcNote(m, k) { return ((PR.notes[m] || {})[k]) || null; }
+function prcLoadNotes(m) { if (PR.notes[m] !== undefined) return; PR.notes[m] = {}; get(ref(db, 'payrollNotes/' + m)).then(s => { PR.notes[m] = s.val() || {}; renderPayroll(); }).catch(() => {}); }
+window.prcComment = async function (k) { const C = PR.lastCheck; if (!C) return; const m = C.m, f = C.flags.find(x => x.k === k); if (!f) return; const old = prcNote(m, k);
+  const t = prompt('Reason / comment for ' + f.name + ': ' + f.title + '\n(Leave empty to remove the comment.)', old ? old.note : ''); if (t === null) return; const note = t.trim().slice(0, 300);
+  try { if (!note) { await _fbSet(ref(db, 'payrollNotes/' + m + '/' + k), null); delete PR.notes[m][k]; } else { const v = { note, by: adminName, at: Date.now() }; await _fbSet(ref(db, 'payrollNotes/' + m + '/' + k), v); PR.notes[m][k] = v; }
+    logAudit('Payroll Check Comment', f.name, prMon(m) + ' · ' + f.title + ': ' + (note || '(removed)')); renderPayroll(); } catch (e) { alert('Could not save the comment (' + ((e && e.code) || e.message) + ').'); } };
+function prcSignRows(C) {
+  const cos = ['CK', 'CKC'], NT = PR.notes[C.m] || {}, fmtPA = (n, v) => n ? n + ' · AED ' + prAED(Math.abs(v)) : '–';
+  const by = co => C.cur.filter(x => !co || x.co === co).map(x => x.r), cnt = (rows, f) => rows.filter(r => r[f]), sm = (rows, f) => prR2(rows.reduce((s, r) => s + (r[f] || 0), 0));
+  const line = (label, fn, bold) => ({ label, bold, v: cos.map(co => fn(by(co), co)).concat([fn(by(''), '')]) });
+  const R = [
+    line('Net salary to pay', rows => 'AED ' + prAED(sm(rows, 'net')), true),
+    line('Employees paid', rows => { const w = rows.filter(r => r.sec === 'W').length; return rows.length + '  (WPS ' + w + ' · Non WPS ' + (rows.length - w) + ')'; }),
+    line('Air tickets', rows => fmtPA(cnt(rows, 'air').length, sm(rows, 'air')))];
+  [['exp', 'Work expenses'], ['sadj', 'Salary adjustments'], ['loan', 'Loan deductions']].forEach(([f, l]) => { if (C.cur.some(x => x.r[f])) R.push(line(l, rows => fmtPA(cnt(rows, f).length, sm(rows, f)))); });
+  if (C.prev) R.push(line('Change in net against ' + prcShort(C.prev), (rows, co) => { const t = co ? (C.byCo.find(b => b.co === co) || {}) : { t: C.all, pt: C.pall }; return t.pt ? prcSigned(t.t.net - t.pt.net) : '–'; }));
+  const op = (co, lvl) => C.flags.filter(f => (!co || f.co === co) && f.lvl === lvl && !NT[f.k]).length;
+  R.push({ label: 'Still to check (red · amber)', bold: true, red: op('', 'red') > 0, v: cos.map(co => (op(co, 'red') + op(co, 'amber')) ? op(co, 'red') + ' · ' + op(co, 'amber') : '–').concat([op('', 'red') + ' · ' + op('', 'amber')]) });
+  return R;
+}
+function prcNoteTxt(n) { return n ? n.note + ' (' + n.by + ', ' + new Date(n.at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + ')' : ''; }
+const PRC_CO = { CK: 'CK Architecture Interiors', CKC: 'CKC Building Contracting' };
+function prcSigned(d) { d = prR2(d); return (d > 0 ? '+' : d < 0 ? '−' : '') + prAED(Math.abs(d)); }
+function prCheckHtml(m, D) {
+  const pm = prPrevAny(m), P = pm ? PR.data[pm] : null; if (pm && !P) { prLoad(pm).then(() => renderPayroll()).catch(() => {}); return '<div class="card">Loading last month’s payroll for the check…</div>'; }
+  const C = prCheck(m, D, P, pm); PR.lastCheck = C; prcLoadNotes(m); const NT = PR.notes[m] || {}, done = C.flags.filter(f => NT[f.k]).length;
+  const red = C.flags.filter(f => f.lvl === 'red').length, amb = C.flags.length - red, Lm = pm ? prMon(pm) : '', Tm = prMon(m);
+  const dc = d => { d = prR2(d); return `<span style="color:${d > 0 ? '#1C3557' : d < 0 ? '#1C3557' : '#999'};">${d ? prcSigned(d) : '–'}</span>`; };
+  const dn = d => d ? (d > 0 ? '+' : '−') + Math.abs(d) : '–';
+  const H = (n, t, sub) => `<div style="margin:22px 0 8px;"><div style="font-size:15px;font-weight:700;color:#1C3557;"><span style="display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:50%;background:#1C3557;color:#fff;font-size:12px;margin-right:8px;">${n}</span>${t}</div>${sub ? `<div style="font-size:12px;color:#777;margin:3px 0 0 30px;">${sub}</div>` : ''}</div>`;
+  let h = `<div class="card" style="margin-bottom:14px;border-top:3px solid #C9A84C;"><div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;"><div><div class="card-title" style="margin:0;">🔍 Payroll check: ${Tm}</div><div style="font-size:12.5px;color:#666;margin-top:3px;">${pm ? 'Compared with ' + Lm + '.' : 'No earlier month in the portal yet, so there is nothing to compare with. Upload the month before to see the changes.'} Figures are read from the uploaded files and HR Portal records.</div></div><div><button class="btn btn-sm" onclick="prcExcel()">⬇ Excel</button> <button class="btn btn-sm btn-primary" onclick="prcPDF()">⬇ PDF</button></div></div>`;
+  const SR = prcSignRows(C), openRed = C.flags.filter(f => f.lvl === 'red' && !NT[f.k]).length, openAmb = C.flags.filter(f => f.lvl !== 'red' && !NT[f.k]).length;
+  h += `<div style="margin-top:14px;border:1px solid #d9dee6;border-radius:10px;overflow:hidden;"><div style="background:#1C3557;color:#fff;padding:10px 14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;"><b>Before you sign: ${Tm}</b><span style="font-size:12.5px;background:${openRed ? '#c0392b' : openAmb ? '#b9770e' : '#1e7e45'};padding:2px 10px;border-radius:10px;">${openRed ? openRed + ' red line' + (openRed > 1 ? 's' : '') + ' still open' : openAmb ? 'No red lines open · ' + openAmb + ' amber to check' : '✓ All lines checked'}</span></div><table style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr style="background:#f6f8fb;"><th style="text-align:left;padding:7px 14px;"></th><th style="text-align:right;padding:7px 10px;">CK</th><th style="text-align:right;padding:7px 10px;">CKC</th><th style="text-align:right;padding:7px 14px;">Total</th></tr></thead><tbody>${SR.map(r => `<tr style="border-top:1px solid #eef0f3;${r.bold ? 'font-weight:700;' : ''}${r.red ? 'color:#c0392b;' : ''}"><td style="padding:6px 14px;${/^  /.test(r.label) ? 'padding-left:30px;color:#555;font-weight:400;' : ''}">${esc(r.label.trim())}</td>${r.v.map((x, i) => `<td style="text-align:right;padding:6px ${i === 2 ? 14 : 10}px;${i === 2 ? 'background:#fafbfd;' : ''}">${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  // 3. needs attention
+  h += H(1, 'Needs attention', C.flags.length ? `<span style="color:#c0392b;font-weight:700;">● Red: likely mistake, fix before paying (${red})</span> &nbsp; <span style="color:#b9770e;font-weight:700;">● Amber: please check, it may be correct (${amb})</span> &nbsp; <span style="color:#1e7e45;font-weight:700;">💬 With a reason: ${done} of ${C.flags.length}</span><br>If it is a mistake: fix the file and upload it again. If it is correct: add the reason.` : '');
+  h += C.byPerson.length ? `<div class="table-wrap"><table><thead><tr><th style="width:26%;">Employee</th><th>What to check</th></tr></thead><tbody>${C.byPerson.map(p => `<tr><td style="vertical-align:top;"><b>${esc(p.name)}</b><div style="font-size:11px;color:#888;">${esc(p.emp)}${p.emp ? ' · ' : ''}${p.co}</div></td><td>${p.list.map(f => `<div style="display:flex;gap:8px;padding:3px 0;"><span style="flex:0 0 10px;height:10px;margin-top:5px;border-radius:50%;background:${f.lvl === 'red' ? '#c0392b' : '#e0a030'};"></span><div style="flex:1;"><b style="color:${f.lvl === 'red' ? '#c0392b' : '#8a5a00'};">${esc(f.title)}</b><div style="font-size:12.5px;color:#444;">${esc(f.txt)}</div>${NT[f.k] ? `<div style="margin-top:4px;padding:5px 8px;background:#eef7f0;border-left:3px solid #1e7e45;border-radius:4px;font-size:12.5px;">💬 ${esc(NT[f.k].note)}<span style="color:#888;font-size:11px;"> · ${esc(NT[f.k].by)}, ${new Date(NT[f.k].at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</span> <a href="#" style="font-size:11.5px;" onclick="prcComment('${f.k}');return false;">edit</a></div>` : `<a href="#" style="font-size:12px;" onclick="prcComment('${f.k}');return false;">+ Add reason</a>`}</div></div>`).join('')}</td></tr>`).join('')}</tbody></table></div>` : '<div style="font-size:13px;color:#1e7e45;margin-left:30px;">✓ Nothing found.</div>';
+  if (pm) {
+    // 4. people
+    const pl = C.joiners.map(x => ['New in payroll', x]).concat(C.leavers.map(x => ['Not in payroll any more', x]), C.movers.map(x => ['Moved ' + x.from + ' → ' + x.co, x]));
+    h += `<details style="margin-top:18px;"><summary style="cursor:pointer;font-size:14px;font-weight:700;color:#1C3557;">Show all changes against ${Lm} (${pl.length} people added or removed, ${C.changes.length} pay changes)</summary>`;
+    h += H(2, 'People added or removed', '');
+    h += pl.length ? `<div class="table-wrap"><table><thead><tr><th>Change</th><th>Employee</th><th>Company</th><th class="num">Net (AED)</th></tr></thead><tbody>${pl.map(([t, x]) => `<tr><td>${t}</td><td><b>${esc(x.r.name)}</b>${x.r.emp ? `<div style="font-size:11px;color:#888;">${esc(x.r.emp)}</div>` : ''}</td><td>${x.co}</td><td class="num">${prAED(x.r.net)}</td></tr>`).join('')}</tbody></table></div>` : '<div style="font-size:13px;color:#888;margin-left:30px;">No one added or removed.</div>';
+    // 5. pay changes
+    h += H(3, 'Pay changes per employee', 'Only people whose pay is different from ' + Lm + '.');
+    h += C.changes.length ? `<div class="table-wrap"><table><thead><tr><th>Employee</th><th>Item</th><th class="num">${prcShort(pm)} (AED)</th><th class="num">${prcShort(m)} (AED)</th><th class="num">Change (AED)</th></tr></thead><tbody>${C.changes.map(c => { const its = c.items.length ? c.items : []; return its.map((i, k) => `<tr>${k === 0 ? `<td rowspan="${its.length + 1}" style="vertical-align:top;"><b>${esc(c.r.name)}</b><div style="font-size:11px;color:#888;">${c.co}${c.r.diffNote ? '<br>Reason: ' + esc(c.r.diffNote) : ''}</div></td>` : ''}<td>${PR_LBL[i.f]}</td><td class="num">${prAED(i.a)}</td><td class="num">${prAED(i.b)}</td><td class="num">${prcSigned(i.d)}</td></tr>`).join('') + `<tr style="background:#f6f8fb;font-weight:700;">${its.length ? '' : `<td><b>${esc(c.r.name)}</b></td>`}<td>Net salary</td><td class="num">${prAED(c.pr.net)}</td><td class="num">${prAED(c.r.net)}</td><td class="num">${prcSigned(c.dNet)}</td></tr>`; }).join('')}</tbody></table></div>` : '<div style="font-size:13px;color:#888;margin-left:30px;">No pay changes.</div>';
+    h += '</details>';
+  }
+  return h + '</div>';
+}
+window.prcExcel = function () { const C = PR.lastCheck; if (!C) return; const wb = XLSX.utils.book_new(), m = C.m, pm = C.prev, L = prcShort(pm), T = prcShort(m);
+  const s = [['Payroll check: ' + prMon(m) + (pm ? ', compared with ' + prMon(pm) : '')], [], ['Before you sign', 'CK', 'CKC', 'Total']].concat(prcSignRows(C).map(r => [r.label.trim()].concat(r.v)));
+  s.push([], ['Details are in the sheets: Needs attention, People added or removed, Pay changes.']);
+  const w1 = XLSX.utils.aoa_to_sheet(s); w1['!cols'] = [{ wch: 34 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 16 }, { wch: 16 }, { wch: 60 }]; XLSX.utils.book_append_sheet(wb, w1, 'Summary');
+  const f = [['Level', 'Employee', 'Emp no.', 'Company', 'Issue', 'Details', 'Reason / comment']]; C.byPerson.forEach(p => p.list.forEach(x => f.push([x.lvl === 'red' ? 'Red' : 'Amber', x.name, x.emp, x.co, x.title, x.txt, prcNoteTxt(prcNote(m, x.k))]))); const w2 = XLSX.utils.aoa_to_sheet(f); w2['!cols'] = [{ wch: 7 }, { wch: 28 }, { wch: 10 }, { wch: 8 }, { wch: 32 }, { wch: 80 }, { wch: 60 }]; XLSX.utils.book_append_sheet(wb, w2, 'Needs attention');
+  const j = [['Change', 'Employee', 'Emp no.', 'Company', 'Net (AED)']]; C.joiners.forEach(x => j.push(['New in payroll', x.r.name, x.r.emp || '', x.co, x.r.net])); C.leavers.forEach(x => j.push(['Not in payroll any more', x.r.name, x.r.emp || '', x.co, x.r.net])); C.movers.forEach(x => j.push(['Moved ' + x.from + ' to ' + x.co, x.r.name, x.r.emp || '', x.co, x.r.net]));
+  const w4 = XLSX.utils.aoa_to_sheet(j); w4['!cols'] = [{ wch: 24 }, { wch: 28 }, { wch: 10 }, { wch: 8 }, { wch: 12 }]; XLSX.utils.book_append_sheet(wb, w4, 'People added or removed');
+  const c = [['Employee', 'Emp no.', 'Company', 'Item', L + ' (AED)', T + ' (AED)', 'Change (AED)', 'Reason in file']]; C.changes.forEach(x => { x.items.forEach(i => c.push([x.r.name, x.r.emp || '', x.co, PR_LBL[i.f], i.a, i.b, i.d, x.r.diffNote || ''])); c.push([x.r.name, x.r.emp || '', x.co, 'Net salary', x.pr.net, x.r.net, x.dNet, '']); });
+  const w3 = XLSX.utils.aoa_to_sheet(c); w3['!cols'] = [{ wch: 28 }, { wch: 10 }, { wch: 8 }, { wch: 20 }, { wch: 13 }, { wch: 13 }, { wch: 13 }, { wch: 40 }]; XLSX.utils.book_append_sheet(wb, w3, 'Pay changes');
+  XLSX.writeFile(wb, 'Payroll-Check-' + m + '.xlsx'); logAudit('Download Report', 'Payroll check ' + prMon(m), ''); };
+window.prcPDF = async function () { const C = PR.lastCheck; if (!C) return; const m = C.m, pm = C.prev, L = prcShort(pm), T = prcShort(m);
+  const pt = s => String(s == null ? '' : s).replace(/→/g, '->').replace(/−/g, '-').replace(/[‘’]/g, "'").replace(/·/g, '-');
+  const P = await lnPdfStart(false, 'Payroll Check: ' + prMon(m), (pm ? 'Compared with ' + prMon(pm) + '  |  ' : '') + 'CK and CKC  |  ' + fmt(localDateStr(new Date()))); if (!P) return; const { doc, m: mg, NAVY, GOLD } = P;
+  const red = C.flags.filter(f => f.lvl === 'red').length, amb = C.flags.length - red; let y = 30;
+  const head = (n, t, sub) => { y = (doc.lastAutoTable && doc.lastAutoTable.finalY > y ? doc.lastAutoTable.finalY : y) + 9; if (y > 245) { doc.addPage(); P.head(); y = 32; } doc.setFont('helvetica', 'bold'); doc.setFontSize(11.5); doc.setTextColor(...NAVY); doc.text((n ? n + '. ' : '') + t, mg, y); if (sub) { doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(110); doc.text(pt(sub), mg, y + 4.5); y += 4.5; } y += 2.5; };
+  const tbl = (o) => { doc.autoTable(Object.assign({ startY: y, styles: { fontSize: 8, cellPadding: 1.8 }, headStyles: { fillColor: NAVY }, margin: { left: mg, right: mg, top: 27 }, didDrawPage: P.head }, o)); y = doc.lastAutoTable.finalY; };
+  { const SR = prcSignRows(C); y = 27; head('', 'Before you sign', '');
+    tbl({ head: [['', 'CK', 'CKC', 'Total']], body: SR.map(r => [r.label.replace(/^  /, '    '), ...r.v.map(pt)]), columnStyles: { 0: { cellWidth: 70 }, 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right', fontStyle: 'bold' } },
+      didParseCell: c => { if (c.section === 'head' && c.column.index > 0) c.cell.styles.halign = 'right'; if (c.section !== 'body') return; const r = SR[c.row.index]; if (r && r.bold) c.cell.styles.fontStyle = 'bold'; if (r && r.red) c.cell.styles.textColor = [192, 57, 43]; } }); }
+  head(1, 'Needs attention', C.flags.length ? 'RED = likely mistake, fix before paying (' + red + ').   AMBER = please check, it may be correct (' + amb + ').   With a reason: ' + C.flags.filter(f => prcNote(m, f.k)).length + ' of ' + C.flags.length + '.' : 'Nothing found.');
+  if (C.byPerson.length) { const body = []; C.byPerson.forEach(p => p.list.forEach((f, k) => body.push([k === 0 ? { content: p.name + (p.emp ? '\n' + p.emp + ' - ' + p.co : '\n' + p.co), rowSpan: p.list.length, styles: { fontStyle: 'bold', valign: 'top' } } : null, f.lvl === 'red' ? 'RED' : 'AMBER', pt(f.title), pt(f.txt), pt(prcNoteTxt(prcNote(m, f.k))) || '-'].filter(x => x !== null))));
+    tbl({ head: [['Employee', '', 'Issue', 'Details', 'Reason / comment']], body, columnStyles: { 0: { cellWidth: 31 }, 1: { cellWidth: 16, fontStyle: 'bold' }, 2: { cellWidth: 31, fontStyle: 'bold' }, 4: { cellWidth: 44, textColor: [30, 126, 69] } }, didParseCell: c => { if (c.section === 'body' && (c.cell.raw === 'RED' || c.cell.raw === 'AMBER')) c.cell.styles.textColor = c.cell.raw === 'RED' ? [192, 57, 43] : [185, 119, 14]; } }); }
+  if (pm) {
+    const pl = C.joiners.map(x => ['New in payroll', x]).concat(C.leavers.map(x => ['Not in payroll any more', x]), C.movers.map(x => ['Moved ' + x.from + ' to ' + x.co, x]));
+    head(2, 'People added or removed', 'Compared with ' + prMon(pm) + '.');
+    if (pl.length) tbl({ head: [['Change', 'Employee', 'Company', 'Net (AED)']], body: pl.map(([t, x]) => [t, x.r.name + (x.r.emp ? ' (' + x.r.emp + ')' : ''), x.co, prAED(x.r.net)]), columnStyles: { 3: { halign: 'right' } } }); else { doc.setFontSize(8.5); doc.setTextColor(120); doc.text('No one added or removed.', mg, y + 3); y += 4; }
+    head(3, 'Pay changes per employee', 'Only people whose pay is different from ' + prMon(pm) + '.');
+    const body = []; C.changes.forEach(c => { const n = c.items.length + 1; c.items.forEach((i, k) => body.push([k === 0 ? { content: c.r.name + '\n' + c.co + (c.r.diffNote ? '\nReason: ' + c.r.diffNote : ''), rowSpan: n, styles: { fontStyle: 'bold', valign: 'top' } } : null, PR_LBL[i.f], prAED(i.a), prAED(i.b), pt(prcSigned(i.d))].filter(x => x !== null))); body.push([c.items.length ? null : { content: c.r.name + '\n' + c.co, styles: { fontStyle: 'bold' } }, { content: 'Net salary', styles: { fontStyle: 'bold' } }, { content: prAED(c.pr.net), styles: { fontStyle: 'bold' } }, { content: prAED(c.r.net), styles: { fontStyle: 'bold' } }, { content: pt(prcSigned(c.dNet)), styles: { fontStyle: 'bold' } }].filter(x => x !== null)); });
+    if (body.length) tbl({ head: [['Employee', 'Item', L + ' (AED)', T + ' (AED)', 'Change (AED)']], body, columnStyles: { 0: { cellWidth: 52 }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' } } }); else { doc.setFontSize(8.5); doc.setTextColor(120); doc.text('No pay changes.', mg, y + 3); }
+  }
+  lnPdfEnd(P, 'Payroll-Check-' + m + '.pdf', 'Figures read from the uploaded payroll files and HR Portal records'); logAudit('Download Report', 'Payroll check PDF ' + prMon(m), ''); };
+
 function prSummaryHtml(m, S, D) {
   const s = prSummaryData(m, D); if (!s.cos.length) return '';
   const tot = s.cos.reduce((a, c) => ({ net: a.net + c.t.all.net, cnt: a.cnt + c.t.all.count, pnet: a.pnet + (c.pt ? c.pt.all.net : 0), pcnt: a.pcnt + (c.pt ? c.pt.all.count : 0), has: a.has && !!c.pt }), { net: 0, cnt: 0, pnet: 0, pcnt: 0, has: !!s.prev });
@@ -14385,13 +14548,13 @@ function prTableHtml(x) {
     <tr style="font-weight:700;border-top:2px solid #1C3557;"><td></td><td>Total (${x.totals.all.count})</td><td class="num">${prAED(x.totals.all.gross)}</td><td class="num">${prAED(x.totals.all.prior)}</td><td class="num">${prAED(x.totals.all.gross - x.totals.all.prior)}</td><td></td><td class="num">${prAED(x.totals.all.adj)}</td><td class="num">${prAED(x.totals.all.net)}</td><td></td></tr></tbody></table></div></div>`;
 }
 function prRenderImport(box) {
-  const I = PR.imp; const m = I.list[0] && I.list[0].month, prev = m ? prPrevApproved(m) : '';
+  const I = PR.imp; const m = I.list[0] && I.list[0].month, prev = m ? (PR_CHECK ? prPrevAny(m) : prPrevApproved(m)) : '';
   let h = `<div class="card" style="margin-bottom:14px;"><div class="card-title">Review before saving${m ? ' · ' + prMon(m) : ''}</div><p style="font-size:12.5px;color:#666;margin:0 0 8px;">Nothing is saved yet. The figures below are read exactly from your Excel.</p>`;
   if (I.errs.length) h += `<div style="background:#fdecea;border-radius:8px;padding:10px;color:#c0392b;font-size:13px;margin-bottom:10px;"><b>Please fix and upload again:</b>${I.errs.map(e => `<div>• ${esc(e)}</div>`).join('')}</div>`;
   I.list.forEach(x => { const pT = prev && PR.tot[prev] && PR.tot[prev][x.co] && PR.tot[prev][x.co].totals; const chg = x.rows.filter(r => Math.abs(r.diff) > 0.005);
     const idx = buildNameIndex(); const unk = x.rows.filter(r => !(r.emp && Object.values(DB.employees).some(e => e.empId === r.emp)) && !(matchEmpByName(r.name, idx) || {}).e);
     h += `<div style="border:1px solid #e6e9ee;border-radius:10px;padding:12px;margin-bottom:10px;"><b>${x.co}</b> · ${esc(x.file)}<div style="font-size:12.5px;line-height:1.8;margin-top:4px;">WPS <b>${x.totals.W.count}</b> · net AED <b>${prAED(x.totals.W.net)}</b> &nbsp;|&nbsp; Non WPS <b>${x.totals.N.count}</b> · net AED ${prAED(x.totals.N.net)} &nbsp;|&nbsp; Total net <b>AED ${prAED(x.totals.all.net)}</b>
-      ${pT ? `<br>Last approved month (${prMon(prev)}): ${pT.all.count} employees, net AED ${prAED(pT.all.net)} → change ${x.totals.all.count - pT.all.count >= 0 ? '+' : ''}${x.totals.all.count - pT.all.count} employees, AED ${prAED(x.totals.all.net - pT.all.net)}` : ''}
+      ${pT ? `<br>${PR_CHECK ? 'Month before in the portal' : 'Last approved month'} (${prMon(prev)}): ${pT.all.count} employees, net AED ${prAED(pT.all.net)} → change ${x.totals.all.count - pT.all.count >= 0 ? '+' : ''}${x.totals.all.count - pT.all.count} employees, AED ${prAED(x.totals.all.net - pT.all.net)}` : ''}
       <br>${chg.length} employee(s) with a difference against last month${unk.length ? `<br><span style="color:#9a5b00;">Not found in the HR Portal employee list (information only): ${unk.map(r => esc(r.name)).join(', ')}</span>` : ''}
       ${x.warn.length ? `<br><span style="color:#c0392b;">${x.warn.map(esc).join('<br>')}</span>` : ''}</div></div>`; });
   h += `<div class="btn-row"><button class="btn btn-primary" ${I.errs.length || !I.list.length ? 'disabled' : ''} onclick="prSave()">Save payroll</button><button class="btn" onclick="PR.imp=null;renderPayroll()">Cancel</button></div></div>`;
