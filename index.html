@@ -14394,16 +14394,16 @@ window.pryA3 = async function (m, co) { const D = await prLoad(m), x = D[co]; if
   doc.setFontSize(11); doc.text('PAYROLL AUTHORISATION', mg, 21); doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(60); doc.text('Month: ' + prMon(m), mg, 27);
   if (!ready) { doc.setTextColor(192, 57, 43); doc.setFont('helvetica', 'bold'); doc.text('DRAFT: not yet signed by HR', W - mg, 14, { align: 'right' }); }
   doc.setFont('helvetica', 'normal'); doc.setTextColor(120); doc.setFontSize(8); doc.text('Source file: ' + x.file + ' · uploaded ' + new Date(x.upAt).toLocaleString('en-GB'), W - mg, 27, { align: 'right' });
-  const head = ['SN', 'Emp no.', 'Employee name', 'Designation', 'Project', 'Basic', 'Housing', 'Transport', 'Temp bonus', 'Others', 'Cost of living', 'Education', 'Fuel', 'Mobile', 'Current month gross', 'Prior month', 'Difference', 'Details of difference', 'Work exp. / reimb.', 'Pension', 'Loan deduction', 'Air ticket', 'Salary adjustment', 'Total of differences', 'Current month net', 'Comment'];
-  const rowOf = r => [r.sn || '', r.emp || '', r.name, r.desig || '', r.proj || ''].concat(PR_PAY.map(k => n(r[k])), [n(r.gross), n(r.prior), n(r.diff), r.diffNote || '', n(r.exp), n(r.pension), n(r.loan), n(r.air), n(r.sadj), n(r.totAdj), n(r.net), r.comment || '']);
-  const sumOf = (L, lbl) => { const t = f => L.reduce((a, r) => a + (Number(r[f]) || 0), 0); return [{ content: lbl, colSpan: 5, styles: { fontStyle: 'bold', halign: 'right' } }].concat(PR_PAY.map(k => n(t(k))), [n(t('gross')), n(t('prior')), n(t('diff')), '', n(t('exp')), n(t('pension')), n(t('loan')), n(t('air')), n(t('sadj')), n(t('totAdj')), n(t('net')), '']); };
+  const head = ['SN', 'Emp no.', 'Employee name', 'Designation', 'Basic', 'Housing', 'Transport', 'Temp bonus', 'Others', 'Cost of living', 'Education', 'Fuel', 'Mobile', 'Current month gross', 'Work exp. / reimb.', 'Pension', 'Loan deduction', 'Air ticket', 'Salary adjustment', 'Current month net', 'Comment'];
+  const rowOf = r => [r.sn || '', r.emp || '', r.name, r.desig || ''].concat(PR_PAY.map(k => n(r[k])), [n(r.gross), n(r.exp), n(r.pension), n(r.loan), n(r.air), n(r.sadj), n(r.net), r.comment || '']);
+  const sumOf = (L, lbl) => { const t = f => L.reduce((a, r) => a + (Number(r[f]) || 0), 0); return [{ content: lbl, colSpan: 4, styles: { fontStyle: 'bold', halign: 'right' } }].concat(PR_PAY.map(k => n(t(k))), [n(t('gross')), n(t('exp')), n(t('pension')), n(t('loan')), n(t('air')), n(t('sadj')), n(t('net')), '']); };
   const Wr = x.rows.filter(r => r.sec === 'W'), Nr = x.rows.filter(r => r.sec !== 'W'), body = [], sumRows = new Set();
   Wr.forEach(r => body.push(rowOf(r))); body.push(sumOf(Wr, 'Total WPS (' + Wr.length + ')')); sumRows.add(body.length - 1);
-  if (Nr.length) { body.push([{ content: 'Non WPS', colSpan: 26, styles: { fontStyle: 'bold', fillColor: [238, 242, 247] } }]); Nr.forEach(r => body.push(rowOf(r))); body.push(sumOf(Nr, 'Total Non WPS (' + Nr.length + ')')); sumRows.add(body.length - 1); }
+  if (Nr.length) { body.push([{ content: 'Non WPS', colSpan: 21, styles: { fontStyle: 'bold', fillColor: [238, 242, 247] } }]); Nr.forEach(r => body.push(rowOf(r))); body.push(sumOf(Nr, 'Total Non WPS (' + Nr.length + ')')); sumRows.add(body.length - 1); }
   body.push(sumOf(x.rows, 'TOTAL PAYROLL, WPS + Non WPS (' + x.rows.length + ')')); sumRows.add(body.length - 1);
-  const cw = { 0: 6, 1: 19, 2: 32, 3: 24, 4: 18, 17: 28, 25: 28 };
-  doc.autoTable({ startY: 31, head: [head], body, theme: 'grid', styles: { fontSize: 5.8, cellPadding: 0.9, lineColor: [210, 214, 220], lineWidth: 0.1, overflow: 'linebreak' }, headStyles: { fillColor: NAVY, fontSize: 5.8, halign: 'center', valign: 'middle' },
-    columnStyles: Object.fromEntries(head.map((h, i) => [i, Object.assign({ halign: (i >= 5 && i !== 17 && i !== 25) ? 'right' : 'left' }, cw[i] ? { cellWidth: cw[i] } : {})])), margin: { left: mg, right: mg, bottom: 62 },
+  const cw = { 0: 7, 1: 21, 2: 38, 3: 30, 20: 48 };
+  doc.autoTable({ startY: 31, head: [head], body, theme: 'grid', styles: { fontSize: 6.6, cellPadding: 0.9, lineColor: [210, 214, 220], lineWidth: 0.1, overflow: 'linebreak' }, headStyles: { fillColor: NAVY, fontSize: 6.6, halign: 'center', valign: 'middle' },
+    columnStyles: Object.fromEntries(head.map((h, i) => [i, Object.assign({ halign: (i >= 4 && i !== 20) ? 'right' : 'left' }, cw[i] ? { cellWidth: cw[i] } : {})])), margin: { left: mg, right: mg, bottom: 62 },
     didParseCell: c => { if (c.section === 'body' && sumRows.has(c.row.index)) { c.cell.styles.fontStyle = 'bold'; c.cell.styles.fillColor = [246, 240, 222]; } } });
   // sign boxes at the bottom of the last page
   let y = doc.lastAutoTable.finalY + 6; if (y > H - 58) { doc.addPage(); y = 20; }
