@@ -5252,7 +5252,13 @@ function parseEmpSelect(val){
 // ── DATA BACKUP (Dev and Darleendy only) ─────────────────────────────────────
 // Downloads one file with all portal data. Optional password: the file is locked with AES-256 in this
 // browser, so the password never leaves the computer. Nothing here changes any portal data.
-const BACKUP_NODES=['employees','leave','leaveAdjustments','salary','loans','repayments','assets','flightAllowance','leavers','docHistory','holidays','announcements','policies','audit','leaveRequests','ceoMessage','orgChart','pendingHires','finalSettlements','staffMap','compLeave','acks','checklists','checklistTemplates','botUnanswered','costEntries','costSettings','letterRequests','letterLog','policyFiles'];
+const BACKUP_NODES=['employees','leave','leaveAdjustments','salary','loans','repayments','assets','flightAllowance','leavers','docHistory','holidays','announcements','policies','audit','leaveRequests','ceoMessage','orgChart','pendingHires','finalSettlements','staffMap','compLeave','acks','checklists','checklistTemplates','botUnanswered','costEntries','costSettings','letterRequests','letterLog','policyFiles',
+  // 28d: everything added since the backup was first built
+  'payroll','payrollVers','payrollTot','payrollState','payrollSif','payrollNotes','payrollFiles','payrollFinal','payrollReminders','payrollSign',
+  'proj','projHR','pro','perf','lic','licFiles','licHist','letterFiles','docStatus','docStatusLog','compRequests','regMatch','portalSettings','usage'];
+// Parts that can only be read section by section (no read at the top)
+const BK_SUB={portalSettings:['values','access']};
+// Not in the backup on purpose: staffView / staffShared (rebuilt by the portal), letterAssets (each person's own signature images: upload again), backupLog.
 // Backup reminder: Portal Settings (bkDueDays())
 let _backupLast=null,_backupRulesOk=true,_backupBusy=false,_bkUnlocked=null,_bkUnlockedName='';
 function bkLocalLast(){try{return JSON.parse(localStorage.getItem('ckhr_last_backup')||'null');}catch(e){return null;}}
@@ -5318,7 +5324,7 @@ window.runBackup=async function(){
   try{
     const tree={},failed=[],counts={};
     await Promise.all(BACKUP_NODES.map(async n=>{
-      try{const s=await get(ref(db,n));const val=s.val();counts[n]=bkCount(val);if(val!==null)tree[n]=val;}
+      try{let val;if(BK_SUB[n]){val={};for(const c of BK_SUB[n]){const s=await get(ref(db,n+'/'+c));if(s.val()!==null)val[c]=s.val();}if(!Object.keys(val).length)val=null;}else{const s=await get(ref(db,n));val=s.val();}counts[n]=bkCount(val);if(val!==null)tree[n]=val;}
       catch(e){failed.push(n);}
     }));
     if(failed.length){bkMsg('bkMsg','The backup was stopped because these parts could not be read: <b>'+bkEsc(failed.join(', '))+'</b>. Nothing was downloaded. Please refresh and try again; if it repeats, tell HR.','err');return;}
