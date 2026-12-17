@@ -13565,8 +13565,21 @@ function refreshLeaveSummary(empName){
   document.getElementById('lsWFHUsed').textContent=wfhDays.toFixed(1);
   const colors={'Annual Leave':'#2563A8','Half Day Leave':'#16a085','Sick Leave':'#e74c3c','Work From Home':'#8e44ad','Emergency Leave':'#e67e22','Hajj Leave':'#1A7A6E','Umrah Leave':'#1A7A6E','Business Leave':'#d35400','Compassionate Leave':'#8e44ad','Maternity Leave':'#e91e8c','Paternity Leave':'#1A7A6E','Unpaid Leave':'#888','Other':'#555'};
   const tbody=document.getElementById('lsHistBody');
-  if(!empLeave.length){tbody.innerHTML='<tr><td colspan="7" style="text-align:center;color:#999;padding:16px;">No records</td></tr>';return;}
-  tbody.innerHTML=empLeave.map(l=>{
+  // 27u: rejected / cancelled requests are listed for reference only (never counted, never in the balance)
+  const empKeyLS=(Object.entries(DB.employees||{}).find(([k,e])=>e===emp)||[])[0]||'';
+  const notReq=Object.entries(DB.leaveRequests||{}).filter(([k,r])=>r&&(r.status==='Rejected'||r.status==='Cancelled')&&!r.leaveRegisterKey&&((empKeyLS&&r.empKey===empKeyLS)||normName(r.empName)===normName(empName))).map(([k,r])=>({_req:true,k,r,from:r.startDate}));
+  const allRows=empLeave.concat(notReq).sort((a,b)=>String(a.from||'')>String(b.from||'')?1:-1);
+  if(!allRows.length){tbody.innerHTML='<tr><td colspan="7" style="text-align:center;color:#999;padding:16px;">No records</td></tr>';return;}
+  const dmy=x=>x?new Date(x).toLocaleDateString('en-AE',{day:'2-digit',month:'short',year:'numeric'}):'';
+  tbody.innerHTML=allRows.map(l=>{
+    if(l._req){const r=l.r,rej=r.status==='Rejected',who=rej?(r.rejectedBy||(r.rejectedStage==='Line Manager Approval'?r.lineManagerName:r.rejectedStage==='Additional Approval'?r.additionalApproverName:'HR')||''):'',why=rej?(r.rejectedStage==='Line Manager Approval'?r.lmComments:r.rejectedStage==='Additional Approval'?r.addlComments:r.hrComments)||'':(r.cancelledNote||'');
+      return`<tr style="background:#fafafa;color:#888;">
+      <td><span style="background:#eee;color:#666;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;">${esc(r.leaveType||'')}${r.half?' (half day)':''}</span></td>
+      <td style="font-size:12px;">${dmy(r.startDate)}</td><td style="font-size:12px;">${dmy(r.endDate)}</td>
+      <td style="font-weight:600;text-decoration:line-through;" title="Not counted">${esc(String(r.totalDays||''))}</td>
+      <td><span class="badge" style="background:#eee;color:#666;">Request ${rej?'rejected':'cancelled'}</span></td>
+      <td style="font-size:11px;max-width:190px;"><b style="color:#888;">Not counted · reference only.</b> ${rej?'Rejected'+(r.rejectedStage?' at '+esc(r.rejectedStage):'')+(who?' by '+esc(who):''):'Cancelled'}${r.rejectedAt?' on '+dmy(r.rejectedAt):''}${why?': '+esc(why):''}</td>
+      <td>—</td></tr>`;}
     const d=leaveDaysOf(l)||'—';
     const color=colors[l.type]||'#1C3557';
     const key=Object.entries(DB.leave).find(([k,v])=>v===l)?.[0]||'';
