@@ -389,6 +389,8 @@ tr:hover td{background:#fafbfc;}
       <div class="form-group"><label>Department *</label><input type="text" id="phDept" list="dlDept" autocomplete="off" placeholder="Pick from the list or type a new one"></div>
       <div class="form-group"><label>Entity *</label><select id="phEntity"><option>CK Architecture Interiors</option><option>CKC Building Contracting</option></select></div>
       <div class="form-group"><label>Nationality</label><input type="text" id="phNationality" list="dlNat" autocomplete="off" placeholder="Pick from the list or type a new one"></div>
+      <div class="form-group"><label>Passport No.</label><input type="text" id="phPassport" autocomplete="off"></div>
+      <div class="form-group"><label>Passport valid till</label><input type="date" id="phPassExp"></div>
       <div class="form-group"><label>Expected Join Date</label><input type="date" id="phJoin"></div>
       <div class="form-group"><label>Basic Salary (AED)</label><input type="number" id="phBasic"></div>
       <div class="form-group"><label>Gross Salary (AED)</label><input type="number" id="phGross"></div>
@@ -1817,7 +1819,9 @@ tr:hover td{background:#fafbfc;}
         <div class="form-group"><label>Gross Salary (AED)</label><input type="number" id="eGross"></div>
         <div class="form-group"><label>Housing Allowance</label><input type="number" id="eHouse"></div>
         <div class="form-group"><label>Transport Allowance</label><input type="number" id="eTransport"></div>
+        <div class="form-group"><label>Cost of Living Allowance</label><input type="number" id="eCol"></div>
         <div class="form-group"><label>Other Allowances</label><input type="number" id="eOther"></div>
+        <div class="form-group form-full"><label>More allowances (e.g. fuel, food, site)</label><div id="eExtra"></div><a href="#" style="font-size:12.5px;" onclick="eAddExtra();return false;">+ Add another allowance</a></div>
         <div class="form-group"><label>Bank Name</label><input type="text" id="eBank"></div>
         <div class="form-group form-full"><label>IBAN / WPS</label><input type="text" id="eIban"></div>
         <div class="form-group"><label>Annual Leave Entitlement</label><input type="number" id="eLeaveEnt"></div>
@@ -9098,7 +9102,7 @@ window.applyEmpModalMode=function(){
 window.openEmpModal=function(){
   document.getElementById('empModalTitle').textContent='Add Employee';
   ['eId','eName','eDept','eDesig','eNat','eMobile','eEmail','eManager','eRemarks','eDepCount',
-   'ePassport','eVisa','eEid','eLab','eMed','eBasic','eGross','eHouse','eTransport','eOther','eBank','eIban','eLeaveEnt','eLeaveBal','eGrat','ePenSalary','eGpssaNo',
+   'ePassport','eVisa','eEid','eLab','eMed','eBasic','eGross','eHouse','eTransport','eOther','eCol','eBank','eIban','eLeaveEnt','eLeaveBal','eGrat','ePenSalary','eGpssaNo',
    'lPassport','lVisa','lEid','lLab','lOffer','lContract','lEdu','lOther',
    'eExitReason'].forEach(id=>sv(id,''));
   ['eJoin','eDob','ePassExp','eVisaExp','eEidExp','eLabExp','eExitDate'].forEach(id=>sv(id,''));
@@ -9106,7 +9110,7 @@ window.openEmpModal=function(){
   sv('eExitType',''); sv('eNotice',''); sv('eExitInt',''); sv('eSettle',''); sv('eRehire','');
   sv('clIT',''); sv('clAccess',''); sv('clUniform',''); sv('clAssets','');
   document.getElementById('eEditKey').value='';
-  empModalUAE=false;applyEmpModalMode();
+  empModalUAE=false;applyEmpModalMode();window._phMove=null;try{document.getElementById('eExtra').innerHTML='';}catch(e){}
   familyRows=[];renderFamilyRows();
   empTab('basic',document.querySelector('.tab-btn'));
   document.querySelector('.tab-btn').classList.add('active');
@@ -9275,7 +9279,7 @@ window.editEmp=function(key,uaeMode){
   document.getElementById('eAdditionalApproverWrap').style.display=e.needsAdditionalApproval?'flex':'none';
   sv('ePassport',e.passport);sv('eVisa',e.visa);sv('eEid',e.eid);sv('eLab',e.lab);
   sv('ePassExp',e.passExp);sv('eVisaExp',e.visaExp);sv('eEidExp',e.eidExp);sv('eLabExp',e.labExp);sv('eMed',e.medInsurance);sv('eDepCount',e.dependentsCount||'0');
-  sv('eBasic',e.basicSalary);sv('eGross',e.grossSalary);sv('eMOL',e.molSalary);sv('eHouse',e.house);sv('eTransport',e.transport);sv('eOther',e.otherAllowances);
+  sv('eBasic',e.basicSalary);sv('eGross',e.grossSalary);sv('eMOL',e.molSalary);sv('eHouse',e.house);sv('eTransport',e.transport);sv('eOther',e.otherAllowances);sv('eCol',e.costOfLiving||'');window._phMove=null;try{document.getElementById('eExtra').innerHTML='';(e.extraAllow||[]).forEach(x=>eAddExtra(x.n,x.a));}catch(err){}
   sv('eBank',e.bank);sv('eIban',e.iban);sv('eLeaveEnt',e.annualLeaveEnt);sv('eLeaveBal',e.annualLeaveBalance);sv('eGrat',e.gratuity);sv('ePenSalary',e.pensionSalary||'');sv('eGpssaNo',e.gpssaNo||'');
   applyEmpModalMode();
   const eosbResult=calcEOSB(e);
@@ -9330,7 +9334,7 @@ window.saveEmp=function(){
     passExp:v('ePassExp'),visaExp:v('eVisaExp'),eidExp:v('eEidExp'),labExp:v('eLabExp'),medInsurance:v('eMed'),
     dependentsCount:v('eDepCount'),
     basicSalary:v('eBasic'),grossSalary:v('eGross'),molSalary:v('eMOL'),house:v('eHouse'),transport:v('eTransport'),
-    otherAllowances:v('eOther'),bank:v('eBank'),iban:v('eIban'),
+    otherAllowances:v('eOther'),costOfLiving:v('eCol'),extraAllow:eExtraRows(),bank:v('eBank'),iban:v('eIban'),
     annualLeaveEnt:v('eLeaveEnt'),annualLeaveBalance:v('eLeaveBal'),gratuity:v('eGrat'),pensionSalary:v('ePenSalary'),gpssaNo:v('eGpssaNo'),
     lPassport:v('lPassport'),lVisa:v('lVisa'),lEid:v('lEid'),lLab:v('lLab'),
     lOffer:v('lOffer'),lContract:v('lContract'),lEdu:v('lEdu'),lOther:v('lOther'),
@@ -9345,8 +9349,10 @@ window.saveEmp=function(){
   const oldName=key&&DB.employees[key]?DB.employees[key].name:'';let doRename=false;
   if(key&&oldName&&oldName!==data.name){const M=rnMatches(key,oldName);const by={};M.forEach(([c,rk,l])=>by[l]=(by[l]||0)+1);
    doRename=confirm('The name changes from "'+oldName+'" to "'+data.name+'".\n\n'+(M.length?'These records are linked to the name and will be updated so they stay with this employee:\n'+Object.entries(by).map(([l,n])=>'• '+n+' '+l).join('\n')+'\n\n':'')+'Managers\' names on other employees and the leavers record are updated too.\n\nOK = update them (recommended). Cancel = change only the employee record.');}
-  const op=key?set(ref(db,'employees/'+key),data):set(push(ref(db,'employees')),data);
+  const newRef=key?null:push(ref(db,'employees'));const savedKey=key||newRef.key;const phMove=key?null:window._phMove;
+  const op=key?set(ref(db,'employees/'+key),data):set(newRef,data);
   op.then(async()=>{
+    if(phMove){try{await phFinishMove(phMove,savedKey,data.name);}catch(err){alert('Employee saved, but moving the candidate letters did not finish: '+(err&&(err.code||err.message)||err));}window._phMove=null;}
     logAudit(key?'Edit Employee':'Add Employee',data.name,`ID:${data.empId} Dept:${data.dept}`);
     if(doRename){try{const n=await renameCascade(key,oldName,data.name);showAlert('emp-alert',n+' linked record'+(n===1?'':'s')+' updated to the new name.')}catch(err){}}
     if(key&&data.status==='Inactive'&&currentRole!=='pro')await syncToLeaversIfInactive(key,data);
@@ -11564,12 +11570,12 @@ window.switchDocSourceMode=function(){
 };
 function buildPendingHireDropdown(){
   const sel=document.getElementById('docPendingSel');
-  const candidates=Object.entries(DB.pendingHires||{}).sort((a,b)=>a[1].name?.localeCompare(b[1].name||'')||0);
+  const candidates=Object.entries(DB.pendingHires||{}).filter(([k,c])=>c&&!c.joinedEmpKey).sort((a,b)=>a[1].name?.localeCompare(b[1].name||'')||0);
   sel.innerHTML='<option value="">— Select Candidate —</option>'+
     candidates.map(([k,c])=>`<option value="${k}||${c.name||''}">${c.draft?'📝 DRAFT · ':''}${c.name||''} — ${c.desig||''}</option>`).join('');
 }
 // 28g: candidate form with cost of living, extra allowances, totals, edit, and drafts (auto-kept in this browser + "Save as draft")
-const PH_FIELDS=['phName','phDesig','phDept','phEntity','phNationality','phJoin','phBasic','phGross','phHouse','phTransport','phCol','phOther','phMobile','phEmail'];
+const PH_FIELDS=['phName','phDesig','phDept','phEntity','phNationality','phPassport','phPassExp','phJoin','phBasic','phGross','phHouse','phTransport','phCol','phOther','phMobile','phEmail'];
 let _phTimer=null;
 function phExtraRows(){return [...document.querySelectorAll('#phExtra .phx')].map(r=>({n:r.querySelector('.phxN').value.trim(),a:r.querySelector('.phxA').value})).filter(x=>x.n||x.a);}
 window.phAddExtra=function(n,a){const d=document.createElement('div');d.className='phx';d.style.cssText='display:flex;gap:8px;margin:6px 0;align-items:center;';
@@ -11586,7 +11592,7 @@ function phOpen(key,data){sv('phEditKey',key||'');phFill(data||{});const note=do
   try{const s=JSON.parse(localStorage.getItem(phKey())||'null');if(s&&s.d&&(s.d.phName||s.d.phBasic||s.d.phDesig)){phFill(s.d);note.style.display='block';note.innerHTML='📝 Your unsaved entries from '+new Date(s.at).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+' were brought back. <a href="#" onclick="phDiscardLocal();return false;">Discard them</a>';}}catch(e){}
   document.getElementById('pendingHireModal').classList.add('open');}
 window.phDiscardLocal=function(){try{localStorage.removeItem(phKey());}catch(e){}const k=v('phEditKey');phOpen(k,k?phFromRec((DB.pendingHires||{})[k]||{}):{});};
-function phFromRec(c){return{phName:c.name,phDesig:c.desig,phDept:c.dept,phEntity:c.entity,phNationality:c.nationality,phJoin:c.join,phBasic:c.basicSalary,phGross:c.grossSalary,phHouse:c.house,phTransport:c.transport,phCol:c.costOfLiving,phOther:c.otherAllowances,phMobile:c.mobile,phEmail:c.email,extra:c.extraAllow||[]};}
+function phFromRec(c){return{phName:c.name,phDesig:c.desig,phDept:c.dept,phEntity:c.entity,phNationality:c.nationality,phPassport:c.passport,phPassExp:c.passExp,phJoin:c.join,phBasic:c.basicSalary,phGross:c.grossSalary,phHouse:c.house,phTransport:c.transport,phCol:c.costOfLiving,phOther:c.otherAllowances,phMobile:c.mobile,phEmail:c.email,extra:c.extraAllow||[]};}
 window.openPendingHireModal=function(){phOpen('',{});};
 window.editPendingHire=function(){const s=v('docPendingSel'),k=(s||'').split('||')[0];if(!k||!(DB.pendingHires||{})[k]){alert('Please select a candidate first.');return;}phOpen(k,phFromRec(DB.pendingHires[k]));};
 document.addEventListener('input',e=>{if(e.target&&e.target.closest&&e.target.closest('#pendingHireModal')&&PH_FIELDS.includes(e.target.id))phChanged();});
@@ -11596,7 +11602,7 @@ window.savePendingHire=async function(asDraft){
   if(phExtraRows().some(x=>!x.n||x.a==='')&&!asDraft){alert('Each extra allowance needs a name and an amount (or remove the empty line).');return;}
   const data={
     name:v('phName'),desig:v('phDesig'),dept:v('phDept'),entity:v('phEntity'),
-    nationality:v('phNationality'),join:v('phJoin'),
+    nationality:v('phNationality'),passport:v('phPassport').trim(),passExp:v('phPassExp'),join:v('phJoin'),
     basicSalary:v('phBasic'),grossSalary:v('phGross'),house:v('phHouse'),
     transport:v('phTransport'),costOfLiving:v('phCol'),otherAllowances:v('phOther'),
     mobile:v('phMobile'),email:v('phEmail'),addedBy:adminName,ts:Date.now()
@@ -11606,6 +11612,7 @@ window.savePendingHire=async function(asDraft){
   else{if(!data.name||!data.desig||!data.dept){alert('Name, Designation and Department are required.');return;}
     const parts=phTotal(),g=parseFloat(data.grossSalary)||0;if(g&&Math.abs(g-parts)>0.009&&!confirm('Gross (AED '+g+') is not the total of the salary parts (AED '+parts+'). Save anyway?'))return;}
   const key=v('phEditKey'),oldKey=phKey();
+  if(key){const o=(DB.pendingHires||{})[key]||{};['offerStatus','acceptedOn','signedLink','offerBy','offerAt','joinedEmpKey','joinedAt'].forEach(f=>{if(o[f]!==undefined)data[f]=o[f];});}
   let newKey=key;if(key)await set(ref(db,'pendingHires/'+key),data);else{const r=push(ref(db,'pendingHires'));newKey=r.key;await set(r,data);}
   clearTimeout(_phTimer);  try{localStorage.removeItem(oldKey);}catch(e){}
   DB.pendingHires=DB.pendingHires||{};DB.pendingHires[newKey]=data;
@@ -11681,7 +11688,73 @@ window.reopenDoc=function(k){
   const pc=document.getElementById('docPreviewCard');if(pc&&!document.getElementById('docReopenNote')){pc.insertAdjacentHTML('afterbegin','<div id="docReopenNote" style="background:#eef4ff;border:1px solid #c9d8f5;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:13px;"></div>');}
   const n=document.getElementById('docReopenNote');if(n)n.innerHTML='✎ Reopened <b>'+esc(s.refNo)+'</b> with the text as last downloaded. Edit anything below, then download again. The Ref. No. stays the same.';
 };
+// 28k: extra allowance rows on the employee Salary tab
+function eExtraRows(){return [...document.querySelectorAll('#eExtra .phx')].map(r=>({n:r.querySelector('.phxN').value.trim(),a:r.querySelector('.phxA').value})).filter(x=>x.n&&x.a!=='');}
+window.eAddExtra=function(n,a){const st='padding:9px 12px;border:1px solid #d9dee5;border-radius:8px;font-size:14px;font-family:inherit;';const d=document.createElement('div');d.className='phx';d.style.cssText='display:flex;gap:8px;margin:6px 0;align-items:center;';
+  d.innerHTML='<input class="phxN" list="dlAllow" placeholder="Allowance name (e.g. Fuel Allowance)" style="flex:2;'+st+'"><input class="phxA" type="number" placeholder="AED" style="flex:1;'+st+'"><a href="#" style="color:#c0392b;font-size:12px;" onclick="this.parentNode.remove();return false;">remove</a>';
+  d.querySelector('.phxN').value=n||'';d.querySelector('.phxA').value=a||'';document.getElementById('eExtra').appendChild(d);};
+// 28k: offer status for a candidate (accepted / declined) and move to employees
+function phOfferBoxHtml(k,c){
+  const st=c.offerStatus||'';const hasOffer=Object.values(DB.docHistory||{}).some(d=>d.empKey===k&&/^offer_/.test(d.docTypeKey||''));
+  const badge=st==='accepted'?'<span style="background:#e6f4ea;color:#1e7e45;padding:3px 10px;border-radius:6px;font-size:12px;">Accepted '+(c.acceptedOn?fmt(c.acceptedOn):'')+'</span>'
+    :st==='declined'?'<span style="background:#fdecea;color:#c0392b;padding:3px 10px;border-radius:6px;font-size:12px;">Offer declined</span>'
+    :'<span style="background:#fff4d6;color:#8a5a00;padding:3px 10px;border-radius:6px;font-size:12px;">'+(hasOffer?'Offer issued · waiting for signature':'No offer letter yet')+'</span>';
+  const link=c.signedLink?' · <a href="'+esc(c.signedLink)+'" target="_blank" rel="noopener">Open signed copy</a>':'';
+  let body='';
+  if(st!=='accepted'){
+    body='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:12.5px;">'
+      +'<label style="flex:1;min-width:170px;">Signed and accepted on<br><input type="date" id="phAccDate" value="'+esc(c.acceptedOn||localDateStr(new Date()))+'" style="width:100%;padding:7px;border:1px solid #d9dee5;border-radius:6px;"></label>'
+      +'<label style="flex:2;min-width:220px;">Link to signed copy (Drive, optional)<br><input type="url" id="phAccLink" value="'+esc(c.signedLink||'')+'" placeholder="https://drive.google.com/..." style="width:100%;padding:7px;border:1px solid #d9dee5;border-radius:6px;"></label></div>'
+      +'<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;"><button class="btn btn-primary" style="font-size:12.5px;padding:6px 12px;" onclick="phSetOffer(\''+k+'\',\'accepted\')">✓ Mark offer accepted</button>'
+      +(st==='declined'?'':'<button class="btn" style="font-size:12.5px;padding:6px 12px;" onclick="phSetOffer(\''+k+'\',\'declined\')">✗ Offer declined</button>')+'</div>';
+  }else if(c.joinedEmpKey){
+    body='<div style="margin-top:8px;font-size:12.5px;color:#1e7e45;">✓ Moved to employees on '+fmt(new Date(c.joinedAt||Date.now()).toISOString().split('T')[0])+'. Find this person under "Existing Employee".</div>';
+  }else{
+    body='<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center;"><button class="btn btn-primary" style="font-size:12.5px;padding:6px 12px;" onclick="phMoveToEmployees(\''+k+'\')">➜ Move to employees (joined)</button>'
+      +'<a href="#" style="font-size:12px;" onclick="phSetOffer(\''+k+'\',\'\');return false;">undo accepted</a></div>'
+      +'<div style="font-size:11.5px;color:#777;margin-top:6px;">Opens Add Employee already filled in. Add the employee no. and the rest, then Save. The letters move to the employee record.</div>';
+  }
+  return '<div style="border:1px solid #e3e7ee;border-radius:10px;padding:10px 12px;margin-top:10px;background:#fff;"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;align-items:center;"><b style="font-size:13px;color:#1C3557;">Offer status · '+esc(c.name||'')+'</b><span>'+badge+link+'</span></div>'+body+'</div>';
+}
+function renderPhOfferBox(){
+  let box=document.getElementById('phOfferBox');const wrap=document.getElementById('docRecentWrap');if(!wrap)return;
+  if(!box){wrap.insertAdjacentHTML('afterend','<div id="phOfferBox"></div>');box=document.getElementById('phOfferBox');}
+  const mode=document.querySelector('input[name="docSourceMode"]:checked')?.value||'existing';
+  const k=(v('docPendingSel')||'').split('||')[0],c=(DB.pendingHires||{})[k];
+  box.innerHTML=(mode==='pending'&&k&&c)?phOfferBoxHtml(k,c):'';
+}
+window.phSetOffer=async function(k,st){
+  const c=(DB.pendingHires||{})[k];if(!c)return;
+  const upd={offerStatus:st,offerBy:adminName,offerAt:Date.now()};
+  if(st==='accepted'){const d=v('phAccDate'),l=(v('phAccLink')||'').trim();if(!d){alert('Please enter the date the offer was signed.');return;}
+    if(l&&!/^https:\/\/\S+$/.test(l)){alert('The link must start with https://');return;}upd.acceptedOn=d;upd.signedLink=l;}
+  if(st===''){upd.acceptedOn='';}
+  try{for(const [f,val] of Object.entries(upd))await set(ref(db,'pendingHires/'+k+'/'+f),val);Object.assign(c,upd);}catch(e){alert('Could not save: '+(e.code||e.message||e));return;}
+  logAudit('Candidate offer status',c.name||'',st||'reset');renderPhOfferBox();
+};
+window.phMoveToEmployees=function(k){
+  const c=(DB.pendingHires||{})[k];if(!c)return;
+  const dup=Object.values(DB.employees||{}).find(e=>e&&normName(e.name||'')===normName(c.name||''));
+  if(dup&&!confirm('An employee named "'+dup.name+'" already exists. Add a new employee record anyway?'))return;
+  openEmpModal();
+  const map={eName:c.name,eDesig:c.desig,eDept:c.dept,eNat:c.nationality,eJoin:c.join,ePassport:c.passport,ePassExp:c.passExp,eBasic:c.basicSalary,eGross:c.grossSalary,eHouse:c.house,eTransport:c.transport,eCol:c.costOfLiving,eOther:c.otherAllowances,eMobile:c.mobile,eEmail:c.email,lOffer:c.signedLink};
+  Object.entries(map).forEach(([id,val])=>{if(val!==undefined&&val!==null&&val!==''&&document.getElementById(id))sv(id,val);});
+  if(c.entity)sv('eEntity',c.entity);
+  (c.extraAllow||[]).forEach(x=>eAddExtra(x.n,x.a));
+  window._phMove=k;
+  document.getElementById('empModalTitle').textContent='Add Employee · from candidate '+(c.name||'');
+};
+async function phFinishMove(k,empKey,name){
+  const c=(DB.pendingHires||{})[k]||{};
+  for(const [hk,d] of Object.entries(DB.docHistory||{})){if(d&&d.empKey===k){await set(ref(db,'docHistory/'+hk+'/empKey'),empKey);d.empKey=empKey;}}
+  for(const [sk,s] of Object.entries(DB.docSaved||{})){if(s&&s.empKey===k){await set(ref(db,'docSaved/'+sk+'/empKey'),empKey);await set(ref(db,'docSaved/'+sk+'/source'),'existing');s.empKey=empKey;s.source='existing';}}
+  await set(ref(db,'pendingHires/'+k+'/joinedEmpKey'),empKey);await set(ref(db,'pendingHires/'+k+'/joinedAt'),Date.now());
+  c.joinedEmpKey=empKey;c.joinedAt=Date.now();
+  logAudit('Candidate moved to employees',name||c.name||'',`letters moved to the employee record`);
+  try{buildPendingHireDropdown();renderPhOfferBox();}catch(e){}
+}
 window.renderDocHistory=function(){
+  try{renderPhOfferBox();}catch(e){}
   const c=currentDocEmp();
   const wrap=document.getElementById('docRecentWrap');
   if(!wrap)return;
