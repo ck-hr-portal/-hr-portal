@@ -394,11 +394,17 @@ tr:hover td{background:#fafbfc;}
       <div class="form-group"><label>Gross Salary (AED)</label><input type="number" id="phGross"></div>
       <div class="form-group"><label>Housing Allowance</label><input type="number" id="phHouse"></div>
       <div class="form-group"><label>Transport Allowance</label><input type="number" id="phTransport"></div>
+      <div class="form-group"><label>Cost of Living Allowance</label><input type="number" id="phCol"></div>
       <div class="form-group"><label>Other Allowances</label><input type="number" id="phOther"></div>
       <div class="form-group"><label>Mobile</label><input type="text" id="phMobile"></div>
       <div class="form-group"><label>Email</label><input type="text" id="phEmail"></div>
     </div>
-    <div class="btn-row"><button class="btn btn-primary" onclick="savePendingHire()">Save Candidate</button></div>
+    <div style="margin-top:6px;"><label style="font-size:13px;font-weight:600;color:#555;">More allowances (e.g. fuel, food, site)</label><div id="phExtra"></div>
+      <a href="#" style="font-size:12.5px;" onclick="phAddExtra();return false;">+ Add another allowance</a></div>
+    <div id="phTotal" style="margin-top:10px;font-size:13px;padding:8px 10px;background:#f6f8fb;border-radius:6px;"></div>
+    <div id="phDraftNote" style="display:none;margin-top:8px;font-size:12px;padding:6px 10px;background:#fff8e6;border-radius:6px;"></div>
+    <div class="btn-row"><button class="btn" onclick="savePendingHire(true)">💾 Save as draft</button><button class="btn btn-primary" onclick="savePendingHire()">Save Candidate</button></div>
+    <datalist id="dlAllow"><option value="Fuel Allowance"><option value="Food Allowance"><option value="Site Allowance"><option value="Mobile Allowance"><option value="Car Allowance"><option value="Education Allowance"><option value="Special Allowance"><option value="Fixed Overtime"></datalist>
   </div>
 </div>
 
@@ -1386,7 +1392,7 @@ tr:hover td{background:#fafbfc;}
               <select id="docPendingSel" onchange="onDocEmpChange()">
                 <option value="">— Select Candidate —</option>
               </select>
-              <p style="font-size:11px;color:#888;margin-top:4px;"><a href="#" onclick="openPendingHireModal();return false;">+ Add a new candidate</a> not in this list yet.</p>
+              <p style="font-size:11px;color:#888;margin-top:4px;"><a href="#" onclick="openPendingHireModal();return false;">+ Add a new candidate</a> not in this list yet · <a href="#" onclick="editPendingHire();return false;">✎ Edit the selected candidate</a></p>
             </div>
             <div class="form-group"><label>Select Document Type</label>
               <select id="docType" onchange="updateDocForm()">
@@ -11513,7 +11519,7 @@ const docT={
       {id:'employmentStatus',label:'Contract Term',type:'select',options:['Limited','Unlimited']},
       {id:'visaStatus',label:'Visa/Employment Status',type:'select',options:['Single Status','Family Status']},
       {id:'probation',label:'Probation Period',type:'select',options:['6 (six) months','3 (three) months','No Probation']},
-      {id:'costOfLiving',label:'Cost of Living Allowance (AED)',type:'number'}
+      {id:'costOfLiving',label:'Cost of Living Allowance (AED)',type:'number',auto:'costOfLiving'}
     ]},
   offer_whitecollar:{title:'Offer Letter / Employment Contract — White Collar',refCode:'OFFR-W',purpose:false,numbered:true,requiresAck:true,
     ackText:'I have read, fully understand and agree with the Terms & Conditions of the Contract of Employment.',
@@ -11524,7 +11530,7 @@ const docT={
       {id:'employmentStatus',label:'Contract Term',type:'select',options:['Limited','Unlimited']},
       {id:'visaStatus',label:'Visa Status',type:'select',options:['Single Status','Family Status']},
       {id:'probation',label:'Probationary Period',type:'select',options:['6 (six) months','3 (three) months','No Probation']},
-      {id:'costOfLiving',label:'Cost of Living Allowance (AED)',type:'number'},
+      {id:'costOfLiving',label:'Cost of Living Allowance (AED)',type:'number',auto:'costOfLiving'},
       {id:'jobDuties',label:'Roles & Responsibilities (one per line)',type:'textarea'}
     ]}
 };
@@ -11559,29 +11565,54 @@ function buildPendingHireDropdown(){
   const sel=document.getElementById('docPendingSel');
   const candidates=Object.entries(DB.pendingHires||{}).sort((a,b)=>a[1].name?.localeCompare(b[1].name||'')||0);
   sel.innerHTML='<option value="">— Select Candidate —</option>'+
-    candidates.map(([k,c])=>`<option value="${k}||${c.name||''}">${c.name||''} — ${c.desig||''}</option>`).join('');
+    candidates.map(([k,c])=>`<option value="${k}||${c.name||''}">${c.draft?'📝 DRAFT · ':''}${c.name||''} — ${c.desig||''}</option>`).join('');
 }
-window.openPendingHireModal=function(){
-  sv('phEditKey','');sv('phName','');sv('phDesig','');sv('phDept','');sv('phEntity','CK Architecture Interiors');
-  sv('phNationality','');sv('phJoin','');sv('phBasic','');sv('phGross','');sv('phHouse','');sv('phTransport','');
-  sv('phOther','');sv('phMobile','');sv('phEmail','');
-  document.getElementById('pendingHireModal').classList.add('open');
-};
-window.savePendingHire=async function(){
+// 28g: candidate form with cost of living, extra allowances, totals, edit, and drafts (auto-kept in this browser + "Save as draft")
+const PH_FIELDS=['phName','phDesig','phDept','phEntity','phNationality','phJoin','phBasic','phGross','phHouse','phTransport','phCol','phOther','phMobile','phEmail'];
+let _phTimer=null;
+function phExtraRows(){return [...document.querySelectorAll('#phExtra .phx')].map(r=>({n:r.querySelector('.phxN').value.trim(),a:r.querySelector('.phxA').value})).filter(x=>x.n||x.a);}
+window.phAddExtra=function(n,a){const d=document.createElement('div');d.className='phx';d.style.cssText='display:flex;gap:8px;margin:6px 0;align-items:center;';
+  d.innerHTML='<input class="phxN" list="dlAllow" placeholder="Allowance name (e.g. Fuel Allowance)" style="flex:2;padding:9px 12px;border:1px solid #d9dee5;border-radius:8px;font-size:14px;font-family:inherit;"><input class="phxA" type="number" placeholder="AED" style="flex:1;padding:9px 12px;border:1px solid #d9dee5;border-radius:8px;font-size:14px;font-family:inherit;"><a href="#" style="color:#c0392b;font-size:12px;" onclick="this.parentNode.remove();phChanged();return false;">remove</a>';
+  d.querySelector('.phxN').value=n||'';d.querySelector('.phxA').value=a||'';d.querySelectorAll('input').forEach(i=>i.addEventListener('input',phChanged));document.getElementById('phExtra').appendChild(d);};
+function phCollect(){const o={};PH_FIELDS.forEach(id=>o[id]=v(id));o.extra=phExtraRows();return o;}
+function phFill(o){PH_FIELDS.forEach(id=>sv(id,o[id]||(id==='phEntity'?'CK Architecture Interiors':'')));document.getElementById('phExtra').innerHTML='';(o.extra||[]).forEach(x=>phAddExtra(x.n,x.a));phTotal();}
+function phTotal(){const n=x=>parseFloat(x)||0,parts=n(v('phBasic'))+n(v('phHouse'))+n(v('phTransport'))+n(v('phCol'))+n(v('phOther'))+phExtraRows().reduce((s,x)=>s+n(x.a),0),g=n(v('phGross'));
+  const el=document.getElementById('phTotal');if(!el)return parts;el.innerHTML='Total of the salary parts: <b>AED '+parts.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+'</b>'+(g&&Math.abs(g-parts)>0.009?' <span style="color:#c0392b;">· differs from Gross ('+g.toLocaleString('en-US')+')</span> <a href="#" onclick="phUseGross();return false;">use the total as Gross</a>':(g?' <span style="color:#1e7e45;">✓ equals Gross</span>':' <a href="#" onclick="phUseGross();return false;">use as Gross</a>'));return parts;}
+function phKey(){return 'ckhr_phDraft_'+(v('phEditKey')||'new');}
+window.phUseGross=function(){sv('phGross',String(Math.round(phTotal()*100)/100));phChanged();};
+window.phChanged=function(){phTotal();clearTimeout(_phTimer);_phTimer=setTimeout(()=>{try{localStorage.setItem(phKey(),JSON.stringify({at:Date.now(),d:phCollect()}));}catch(e){}},400);};
+function phOpen(key,data){sv('phEditKey',key||'');phFill(data||{});const note=document.getElementById('phDraftNote');note.style.display='none';
+  try{const s=JSON.parse(localStorage.getItem(phKey())||'null');if(s&&s.d&&(s.d.phName||s.d.phBasic||s.d.phDesig)){phFill(s.d);note.style.display='block';note.innerHTML='📝 Your unsaved entries from '+new Date(s.at).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+' were brought back. <a href="#" onclick="phDiscardLocal();return false;">Discard them</a>';}}catch(e){}
+  document.getElementById('pendingHireModal').classList.add('open');}
+window.phDiscardLocal=function(){try{localStorage.removeItem(phKey());}catch(e){}const k=v('phEditKey');phOpen(k,k?phFromRec((DB.pendingHires||{})[k]||{}):{});};
+function phFromRec(c){return{phName:c.name,phDesig:c.desig,phDept:c.dept,phEntity:c.entity,phNationality:c.nationality,phJoin:c.join,phBasic:c.basicSalary,phGross:c.grossSalary,phHouse:c.house,phTransport:c.transport,phCol:c.costOfLiving,phOther:c.otherAllowances,phMobile:c.mobile,phEmail:c.email,extra:c.extraAllow||[]};}
+window.openPendingHireModal=function(){phOpen('',{});};
+window.editPendingHire=function(){const s=v('docPendingSel'),k=(s||'').split('||')[0];if(!k||!(DB.pendingHires||{})[k]){alert('Please select a candidate first.');return;}phOpen(k,phFromRec(DB.pendingHires[k]));};
+document.addEventListener('input',e=>{if(e.target&&e.target.closest&&e.target.closest('#pendingHireModal')&&PH_FIELDS.includes(e.target.id))phChanged();});
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='phEntity')phChanged();});
+window.savePendingHire=async function(asDraft){
+  const extra=phExtraRows().filter(x=>x.n&&x.a!=='');
+  if(phExtraRows().some(x=>!x.n||x.a==='')&&!asDraft){alert('Each extra allowance needs a name and an amount (or remove the empty line).');return;}
   const data={
     name:v('phName'),desig:v('phDesig'),dept:v('phDept'),entity:v('phEntity'),
     nationality:v('phNationality'),join:v('phJoin'),
     basicSalary:v('phBasic'),grossSalary:v('phGross'),house:v('phHouse'),
-    transport:v('phTransport'),otherAllowances:v('phOther'),
+    transport:v('phTransport'),costOfLiving:v('phCol'),otherAllowances:v('phOther'),
     mobile:v('phMobile'),email:v('phEmail'),addedBy:adminName,ts:Date.now()
   };
-  if(!data.name||!data.desig||!data.dept){alert('Name, Designation and Department are required.');return;}
-  const key=v('phEditKey');
-  await (key?set(ref(db,'pendingHires/'+key),data):set(push(ref(db,'pendingHires')),data));
-  logAudit(key?'Edit Candidate':'Add Candidate',data.name,`${data.desig}, ${data.dept}`);
+  if(extra.length)data.extraAllow=extra.map(x=>({n:x.n.slice(0,60),a:String(x.a)}));
+  if(asDraft){if(!data.name){alert('Please type at least the name to save a draft.');return;}data.draft=true;}
+  else{if(!data.name||!data.desig||!data.dept){alert('Name, Designation and Department are required.');return;}
+    const parts=phTotal(),g=parseFloat(data.grossSalary)||0;if(g&&Math.abs(g-parts)>0.009&&!confirm('Gross (AED '+g+') is not the total of the salary parts (AED '+parts+'). Save anyway?'))return;}
+  const key=v('phEditKey'),oldKey=phKey();
+  let newKey=key;if(key)await set(ref(db,'pendingHires/'+key),data);else{const r=push(ref(db,'pendingHires'));newKey=r.key;await set(r,data);}
+  clearTimeout(_phTimer);  try{localStorage.removeItem(oldKey);}catch(e){}
+  DB.pendingHires=DB.pendingHires||{};DB.pendingHires[newKey]=data;
+  logAudit(asDraft?'Candidate draft saved':(key?'Edit Candidate':'Add Candidate'),data.name,`${data.desig||'-'}, ${data.dept||'-'}`);
   closeModal('pendingHireModal');
   buildPendingHireDropdown();
-  alert('Candidate saved. You can now select them above to generate their offer letter.');
+  const sel=document.getElementById('docPendingSel');if(sel){const o=[...sel.options].find(o=>o.value.split('||')[0]===newKey);if(o)sel.value=o.value;}
+  alert(asDraft?'Draft saved. Pick the candidate (marked DRAFT) and use "Edit the selected candidate" to finish it.':'Candidate saved. You can now select them above to generate their offer letter.');
 };
 function entityFullName(emp){
   return (emp.entity&&emp.entity.includes('Building'))?'CKC BUILDING CONTRACTING LLC':'CK ARCHITECTURE INTERIORS LLC';
@@ -11736,13 +11767,13 @@ function composeOfferClauses(type,emp,vals){
   const aed=n=>'AED '+n.toLocaleString('en-AE',{minimumFractionDigits:2});
 
   if(type==='offer_labour'){
-    const total=basic+costOfLiving;
+    const xa=(emp.extraAllow||[]).filter(x=>x&&x.n&&parseFloat(x.a)),total=basic+costOfLiving+xa.reduce((s,x)=>s+parseFloat(x.a),0);
     return[
       {no:'1',heading:'Name of Employer and Employee',body:`Employer: ${entityFull}\nEmployee: ${name}\nHolder of ${nationality} Passport No. ${passport} expiring on ${passExp}.`},
       {no:'2',heading:'Start of Employment',body:commenceDate},
       {no:'3',heading:'Employment Status',body:`The term of this contract shall be "${employmentStatus}" and your employment status with the company will be of "${visaStatus}". As such the company will process any work permit application through concerned authorities and will pay for all the eligible costs associated to legalise your employment with our company.`},
       {no:'4',heading:'Job Title',body:`${desig}, reporting to ${reportTo}`},
-      {no:'5',heading:'Remuneration Package per month',body:`Basic Salary: ${aed(basic)}\nCost of Living Allowance: ${aed(costOfLiving)}\nTotal Salary: ${aed(total)}`},
+      {no:'5',heading:'Remuneration Package per month',body:`Basic Salary: ${aed(basic)}\nCost of Living Allowance: ${aed(costOfLiving)}${xa.map(x=>'\n'+x.n+': '+aed(parseFloat(x.a))).join('')}\nTotal Salary: ${aed(total)}`},
       {no:'6',heading:'Precondition/Contract Clause',body:'You are required to undergo a medical check-up prior to your residence visa being approved by the immigration authorities. If the result of check-up proves negative, then this offer will be null and void. Your offer is subject to the company on your behalf being able to obtain clearances, work permit, residence visa and other similar documents as may be necessary from the government authorities in the UAE.'},
       {no:'7',heading:'Working Hours',body:'As per UAE Labour Law (Office work days are from Monday to Saturday) / Hours to suit business/ project requirements.'},
       {no:'8',heading:'Annual Leaves & Public Holidays',body:'As per UAE Labour Law.'},
@@ -11756,7 +11787,7 @@ function composeOfferClauses(type,emp,vals){
   }
   // offer_whitecollar
   const housing=parseFloat(emp.house||0),transport=parseFloat(emp.transport||0),other=parseFloat(emp.otherAllowances||0);
-  const total=basic+housing+transport+costOfLiving+other;
+  const xa=(emp.extraAllow||[]).filter(x=>x&&x.n&&parseFloat(x.a)),total=basic+housing+transport+costOfLiving+other+xa.reduce((s,x)=>s+parseFloat(x.a),0);
   const duties=(vals.jobDuties||'To be defined based on role requirements.').split('\n').filter(l=>l.trim()).map(l=>'• '+l.trim()).join('\n');
   return[
     {no:'1',heading:'Employer',body:entityFull},
@@ -11768,7 +11799,7 @@ function composeOfferClauses(type,emp,vals){
     {no:'4',heading:'Pre-conditions/Contract Clause',body:'Your offer is subject to the company on your behalf being able to obtain clearances, work permit, residence visa and other similar documents as may be necessary from the Labor, Immigration or any other concerned government authorities in the UAE.'},
     {no:'5',heading:'Commencement Date',body:`Your date of Joining is ${commenceDate}.`},
     {no:'6',heading:'Probationary Period',body:`Confirmation of your appointment will be subject to satisfactory completion of a probationary period of ${probation}. On completion of the said period the company will confirm your appointment with the company in writing subject to satisfactory performance. During the probation period, you are not eligible for sick and/or paid leave(s).\n\nDuring the probationary period, the company and the employee reserve the right to terminate the contract in accordance with the UAE labour law.`},
-    {no:'7',heading:'Remuneration',body:`Your monthly remuneration will be as below. For the salary transfer, you are required to open/produce your local bank account details in the United Arab Emirates.\n\nBasic Salary: ${aed(basic)}\nHousing Allowance: ${aed(housing)}\nTransportation Allowance: ${aed(transport)}\nCost of Living Allowance: ${aed(costOfLiving)}\nOther Allowances: ${aed(other)}\nTotal Remuneration: ${aed(total)}`},
+    {no:'7',heading:'Remuneration',body:`Your monthly remuneration will be as below. For the salary transfer, you are required to open/produce your local bank account details in the United Arab Emirates.\n\nBasic Salary: ${aed(basic)}\nHousing Allowance: ${aed(housing)}\nTransportation Allowance: ${aed(transport)}\nCost of Living Allowance: ${aed(costOfLiving)}\nOther Allowances: ${aed(other)}${xa.map(x=>'\n'+x.n+': '+aed(parseFloat(x.a))).join('')}\nTotal Remuneration: ${aed(total)}`},
     {no:'8',heading:'Tax',body:'As an expatriate working in the UAE, your salary is currently not subject to income tax. The company shall have no obligation for the administration of your taxation from either your affairs elsewhere or in any other country in which you may be deemed to be a resident.'},
     {no:'9',heading:'End of Service Benefit',body:'Will be in accordance to the UAE Labour Law applicable at the time of employment termination.'},
     {no:'10',heading:'Hours of Work',body:'Monday through Saturday (Flexible/Alternate day) from 7:30 to 16:30 or as required to perform your duties in a responsible and proper manner. Overtime is not applicable.'},
