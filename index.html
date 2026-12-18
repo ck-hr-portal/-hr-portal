@@ -5936,14 +5936,15 @@ function greetHelloWord(){const hr=new Date().getHours();return hr<12?'Good morn
 // Announcements published today by HR. Only on the day they were published; festive banners are left to their own banner.
 function greetTodayAnnouncements(){
   const today=greetLocalDay(Date.now());
-  return Object.values(DB.announcements||{}).filter(a=>a&&a.title&&a.ts&&greetLocalDay(a.ts)===today&&(!a.expiryDate||a.expiryDate>=today)&&!(typeof ANN_THEMES!=='undefined'&&ANN_THEMES[a.theme])).sort((x,y)=>y.ts-x.ts);
+  const since=greetLocalDay(Date.now()-2*864e5); // 28n: shown for 3 days from publishing (and only while live), not just the first day
+  return Object.values(DB.announcements||{}).filter(a=>a&&a.title&&a.ts&&greetLocalDay(a.ts)>=since&&(!a.startDate||a.startDate<=today)&&(!a.expiryDate||a.expiryDate>=today)&&!(typeof ANN_THEMES!=='undefined'&&ANN_THEMES[a.theme])).sort((x,y)=>y.ts-x.ts);
 }
 function greetAnnouncementLines(){
   const list=greetTodayAnnouncements();if(!list.length)return [];
   const lines=list.slice(0,3).map(a=>{
     const m=String(a.message||'').replace(/\s+/g,' ').trim();
     const snip=m.length>140?m.slice(0,140).replace(/\s+\S*$/,'')+'…':m;
-    return '📢 <b>'+esc(a.title)+'</b>'+(snip?' — '+esc(snip):'');
+    return '<span class="annFlash">📢 ANNOUNCEMENT</span> <b style="color:#1C3557;">'+esc(a.title)+'</b>'+(snip?' <span style="color:#0f5c63;">— '+esc(snip)+'</span>':'');
   });
   if(list.length>3)lines.push('📢 and '+(list.length-3)+' more announcement'+(list.length-3>1?'s':'')+' from HR today.');
   return lines;
@@ -5953,6 +5954,7 @@ function greetApprovalsWaiting(empKey){
   const lr=Object.values(DB.leaveRequests||{});
   return lr.filter(r=>r.status!=='Rejected'&&((r.lineManagerKey===empKey&&r.stage==='Line Manager Approval')||(r.additionalApproverKey===empKey&&r.stage==='Additional Approval'))).length;
 }
+(function(){if(document.getElementById('annFlashCss'))return;const s=document.createElement('style');s.id='annFlashCss';s.textContent='.annFlash{display:inline-block;font-weight:800;color:#fff;background:#c0392b;border-radius:5px;padding:1px 8px;font-size:12px;letter-spacing:.06em;animation:annFl 1s ease-in-out 5}@keyframes annFl{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(192,57,43,0)}50%{opacity:.25;box-shadow:0 0 0 6px rgba(192,57,43,.35)}}@media (prefers-reduced-motion:reduce){.annFlash{animation:none}}';document.head.appendChild(s);})(); // 28n: red ANNOUNCEMENT tag blinks 5 times (about 5 seconds), then stays still
 function greetCardShell(helloHtml,lines,onDismiss,reviewTarget,reviewCount){
   return '<div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;padding:13px 16px;margin-bottom:16px;border-radius:10px;background:#f4f7fb;border:1px solid #d9e2ef;">'
     +'<div style="flex:1;min-width:230px;"><div style="font-size:15px;font-weight:700;color:#1C3557;">'+helloHtml+'</div>'
