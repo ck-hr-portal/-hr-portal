@@ -1014,7 +1014,7 @@ tr:hover td{background:#fafbfc;}
         <div class="card">
           <h3 style="margin:0 0 6px;font-size:15px;">What is and is not in the backup</h3>
           <ul style="font-size:12.5px;color:#555;line-height:1.7;margin:0 0 0 18px;padding:0;">
-            <li><b>Included:</b> employees, leave and leave adjustments, salary, loans and repayments, assets, flight allowance, leavers, document history, holidays, announcements, policies, audit log, leave requests, CEO message, org chart, pending hires, final settlements, staff login links and compensatory leave; also payroll (months, original files, SIF, signatures, reasons, reminders, final), Projects (daily site register, BOQ, timelines, files), PRO, Performance, licences, issued letters, document renewal status, comp leave requests, the register check and Portal Settings.</li><li><b>Not included on purpose:</b> each person's own signature and stamp images (keep the original image files safe).</li>
+            <li><b>Included:</b> saved letters (to reopen), employees, leave and leave adjustments, salary, loans and repayments, assets, flight allowance, leavers, document history, holidays, announcements, policies, audit log, leave requests, CEO message, org chart, pending hires, final settlements, staff login links and compensatory leave; also payroll (months, original files, SIF, signatures, reasons, reminders, final), Projects (daily site register, BOQ, timelines, files), PRO, Performance, licences, issued letters, document renewal status, comp leave requests, the register check and Portal Settings.</li><li><b>Not included on purpose:</b> each person's own signature and stamp images (keep the original image files safe).</li>
             <li><b>Not included:</b> the staff login accounts themselves (emails and passwords are held by Firebase Authentication), and the staff "safe copies", which the portal rebuilds on its own.</li>
             <li><b>Weekly:</b> the dashboard shows a reminder when the last backup is 7 or more days old.</li>
             <li><b>Restore:</b> Firebase console, Realtime Database, the three-dot menu, Import JSON. Practise on a spare test project first, never straight onto the live data.</li>
@@ -5261,7 +5261,7 @@ function parseEmpSelect(val){
 const BACKUP_NODES=['employees','leave','leaveAdjustments','salary','loans','repayments','assets','flightAllowance','leavers','docHistory','holidays','announcements','policies','audit','leaveRequests','ceoMessage','orgChart','pendingHires','finalSettlements','staffMap','compLeave','acks','checklists','checklistTemplates','botUnanswered','costEntries','costSettings','letterRequests','letterLog','policyFiles',
   // 28d: everything added since the backup was first built
   'payroll','payrollVers','payrollTot','payrollState','payrollSif','payrollNotes','payrollFiles','payrollFinal','payrollReminders','payrollSign',
-  'proj','projHR','pro','perf','lic','licFiles','licHist','letterFiles','docStatus','docStatusLog','compRequests','regMatch','portalSettings','usage','payrollSifFiles'];
+  'proj','projHR','pro','perf','lic','licFiles','licHist','letterFiles','docStatus','docStatusLog','compRequests','regMatch','portalSettings','usage','payrollSifFiles','docSaved'];
 // Parts that can only be read section by section (no read at the top)
 const BK_SUB={portalSettings:['values','access']};
 // Not in the backup on purpose: staffView / staffShared (rebuilt by the portal), letterAssets (each person's own signature images: upload again), backupLog.
@@ -8353,6 +8353,7 @@ function initListeners(){
   if(currentRole==='admin'||currentRole==='ceo')onValue(ref(db,'compRequests'),snap=>{DB.compRequests=snap.val()||{};try{renderCompRequestsHR()}catch(e){}try{compReqRecord()}catch(e){}},()=>{DB.compRequests={};});
   onValue(ref(db,'docStatus'),snap=>{DB.docStatus=snap.val()||{};try{renderExpiry()}catch(e){}},()=>{DB.docStatus={};});
   if(currentRole==='ceo'){onValue(ref(db,'lic'),snap=>{DB.lic=snap.val()||{};},()=>{DB.lic={};});} // Cem: summary report only (no copies)
+  if(currentRole==='admin'){onValue(ref(db,'docSaved'),snap=>{DB.docSaved=snap.val()||{};try{renderDocHistory()}catch(e){}},()=>{DB.docSaved={};});} // 28i: letters saved for reopening
   if(currentRole==='admin'){ // licences and cards: HR (Dev, Darleendy) only
     onValue(ref(db,'lic'),snap=>{DB.lic=snap.val()||{};try{renderLicHR();renderExpiry();updateDash();}catch(e){}},()=>{DB.lic={};});
     onValue(ref(db,'licHist'),snap=>{DB.licHist=snap.val()||{};},()=>{DB.licHist={};});
@@ -11654,6 +11655,31 @@ function nextRefNo(type){
 
 window.onDocEmpChange=function(){renderDocHistory();updateDocForm();};
 
+// 28i: every generated letter is kept (HR only) so it can be reopened, corrected and downloaded again with the same Ref. No.
+async function docSaveRecord(historyRecord,content){
+  const M=currentDocMeta,ro=M.reopenKey;let hk=ro;
+  try{
+    if(ro){await set(ref(db,'docHistory/'+ro+'/lastDownload'),historyRecord.issueDate);await set(ref(db,'docHistory/'+ro+'/lastDownloadBy'),adminName);}
+    else{const r=push(ref(db,'docHistory'));hk=r.key;await set(r,historyRecord);}
+  }catch(e){}
+  {const n=document.getElementById('docReopenNote');if(n)n.remove();}
+  if(!hk)return;
+  const mode=document.querySelector('input[name="docSourceMode"]:checked')?.value||'existing';
+  const rec={type:M.type,refNo:M.refNo,empKey:M.key||'',source:mode,vals:M.vals||{},comments:M.comments||'',savedAt:Date.now(),savedBy:adminName,...content};
+  try{await set(ref(db,'docSaved/'+hk),JSON.parse(JSON.stringify(rec)));DB.docSaved=DB.docSaved||{};DB.docSaved[hk]=rec;}catch(e){console.warn('doc not saved for reopening',e);}
+}
+window.reopenDoc=function(k){
+  const s=(DB.docSaved||{})[k];if(!s){alert('This letter was made before saving was added, so its text is not stored. Please generate it again once; from then on it can be reopened.');return;}
+  if(!docT[s.type]){alert('This document type no longer exists.');return;}
+  sv('docType',s.type);updateDocForm();
+  Object.entries(s.vals||{}).forEach(([id,val])=>{const el=document.getElementById('df_'+id);if(el)el.value=val;});
+  if(s.vals&&s.vals.purpose!==undefined){const el=document.getElementById('df_purpose');if(el)el.value=s.vals.purpose;}
+  const cm=document.getElementById('docComments');if(cm)cm.value=s.comments||'';
+  window._docReopen={key:k,refNo:s.refNo,clauses:s.clauses||null,paras:s.paras||null};
+  previewDoc();
+  const pc=document.getElementById('docPreviewCard');if(pc&&!document.getElementById('docReopenNote')){pc.insertAdjacentHTML('afterbegin','<div id="docReopenNote" style="background:#eef4ff;border:1px solid #c9d8f5;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:13px;"></div>');}
+  const n=document.getElementById('docReopenNote');if(n)n.innerHTML='✎ Reopened <b>'+esc(s.refNo)+'</b> with the text as last downloaded. Edit anything below, then download again. The Ref. No. stays the same.';
+};
 window.renderDocHistory=function(){
   const c=currentDocEmp();
   const wrap=document.getElementById('docRecentWrap');
@@ -11663,12 +11689,12 @@ window.renderDocHistory=function(){
   if(!rows.length){wrap.style.display='none';return;}
   wrap.style.display='block';
   const statusOptions=['Issued','Declined','On Hold','Needs Updates','Signed & Returned'];
-  document.getElementById('docRecentTable').innerHTML=`<table style="width:100%;"><thead><tr><th>Type</th><th>Ref No.</th><th>Issue Date</th><th>Generated By</th><th>Status</th></tr></thead><tbody>${
+  document.getElementById('docRecentTable').innerHTML=`<table style="width:100%;"><thead><tr><th>Type</th><th>Ref No.</th><th>Issue Date</th><th>Generated By</th><th>Status</th><th></th></tr></thead><tbody>${
     rows.map(([k,d])=>`<tr><td>${esc(d.docType)}</td><td>${esc(d.refNo)}</td><td>${fmt(d.issueDate)}</td><td>${esc(d.generatedBy)}</td><td>
       <select onchange="updateDocStatus('${k}',this.value)" style="font-size:12px;padding:3px 6px;border-radius:5px;border:1px solid #ccc;">
         ${statusOptions.map(s=>`<option ${(d.status||'Issued')===s?'selected':''}>${s}</option>`).join('')}
       </select>
-    </td></tr>`).join('')
+    </td><td>${(DB.docSaved||{})[k]?`<button class="btn" style="font-size:12px;padding:4px 10px;" onclick="reopenDoc('${k}')">✎ Open again</button>`:'<span style="font-size:11px;color:#999;" title="Made before 28i, text not stored">not stored</span>'}</td></tr>`).join('')
   }</tbody></table>`;
 };
 
@@ -11817,9 +11843,9 @@ function composeOfferClauses(type,emp,vals){
   ];
 }
 
-function previewOfferDoc(type,t,c,vals,comments,refNo){
-  const clauses=composeOfferClauses(type,c.emp,vals).map(cl=>/AED/.test(cl.body||'')?{...cl,body:cl.body.split('\n').filter(l=>!/:\s*AED\s*0(\.00)?\s*$/.test(l)||/^\s*(basic|total)/i.test(l)).join('\n')}:cl); // 28h: hide allowances that are zero
-  currentDocMeta={type,refNo,key:c.key,emp:c.emp,vals,comments,clauses};
+function previewOfferDoc(type,t,c,vals,comments,refNo,RO){
+  const clauses=(RO&&RO.clauses)?RO.clauses:composeOfferClauses(type,c.emp,vals).map(cl=>/AED/.test(cl.body||'')?{...cl,body:cl.body.split('\n').filter(l=>!/:\s*AED\s*0(\.00)?\s*$/.test(l)||/^\s*(basic|total)/i.test(l)).join('\n')}:cl); // 28h: hide allowances that are zero
+  currentDocMeta={type,refNo,key:c.key,emp:c.emp,vals,comments,clauses,reopenKey:RO?RO.key:null};
   const today=new Date().toLocaleDateString('en-AE',{day:'2-digit',month:'long',year:'numeric'});
   document.getElementById('docPreviewSheet').innerHTML=`
     <div style="max-width:820px;margin:0 auto;border:1px solid #ddd;box-shadow:0 2px 12px rgba(0,0,0,0.08);background:#fff;color:#222;font-size:12.5px;">
@@ -11873,12 +11899,15 @@ window.previewDoc=function(){
   if(t.purpose)vals.purpose=v('df_purpose');
   t.extra.forEach(f=>{vals[f.id]=document.getElementById('df_'+f.id)?.value||'';});
   const comments=v('docComments');
-  const refNo=nextRefNo(type);
+  const RO=window._docReopen;window._docReopen=null;
+  if(!RO){const n=document.getElementById('docReopenNote');if(n)n.remove();}
+  const refNo=RO?RO.refNo:nextRefNo(type);
 
-  if(t.numbered){previewOfferDoc(type,t,c,vals,comments,refNo);return;}
+  if(t.numbered){previewOfferDoc(type,t,c,vals,comments,refNo,RO);return;}
 
-  const {title,paras}=composeDocParagraphs(type,c.emp,vals,comments);
-  currentDocMeta={type,refNo,key:c.key,emp:c.emp,vals,comments,title};
+  let {title,paras}=composeDocParagraphs(type,c.emp,vals,comments);
+  if(RO&&RO.paras)paras=RO.paras;
+  currentDocMeta={type,refNo,key:c.key,emp:c.emp,vals,comments,title,reopenKey:RO?RO.key:null};
 
   const today=new Date().toLocaleDateString('en-AE',{day:'2-digit',month:'long',year:'numeric'});
   const entityFull=entityFullName(c.emp);
@@ -12032,8 +12061,8 @@ window.finalizeDoc=async function(){
     empKey:key,empName:emp.name||'',docType:docT[type].title,docTypeKey:type,
     refNo,issueDate:now.toISOString().split('T')[0],generatedBy:adminName,status:'Issued'
   };
-  try{await set(push(ref(db,'docHistory')),historyRecord);}catch(e){}
-  logAudit('Generate Document',docT[type].title,`${emp.name} — ${refNo}`);
+  await docSaveRecord(historyRecord,{paras:finalParas});
+  logAudit(currentDocMeta.reopenKey?'Re-download Document':'Generate Document',docT[type].title,`${emp.name} — ${refNo}`);
 
   document.getElementById('docPreviewCard').style.display='none';
   document.getElementById('docFormArea').style.display='none';
@@ -12185,8 +12214,8 @@ window.finalizeOfferDoc=async function(){
     empKey:key,empName:emp.name||'',docType:t.title,docTypeKey:type,
     refNo,issueDate:now.toISOString().split('T')[0],generatedBy:adminName,status:'Issued'
   };
-  try{await set(push(ref(db,'docHistory')),historyRecord);}catch(e){}
-  logAudit('Generate Document',t.title,`${emp.name} — ${refNo}`);
+  await docSaveRecord(historyRecord,{clauses:editedClauses.map(c=>({no:c.no||'',heading:c.heading||'',body:c.body||''}))});
+  logAudit(currentDocMeta.reopenKey?'Re-download Document':'Generate Document',t.title,`${emp.name} — ${refNo}`);
 
   document.getElementById('docPreviewCard').style.display='none';
   document.getElementById('docFormArea').style.display='none';
