@@ -11818,7 +11818,7 @@ function composeOfferClauses(type,emp,vals){
 }
 
 function previewOfferDoc(type,t,c,vals,comments,refNo){
-  const clauses=composeOfferClauses(type,c.emp,vals);
+  const clauses=composeOfferClauses(type,c.emp,vals).map(cl=>/AED/.test(cl.body||'')?{...cl,body:cl.body.split('\n').filter(l=>!/:\s*AED\s*0(\.00)?\s*$/.test(l)||/^\s*(basic|total)/i.test(l)).join('\n')}:cl); // 28h: hide allowances that are zero
   currentDocMeta={type,refNo,key:c.key,emp:c.emp,vals,comments,clauses};
   const today=new Date().toLocaleDateString('en-AE',{day:'2-digit',month:'long',year:'numeric'});
   document.getElementById('docPreviewSheet').innerHTML=`
@@ -11842,7 +11842,7 @@ function previewOfferDoc(type,t,c,vals,comments,refNo){
         <div id="docEditableBody">
         ${clauses.map((cl,i)=>`<div style="margin-bottom:18px;padding-left:14px;border-left:3px solid ${cl.no?'#C9A84C':'#e5e5e5'};">
           <div style="font-weight:700;color:#1C3557;font-size:12.5px;margin-bottom:4px;">${cl.no?cl.no+'. ':''}${esc(cl.heading)}</div>
-          <div class="clause-body" data-idx="${i}" contenteditable="true" style="white-space:pre-wrap;line-height:1.75;outline:none;border-radius:3px;padding:2px 4px;color:#222;">${esc(cl.body)}</div>
+          <div class="clause-body" data-idx="${i}" contenteditable="true" style="white-space:pre-wrap;line-height:1.75;text-align:justify;outline:none;border-radius:3px;padding:2px 4px;color:#222;">${esc(cl.body)}</div>
         </div>`).join('')}
         </div>
         <div style="margin-top:30px;">On behalf of <strong>${esc(vals.signEntity||entityFullName(c.emp))}</strong></div>
@@ -12099,33 +12099,61 @@ window.finalizeOfferDoc=async function(){
   doc.text('Employee: '+(emp.name||''),pageW-margin,y,{align:'right'});
   y+=12;
 
-  const indent=4;
+  // 28h: clauses flow across pages (no big gaps), every paragraph justified, salary lines as a neat table with a bold total
+  const indent=4,LH=5.2,PAGE_END=272,bx=margin+indent,bw=contentW-indent;
+  const justify=(text,x,yy,w)=>{const words=String(text).trim().split(/\s+/);if(words.length<2){doc.text(text,x,yy);return;}
+    const ww=words.map(s=>doc.getTextWidth(s)),gap=(w-ww.reduce((s,v)=>s+v,0))/(words.length-1);
+    if(gap>doc.getTextWidth(' ')*4){doc.text(text,x,yy);return;} // avoid stretched gaps on short lines
+    let xx=x;words.forEach((s,i)=>{doc.text(s,xx,yy);xx+=ww[i]+gap;});};
+  const newPage=()=>{doc.addPage();drawLogos();const yy=drawLetterhead();doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(30,30,30);return yy;};
+  const moneyRe=/^\s*([^:]{2,60}):\s*(AED\s*[\d,]+(?:\.\d+)?)\s*$/i;
+  const bulletRe=/^\s*(•|-|\u2022|[ivx]+\)|\d+\))\s+/i;
   editedClauses.forEach(cl=>{
-    doc.setFont('helvetica','bold');doc.setFontSize(10.5);
     const headingText=(cl.no?cl.no+'. ':'')+cl.heading;
-    const headingH=doc.splitTextToSize(headingText,contentW-indent).length*5.5;
-    const bodyIsProse=!cl.body.includes('\n');
+    // build the clause as a list of drawable rows
     doc.setFont('helvetica','normal');doc.setFontSize(10);
-    const bodyLines=doc.splitTextToSize(cl.body,contentW-indent);
-    const blockH=headingH+4+bodyLines.length*5.3+8;
-    if(y+blockH>270&&y>60){doc.addPage();drawLogos();y=drawLetterhead();}
-
-    doc.setDrawColor(cl.no?201:225,cl.no?168:225,cl.no?76:225);doc.setLineWidth(1.1);
-    doc.line(margin,y-4,margin,y+headingH+bodyLines.length*5.3);
-    doc.setFont('helvetica','bold');doc.setFontSize(10.5);doc.setTextColor(28,53,87);
-    const headingLines=doc.splitTextToSize(headingText,contentW-indent);
-    headingLines.forEach((hl,i)=>doc.text(hl,margin+indent,y+i*5.5));
-    y+=headingH+4;
-
-    doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(30,30,30);
-    bodyLines.forEach((line,i)=>{
-      if(y>270){doc.addPage();drawLogos();y=drawLetterhead();doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(30,30,30);}
-      const isLastLine=i===bodyLines.length-1;
-      if(bodyIsProse&&!isLastLine)doc.text(line,margin+indent,y,{maxWidth:contentW-indent,align:'justify'});
-      else doc.text(line,margin+indent,y);
-      y+=5.3;
+    const rows=[];
+    String(cl.body||'').replace(/\r/g,'').split('\n').forEach((para,pi,all)=>{
+      const t=para.trim();
+      if(!t){if(rows.length)rows.push({gap:2.4});return;}
+      const m=t.match(moneyRe);
+      if(m){rows.push({money:true,label:m[1].trim(),amt:m[2].replace(/\s+/,' '),total:/^total/i.test(m[1].trim())});return;}
+      const bm=t.match(bulletRe);
+      if(bm){const mark=bm[1]==='-'?'•':bm[1],txt=t.slice(bm[0].length),off=mark.length>2?7:4.5;
+        const ls=doc.splitTextToSize(txt,bw-off);ls.forEach((l,i)=>rows.push({text:l,x:bx+off,w:bw-off,just:i<ls.length-1,mark:i===0?mark:null}));return;}
+      const ls=doc.splitTextToSize(t,bw);
+      ls.forEach((l,i)=>rows.push({text:l,x:bx,w:bw,just:i<ls.length-1}));
+      if(pi<all.length-1&&all[pi+1].trim()&&!moneyRe.test(all[pi+1])&&!bulletRe.test(all[pi+1])&&!bulletRe.test(para))rows.push({gap:1.6});
     });
-    y+=8;
+    const rowH=r=>r.gap?r.gap:(r.money?(r.total?LH+2.2:LH):LH);
+    doc.setFont('helvetica','bold');doc.setFontSize(10.5);
+    const headingLines=doc.splitTextToSize(headingText,bw),headingH=headingLines.length*5.5;
+    // keep the heading with at least 3 body rows (or the whole clause if it is short)
+    const firstH=rows.slice(0,3).reduce((s,r)=>s+rowH(r),0);
+    if(y+headingH+3+firstH>PAGE_END&&y>60)y=newPage();
+    const barColor=()=>{doc.setDrawColor(cl.no?201:225,cl.no?168:225,cl.no?76:225);doc.setLineWidth(1.1);};
+    let segTop=y-4;
+    doc.setFont('helvetica','bold');doc.setFontSize(10.5);doc.setTextColor(28,53,87);
+    headingLines.forEach((hl,i)=>doc.text(hl,bx,y+i*5.5));
+    y+=headingH+3;
+    doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(30,30,30);
+    const amtX=bx+105;
+    rows.forEach(r=>{
+      const hh=rowH(r);
+      if(r.gap){y+=r.gap;return;}
+      if(y+hh-LH>PAGE_END){barColor();doc.line(margin,segTop,margin,y-LH+1.5);y=newPage();segTop=y-4;}
+      if(r.money){
+        if(r.total){doc.setDrawColor(150,150,150);doc.setLineWidth(0.3);doc.line(bx,y-3.6,amtX,y-3.6);y+=1.2;doc.setFont('helvetica','bold');doc.setTextColor(28,53,87);}
+        doc.text(r.label,bx,y);doc.text(r.amt,amtX,y,{align:'right'});
+        if(r.total){doc.setFont('helvetica','normal');doc.setTextColor(30,30,30);y+=1;}
+      }else{
+        if(r.mark)doc.text(r.mark,bx,y);
+        if(r.just)justify(r.text,r.x,y,r.w);else doc.text(r.text,r.x,y);
+      }
+      y+=LH;
+    });
+    barColor();doc.line(margin,segTop,margin,y-LH+1.5);
+    y+=6;
   });
 
   if(y>(stampImg?190:230)){doc.addPage();drawLogos();y=drawLetterhead();}
