@@ -1636,7 +1636,9 @@ tr:hover td{background:#fafbfc;}
         </div>
         <div class="page-header" style="margin-top:24px;"><h2 style="font-size:16px;">🩺 Half-day sick leave: certificates</h2><p>A doctor’s certificate is required once a person has more half-day sick leaves in a year than allowed in Portal Settings; HR may also ask for one for any half-day sick leave.</p></div>
         <div class="card" id="hsCertCard"><div id="hsCertBody"></div></div>
-        <div class="page-header" style="margin-top:24px;"><h2 style="font-size:16px;">Full History</h2></div>
+        <div class="page-header" style="margin-top:24px;display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px;"><h2 style="font-size:16px;">Full History</h2>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px;"><input type="text" id="lhSearch" placeholder="Search employee or type" oninput="renderHRReviewQueue()" style="padding:6px 10px;border:1px solid #d9dee5;border-radius:6px;min-width:200px;">
+          <select id="lhSort" onchange="renderHRReviewQueue()" style="padding:6px 8px;border:1px solid #d9dee5;border-radius:6px;"><option value="emp">Group by employee (A–Z)</option><option value="new">Newest first</option></select></div></div>
         <div class="card">
           <div class="table-wrap" style="max-height:400px;overflow-y:auto;">
             <table>
@@ -4407,11 +4409,19 @@ window.renderHRReviewQueue=function(){
 
   const histBody=document.getElementById('leaveHistoryAllBody');
   if(histBody){
-    const all=Object.entries(DB.leaveRequests||{}).sort((a,b)=>b[1].submittedAt-a[1].submittedAt).slice(0,100);
-    histBody.innerHTML=all.map(([k,r])=>{
+    // 28r: grouped by employee (each person's requests together, in date order) or newest first; search by name / type
+    const lhQ=String((document.getElementById('lhSearch')||{}).value||'').trim().toLowerCase(),lhMode=(document.getElementById('lhSort')||{}).value||'emp';
+    let all=Object.entries(DB.leaveRequests||{}).filter(([k,r])=>r&&(!lhQ||String(r.empName||'').toLowerCase().includes(lhQ)||String(r.leaveType||'').toLowerCase().includes(lhQ)));
+    if(lhMode==='emp')all.sort((a,b)=>String(a[1].empName||'').localeCompare(String(b[1].empName||''))||String(a[1].startDate||'').localeCompare(String(b[1].startDate||''))||(a[1].submittedAt||0)-(b[1].submittedAt||0));
+    else all.sort((a,b)=>(b[1].submittedAt||0)-(a[1].submittedAt||0));
+    all=all.slice(0,lhQ?500:300);
+    const lhCnt={};all.forEach(([k,r])=>{const n=normName(r.empName||'');lhCnt[n]=(lhCnt[n]||0)+1;});
+    let lhPrev=null,lhNo=0;
+    histBody.innerHTML=(all.length?'':'<tr><td colspan="8"><div class="empty-state"><p>No requests found</p></div></td></tr>')+all.map(([k,r])=>{
+      let grp='';if(lhMode==='emp'){const n=normName(r.empName||'');if(n!==lhPrev){lhPrev=n;lhNo=0;const pend=all.filter(([kk,rr])=>normName(rr.empName||'')===n&&rr.status==='Pending').length;grp='<tr><td colspan="8" style="background:#eef3f9;font-weight:700;color:#1C3557;font-size:13px;padding:7px 12px;">'+esc(r.empName||'')+' <span style="font-weight:400;color:#666;">· '+lhCnt[n]+' request'+(lhCnt[n]>1?'s':'')+(pend?' · <b style="color:#b9770e;">'+pend+' waiting</b>':'')+'</span></td></tr>';}lhNo++;}
       const st=describeLeaveStage(r);
       const canAdjust=canAct&&r.stage==='Completed'&&r.status==='Approved'&&r.status!=='Cancelled';
-      return`<tr><td>${esc(r.empName)}</td><td>${esc(r.leaveType+(r.half?' · half day ('+(r.half==='first'?'first half':'second half')+')':''))}</td><td>${fmt(r.startDate)} – ${fmt(r.endDate)}</td>
+      return grp+`<tr><td>${lhMode==='emp'?'<span style="color:#999;font-size:11px;">'+lhNo+'.</span> ':''}${esc(r.empName)}</td><td>${esc(r.leaveType+(r.half?' · half day ('+(r.half==='first'?'first half':'second half')+')':''))}</td><td>${fmt(r.startDate)} – ${fmt(r.endDate)}</td>
         <td><span class="badge ${st.cls}">${esc(st.label)}</span>${handoverApplies(r)?(handoverState(r)==='done'?`<div style="font-size:11px;color:#1A7A6E;margin-top:4px;">✓ Handover confirmed by ${esc(r.handoverBy||'HR')}, ${fmt(r.handoverApprovedAt)}${canAct?` <button class="btn btn-sm" style="padding:1px 7px;font-size:10.5px;" onclick="undoLeaveHandover('${k}')">Undo</button>`:''}</div>`:handoverState(r)==='unpaid'?`<div style="font-size:11px;color:#c0392b;margin-top:4px;">Marked as unpaid leave (handover not completed) by ${esc(r.unpaidBy||'HR')}, ${fmt(r.unpaidAt)}${r.originalLeaveType?' · was '+esc(r.originalLeaveType):''}</div>`:`<div style="font-size:11px;color:#a35a00;margin-top:4px;">Handover pending</div>`):''}</td>
         <td style="font-size:11px;">${esc(r.hrComments||'—')}</td>
         <td style="font-size:11px;">${esc(r.lmComments||'—')}</td>
@@ -13774,10 +13784,20 @@ function refreshLeaveSummary(empName){
   // 27u: rejected / cancelled requests are listed for reference only (never counted, never in the balance)
   const empKeyLS=(Object.entries(DB.employees||{}).find(([k,e])=>e===emp)||[])[0]||'';
   const notReq=Object.entries(DB.leaveRequests||{}).filter(([k,r])=>r&&(r.status==='Rejected'||r.status==='Cancelled')&&!r.leaveRegisterKey&&((empKeyLS&&r.empKey===empKeyLS)||normName(r.empName)===normName(empName))).map(([k,r])=>({_req:true,k,r,from:r.startDate}));
-  const allRows=empLeave.concat(notReq).sort((a,b)=>String(a.from||'')>String(b.from||'')?1:-1);
+  // 28r: requests still waiting for approval are listed too (amber, not counted yet), with who has to act
+  const pendReq=Object.entries(DB.leaveRequests||{}).filter(([k,r])=>r&&r.status==='Pending'&&!r.leaveRegisterKey&&((empKeyLS&&r.empKey===empKeyLS)||normName(r.empName)===normName(empName))).map(([k,r])=>({_req:true,_pend:true,k,r,from:r.startDate}));
+  const allRows=empLeave.concat(notReq,pendReq).sort((a,b)=>String(a.from||'')>String(b.from||'')?1:-1);
   if(!allRows.length){tbody.innerHTML='<tr><td colspan="7" style="text-align:center;color:#999;padding:16px;">No records</td></tr>';return;}
   const dmy=x=>x?new Date(x).toLocaleDateString('en-AE',{day:'2-digit',month:'short',year:'numeric'}):'';
   tbody.innerHTML=allRows.map(l=>{
+    if(l._pend){const r=l.r;const who=r.stage==='HR Review'?'HR (Dev / Darleendy)':r.stage==='Line Manager Approval'?('line manager'+(r.lineManagerName?': '+r.lineManagerName:'')):r.stage==='Additional Approval'?('additional approver'+(r.additionalApproverName?': '+r.additionalApproverName:'')):(r.stage||'');
+      return`<tr style="background:#fff8e8;">
+      <td><span style="background:#fde9c4;color:#8a5a00;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;">${esc(r.leaveType||'')}${r.half?' (half day)':''}</span></td>
+      <td style="font-size:12px;">${dmy(r.startDate)}</td><td style="font-size:12px;">${dmy(r.endDate)}</td>
+      <td style="font-weight:600;color:#8a5a00;" title="Not counted until approved">${esc(String(r.totalDays||''))}</td>
+      <td><span class="badge badge-pending">⏳ Waiting for approval</span></td>
+      <td style="font-size:11px;max-width:190px;"><b style="color:#8a5a00;">Waiting with ${esc(who)}.</b> Not counted until approved.${r.submittedAt?' Submitted '+dmy(r.submittedAt)+'.':''}${r.hrComments?' HR note: '+esc(r.hrComments):''}</td>
+      <td>—</td></tr>`;}
     if(l._req){const r=l.r,rej=r.status==='Rejected',who=rej?(r.rejectedBy||(r.rejectedStage==='Line Manager Approval'?r.lineManagerName:r.rejectedStage==='Additional Approval'?r.additionalApproverName:'HR')||''):'',why=rej?(r.rejectedStage==='Line Manager Approval'?r.lmComments:r.rejectedStage==='Additional Approval'?r.addlComments:r.hrComments)||'':(r.cancelledNote||'');
       return`<tr style="background:#fafafa;color:#888;">
       <td><span style="background:#eee;color:#666;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;">${esc(r.leaveType||'')}${r.half?' (half day)':''}</span></td>
