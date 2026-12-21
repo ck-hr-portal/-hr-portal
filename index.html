@@ -389,8 +389,11 @@ tr:hover td{background:#fafbfc;}
       <div class="form-group"><label>Department *</label><input type="text" id="phDept" list="dlDept" autocomplete="off" placeholder="Pick from the list or type a new one"></div>
       <div class="form-group"><label>Entity *</label><select id="phEntity"><option>CK Architecture Interiors</option><option>CKC Building Contracting</option></select></div>
       <div class="form-group"><label>Nationality</label><input type="text" id="phNationality" list="dlNat" autocomplete="off" placeholder="Pick from the list or type a new one"></div>
+      <div class="form-group" style="grid-column:1/-1;margin-bottom:0;"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;"><button type="button" class="btn btn-primary btn-sm" onclick="phReadPassport()">📷 Read passport</button><span style="font-size:11.5px;color:#777;">Scan / photo / PDF of the passport photo page. Read on this computer only, never uploaded or saved.</span></div><input type="file" id="phPassFile" accept="image/*,.pdf,application/pdf" style="display:none" onchange="phPassChosen(this)"><div id="phPassStatus" style="display:none;margin-top:8px;padding:8px 10px;border-radius:6px;font-size:12.5px;"></div></div>
       <div class="form-group"><label>Passport No.</label><input type="text" id="phPassport" autocomplete="off"></div>
       <div class="form-group"><label>Passport valid till</label><input type="date" id="phPassExp"></div>
+      <div class="form-group"><label>Date of birth <span style="font-weight:400;color:#999;">(employee record only)</span></label><input type="date" id="phDob"></div>
+      <div class="form-group"><label>Gender</label><select id="phGender"><option></option><option>Male</option><option>Female</option></select></div>
       <div class="form-group"><label>Expected Join Date</label><input type="date" id="phJoin"></div>
       <div class="form-group"><label>Basic Salary (AED)</label><input type="number" id="phBasic"></div>
       <div class="form-group"><label>Gross Salary (AED)</label><input type="number" id="phGross"></div>
@@ -3287,7 +3290,7 @@ window.renderPortalAccess=function(){
     }else if(!e.portalUid&&e.status==='Inactive'){
       status='<span style="color:#888;">Inactive employee — no login</span>';
     }else if(!e.portalUid){
-      status='<span style="color:#888;">No login yet</span>';
+      status='<span style="color:#888;">No login yet</span>'+(e.loginReleased&&e.loginReleased.email?'<br><span style="font-size:11px;color:#8a5a00;">Previous login '+esc(e.loginReleased.email)+' released '+fmt(new Date(e.loginReleased.at).toISOString().slice(0,10))+'</span>':'');
       actions=`<button class="btn btn-sm btn-primary" onclick="createStaffLogin('${k}')">Create login &amp; email setup link</button>`;
     }else{
       const st=staffAccessState(k,e,todayStr);
@@ -3296,6 +3299,7 @@ window.renderPortalAccess=function(){
       const on=e.portalEnabled===true;
       actions=`<button class="btn btn-sm" style="background:#e3f2fd;color:#1565c0;" onclick="resendStaffEmail('${k}')">Resend password email</button>
         <button class="btn btn-sm ${on?'btn-danger':'btn-primary'}" onclick="toggleStaffAccess('${k}',${on?'false':'true'})">${on?'Turn access off':'Turn access on'}</button>
+        ${(!on||e.status==='Inactive')&&currentRole==='admin'?`<button class="btn btn-sm" style="background:#fff4e5;color:#8a5a00;" title="Unlink this login so the same email can be given to another employee" onclick="releaseStaffLogin('${k}')">Release login (reuse email)</button>`:''}
         ${currentRole==='admin'?`<button class="btn btn-sm" style="background:${e.payRev?'#e8f6f3':'#f4f6f8'};color:${e.payRev?'#1A7A6E':'#555'};" title="Finance review of the approved payroll (all lines)" onclick="togglePayAccess('${k}','rev',${e.payRev?'false':'true'})">${e.payRev?'✓ Payroll review':'Payroll review'}</button><button class="btn btn-sm" style="background:${e.paySif?'#e8f6f3':'#f4f6f8'};color:${e.paySif?'#1A7A6E':'#555'};" title="SIF check and bank upload (totals only)" onclick="togglePayAccess('${k}','sif',${e.paySif?'false':'true'})">${e.paySif?'✓ SIF check':'SIF check'}</button>`:''}
         ${currentRole==='admin'?`<button class="btn btn-sm" style="background:${e.licOn?'#e8f6f3':'#f4f6f8'};color:${e.licOn?'#1A7A6E':'#555'};" title="Record professional licences and cards in the portal" onclick="toggleLicOn('${k}',${e.licOn?'false':'true'})">${e.licOn?'✓ Licences & cards':'Licences & cards'}</button>`:''}
         ${currentRole==='admin'?`<button class="btn btn-sm" style="background:${e.leaveView?'#e8f6f3':'#f4f6f8'};color:${e.leaveView?'#1A7A6E':'#555'};" title="See who is on leave: all staff, today and the next 30 days, with leave type" onclick="toggleLeaveView('${k}',${e.leaveView?'false':'true'})">${e.leaveView?'✓ Sees all leave':'Let see all leave'}</button>`:''}
@@ -3327,7 +3331,7 @@ window.createStaffLogin=async function(key){
     await signOut(sAuth).catch(()=>{});
   }catch(err){
     try{await signOut(sAuth);}catch(x){}
-    if(err&&err.code==='auth/email-already-in-use')alert('A login for '+email+' already exists in Firebase but is not linked to this employee.\n\nOpen Firebase > Authentication > Users, find that email, delete the user, then click "Create login" again.');
+    if(err&&err.code==='auth/email-already-in-use')alert('A login for '+email+' still exists in Firebase (for example from a previous person who used this email).\n\nOpen Firebase > Authentication > Users, find '+email+', click Delete user, then click "Create login" again.');
     else alert('Could not create the login: '+((err&&err.message)||(err&&err.code)||'unknown error'));
     return;
   }
@@ -3361,6 +3365,27 @@ window.resendStaffEmail=async function(key){
     logAudit('Portal Password Email Sent',e.name,e.portalEmail);
     alert('Email sent to '+e.portalEmail+'. Ask them to check their spam folder if needed.');
   }catch(err){alert('Could not send the email: '+((err&&err.code)||(err&&err.message)||'unknown error'));}
+};
+// 28w: release a login so a shared role email (e.g. technicaldesign@) can be given to the next person. History stays with the old employee record.
+window.releaseStaffLogin=async function(key){
+  if(currentRole!=='admin')return;
+  const e=DB.employees[key];if(!e||!e.portalUid)return;
+  if(e.portalEnabled===true&&e.status!=='Inactive'){alert('Turn this person\u2019s access off first (or mark them Inactive).');return;}
+  const em=e.portalEmail||e.email||'';
+  if(!confirm('Release the portal login of '+e.name+' ('+em+')?\n\n- '+e.name+' will no longer be linked to this email.\n- All their records (leave, letters, history) stay under their name.\n- The same email can then be given to another employee.\n\nContinue?'))return;
+  try{
+    await remove(ref(db,'staffMap/'+e.portalUid));
+    await set(ref(db,'employees/'+key+'/loginReleased'),{email:em,uid:e.portalUid,at:Date.now(),by:adminName});
+    await remove(ref(db,'employees/'+key+'/portalUid'));
+    await remove(ref(db,'employees/'+key+'/portalEmail'));
+    await remove(ref(db,'employees/'+key+'/portalEnabled'));
+    if((e.email||'').trim().toLowerCase()===em.toLowerCase())await set(ref(db,'employees/'+key+'/email'),'');
+    logAudit('Portal Login Released',e.name,em+' (email free to reuse)');
+  }catch(err){alert('Could not release the login: '+((err&&(err.code||err.message))||err));return;}
+  clearTimeout(_mirrorTimer);
+  try{await syncStaffMirrors();}catch(err){console.error(err);}
+  renderPortalAccess();
+  alert('Done. '+e.name+' is no longer linked to '+em+'.\n\nONE LAST STEP before giving this email to someone else:\nFirebase > Authentication > Users > find '+em+' > Delete user.\n(This removes the old password, which the previous person may still know.)\n\nThen add the email to the new employee record and click "Create login".');
 };
 window.toggleStaffAccess=async function(key,on){
   if(currentRole!=='admin')return;
@@ -11630,12 +11655,75 @@ function buildPendingHireDropdown(){
     candidates.map(([k,c])=>`<option value="${k}||${c.name||''}">${c.draft?'📝 DRAFT · ':''}${c.name||''} — ${c.desig||''}</option>`).join('');
 }
 // 28g: candidate form with cost of living, extra allowances, totals, edit, and drafts (auto-kept in this browser + "Save as draft")
-const PH_FIELDS=['phName','phDesig','phDept','phEntity','phNationality','phPassport','phPassExp','phJoin','phBasic','phGross','phHouse','phTransport','phCol','phOther','phMobile','phEmail'];
+const PH_FIELDS=['phName','phDesig','phDept','phEntity','phNationality','phPassport','phPassExp','phDob','phGender','phJoin','phBasic','phGross','phHouse','phTransport','phCol','phOther','phMobile','phEmail'];
 let _phTimer=null;
 function phExtraRows(){return [...document.querySelectorAll('#phExtra .phx')].map(r=>({n:r.querySelector('.phxN').value.trim(),a:r.querySelector('.phxA').value})).filter(x=>x.n||x.a);}
 window.phAddExtra=function(n,a){const d=document.createElement('div');d.className='phx';d.style.cssText='display:flex;gap:8px;margin:6px 0;align-items:center;';
   d.innerHTML='<input class="phxN" list="dlAllow" placeholder="Allowance name (e.g. Fuel Allowance)" style="flex:2;padding:9px 12px;border:1px solid #d9dee5;border-radius:8px;font-size:14px;font-family:inherit;"><input class="phxA" type="number" placeholder="AED" style="flex:1;padding:9px 12px;border:1px solid #d9dee5;border-radius:8px;font-size:14px;font-family:inherit;"><a href="#" style="color:#c0392b;font-size:12px;" onclick="this.parentNode.remove();phChanged();return false;">remove</a>';
   d.querySelector('.phxN').value=n||'';d.querySelector('.phxA').value=a||'';d.querySelectorAll('input').forEach(i=>i.addEventListener('input',phChanged));document.getElementById('phExtra').appendChild(d);};
+// 28x: read the passport photo page (the two code lines at the bottom) on this computer only; nothing is uploaded or saved
+const MRZ_NAT={IND:'Indian',PAK:'Pakistani',BGD:'Bangladeshi',NPL:'Nepali',LKA:'Sri Lankan',PHL:'Filipino',EGY:'Egyptian',JOR:'Jordanian',LBN:'Lebanese',SYR:'Syrian',ARE:'Emirati',SAU:'Saudi',OMN:'Omani',YEM:'Yemeni',SDN:'Sudanese',MAR:'Moroccan',TUN:'Tunisian',DZA:'Algerian',IRQ:'Iraqi',IRN:'Iranian',AFG:'Afghan',TUR:'Turkish',GBR:'British',USA:'American',CAN:'Canadian',AUS:'Australian',ZAF:'South African',NGA:'Nigerian',KEN:'Kenyan',UGA:'Ugandan',GHA:'Ghanaian',ETH:'Ethiopian',CHN:'Chinese',IDN:'Indonesian',MYS:'Malaysian',THA:'Thai',VNM:'Vietnamese',MMR:'Myanmar',RUS:'Russian',UKR:'Ukrainian',FRA:'French',DEU:'German',D:'German',ITA:'Italian',ESP:'Spanish',PRT:'Portuguese',NLD:'Dutch',GRC:'Greek',ROU:'Romanian',POL:'Polish',BRA:'Brazilian',AZE:'Azerbaijani',UZB:'Uzbek',KAZ:'Kazakh',KGZ:'Kyrgyz',BHR:'Bahraini',KWT:'Kuwaiti',QAT:'Qatari',PSE:'Palestinian',ERI:'Eritrean',SOM:'Somali',IRL:'Irish',NZL:'New Zealander',SGP:'Singaporean',KOR:'South Korean',JPN:'Japanese',BEL:'Belgian',CHE:'Swiss',SWE:'Swedish',SRB:'Serbian',BGR:'Bulgarian',CYP:'Cypriot',ARM:'Armenian',GEO:'Georgian',TKM:'Turkmen',TJK:'Tajik',CMR:'Cameroonian',SEN:'Senegalese',CIV:'Ivorian',ZWE:'Zimbabwean',TZA:'Tanzanian',RWA:'Rwandan',MDV:'Maldivian',BTN:'Bhutanese'};
+function mrzVal(c){if(c==='<')return 0;if(/[0-9]/.test(c))return +c;return c.charCodeAt(0)-55;}
+function mrzCheck(s,d){const w=[7,3,1];let t=0;for(let i=0;i<s.length;i++)t+=mrzVal(s[i])*w[i%3];return String(t%10)===d;}
+const MRZ_TONUM={O:'0',Q:'0',D:'0',U:'0',I:'1',L:'1',T:'1',Z:'2',S:'5',B:'8',G:'6',A:'4'};
+const mrzNum=s=>s.split('').map(c=>MRZ_TONUM[c]||c).join('');
+function mrzDate(s,future){if(!/^\d{6}$/.test(s))return '';const yy=+s.slice(0,2),cur=new Date().getFullYear()%100;let y=future?2000+yy:(yy>cur?1900+yy:2000+yy);return y+'-'+s.slice(2,4)+'-'+s.slice(4,6);}
+const MRZ_TOLET={'2':'Z','7':'Z','5':'S','8':'B','0':'O','1':'I','6':'G','4':'A'};
+function mrzLine2(l){ // slide along the line to find the data block whose check digits agree (OCR may add or drop a filler)
+  let best=null;
+  for(let o=0;o+28<=l.length;o++){const s=l.slice(o,o+28);
+    let pno=s.slice(0,9);const pc=mrzNum(s[9]);const nat=s.slice(10,13).replace(/[0-9]/g,c=>({'0':'O','1':'I','5':'S','8':'B','2':'Z'})[c]||c);
+    const dob=mrzNum(s.slice(13,19)),dobc=mrzNum(s[19]),sx=s[20],exp=mrzNum(s.slice(21,27)),expc=mrzNum(s[27]);
+    if(!mrzCheck(pno,pc)){const cands=[pno[0]+mrzNum(pno.slice(1))];if(MRZ_TOLET[pno[0]])cands.push(MRZ_TOLET[pno[0]]+pno.slice(1),MRZ_TOLET[pno[0]]+mrzNum(pno.slice(1)));for(const c of cands)if(mrzCheck(c,pc)){pno=c;break;}}
+    const ok={pno:mrzCheck(pno,pc),dob:/^\d{6}$/.test(dob)&&mrzCheck(dob,dobc),exp:/^\d{6}$/.test(exp)&&mrzCheck(exp,expc)};
+    const sc=(ok.pno?1:0)+(ok.dob?1:0)+(ok.exp?1:0)+(/^[A-Z<]{3}$/.test(nat)?0.5:0)+(/[MF<X]/.test(sx)?0.3:0);
+    if(!best||sc>best.sc)best={sc,ok,pno,nat:nat.replace(/</g,''),dob,exp,sx};}
+  return best;}
+function mrzParse(text){
+  const lines=String(text||'').toUpperCase().replace(/[«‹]/g,'<').split(/\n+/).map(l=>l.replace(/[^A-Z0-9<]/g,'')).filter(l=>l.length>=28);
+  for(let i=0;i<lines.length-1;i++){
+    const j=lines[i].search(/P[A-Z<][A-Z<]{3}/);if(j<0)continue;
+    const l1=lines[i].slice(j),m=mrzLine2(lines[i+1]);if(!m||m.sc<1)continue;
+    const nm=l1.slice(5).split(/<{2,}/);const sur=(nm[0]||'').replace(/</g,' ').trim(),giv=(nm[1]||'').replace(/</g,' ').replace(/\s+/g,' ').trim();
+    const tc=s=>s.toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase());
+    return{ok:m.ok,passport:m.pno.replace(/</g,''),name:tc((giv+' '+sur).trim()),nationality:MRZ_NAT[m.nat]||m.nat,dob:mrzDate(m.dob,false),exp:mrzDate(m.exp,true),gender:m.sx==='M'?'Male':m.sx==='F'?'Female':''};
+  }
+  return null;
+}
+let _tessReady=null;
+function tessLoad(){if(_tessReady)return _tessReady;_tessReady=(async()=>{await wfLoadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js',()=>!!window.Tesseract);
+  const w=await window.Tesseract.createWorker('eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5',langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1/4.0.0_best_int'});
+  await w.setParameters({tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<',tessedit_pageseg_mode:'6'});return w;})().catch(e=>{_tessReady=null;throw e;});return _tessReady;}
+async function phFileToCanvas(file){
+  let src;
+  if(/pdf$/i.test(file.type)||/\.pdf$/i.test(file.name)){const lib=await pdfjsLoad();const pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;const pg=await pdf.getPage(1);const vp=pg.getViewport({scale:2.5});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;src=c;}
+  else{src=await new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{URL.revokeObjectURL(u);res(im);};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('This file could not be opened as a picture.'));};im.src=u;});}
+  return src;
+}
+function phCrop(src,fromFrac){const W=src.width||src.naturalWidth,H=src.height||src.naturalHeight,sy=Math.floor(H*fromFrac),sh=H-sy,scale=Math.min(2.5,Math.max(1,1800/W));const c=document.createElement('canvas');c.width=Math.round(W*scale);c.height=Math.round(sh*scale);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(src,0,sy,W,sh,0,0,c.width,c.height);
+  const d=x.getImageData(0,0,c.width,c.height),p=d.data;for(let i=0;i<p.length;i+=4){const g=p[i]*.3+p[i+1]*.59+p[i+2]*.11,v=g<140?0:255;p[i]=p[i+1]=p[i+2]=v;}x.putImageData(d,0,0);return c;}
+window.phReadPassport=function(){const f=document.getElementById('phPassFile');if(f){f.value='';f.click();}};
+window.phPassChosen=async function(inp){
+  const file=inp.files&&inp.files[0];if(!file)return;const st=document.getElementById('phPassStatus');
+  const say=(h,bg,fg)=>{if(st){st.style.display='block';st.style.background=bg;st.style.color=fg;st.innerHTML=h;}};
+  say('⏳ Reading the passport on this computer… (the first time can take up to a minute while the reading tool loads)','#eef3f9','#1C3557');
+  try{
+    const src=await phFileToCanvas(file);const w=await tessLoad();let r=null;
+    for(const frac of [0.6,0.45,0.25,0]){const {data}=await w.recognize(phCrop(src,frac));r=mrzParse(data.text);if(r&&r.ok.pno&&r.ok.dob&&r.ok.exp)break;}
+    if(!r){say('⚠ Could not find the two code lines at the bottom of the passport photo page. Please use a straighter, sharper scan of the photo page, or type the details.','#fdecea','#a93226');return;}
+    const bad=Object.entries(r.ok).filter(([k,v])=>!v).map(([k])=>({pno:'passport no.',dob:'date of birth',exp:'expiry date'})[k]);
+    const set1=(id,val)=>{const el=document.getElementById(id);if(el&&val){el.value=val;el.style.outline='2px solid #2e9e5b';}};
+    if(r.name&&!v('phName').trim())set1('phName',r.name);else if(r.name&&v('phName').trim().toLowerCase()!==r.name.toLowerCase())set1('phName',r.name);
+    if(r.ok.pno)set1('phPassport',r.passport);if(r.ok.exp)set1('phPassExp',r.exp);if(r.ok.dob)set1('phDob',r.dob);
+    set1('phNationality',r.nationality);if(r.gender)set1('phGender',r.gender);
+    try{phChanged();}catch(e){}
+    if(bad.length)say('⚠ Partly read. Could not confirm: <b>'+bad.join(', ')+'</b> (left empty). Please type '+(bad.length>1?'them':'it')+', or try a clearer scan. Check the green fields before saving.','#fff4d6','#8a5a00');
+    else say('✓ Passport read · check digits OK. Filled: name, passport no., nationality, date of birth, gender, expiry (green). Please check before saving.','#e6f4ea','#1e7e45');
+    if(r.ok.exp&&r.exp&&r.exp<localDateStr(new Date()))st.innerHTML+='<br><b style="color:#c0392b;">⚠ This passport expired on '+esc(fmt(r.exp))+'.</b>';
+    else if(r.ok.exp&&r.exp){const six=new Date();six.setMonth(six.getMonth()+6);if(r.exp<localDateStr(six))st.innerHTML+='<br><b style="color:#b9770e;">⚠ Passport expires within 6 months ('+esc(fmt(r.exp))+').</b>';}
+  }catch(e){console.error(e);say('⚠ The reading tool could not run ('+esc((e&&e.message)||String(e))+'). Please check the internet connection, or type the details.','#fdecea','#a93226');}
+  finally{inp.value='';}
+};
 function phCollect(){const o={};PH_FIELDS.forEach(id=>o[id]=v(id));o.extra=phExtraRows();return o;}
 function phFill(o){PH_FIELDS.forEach(id=>sv(id,o[id]||(id==='phEntity'?'CK Architecture Interiors':'')));document.getElementById('phExtra').innerHTML='';(o.extra||[]).forEach(x=>phAddExtra(x.n,x.a));phTotal();}
 function phTotal(){const n=x=>parseFloat(x)||0,parts=n(v('phBasic'))+n(v('phHouse'))+n(v('phTransport'))+n(v('phCol'))+n(v('phOther'))+phExtraRows().reduce((s,x)=>s+n(x.a),0),g=n(v('phGross'));
@@ -11643,11 +11731,11 @@ function phTotal(){const n=x=>parseFloat(x)||0,parts=n(v('phBasic'))+n(v('phHous
 function phKey(){return 'ckhr_phDraft_'+(v('phEditKey')||'new');}
 window.phUseGross=function(){sv('phGross',String(Math.round(phTotal()*100)/100));phChanged();};
 window.phChanged=function(){phTotal();clearTimeout(_phTimer);_phTimer=setTimeout(()=>{try{localStorage.setItem(phKey(),JSON.stringify({at:Date.now(),d:phCollect()}));}catch(e){}},400);};
-function phOpen(key,data){sv('phEditKey',key||'');phFill(data||{});const note=document.getElementById('phDraftNote');note.style.display='none';
+function phOpen(key,data){sv('phEditKey',key||'');try{document.querySelectorAll('#pendingHireModal input,#pendingHireModal select').forEach(el=>el.style.outline='');const ps=document.getElementById('phPassStatus');if(ps)ps.style.display='none';}catch(e){}phFill(data||{});const note=document.getElementById('phDraftNote');note.style.display='none';
   try{const s=JSON.parse(localStorage.getItem(phKey())||'null');if(s&&s.d&&(s.d.phName||s.d.phBasic||s.d.phDesig)){phFill(s.d);note.style.display='block';note.innerHTML='📝 Your unsaved entries from '+new Date(s.at).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+' were brought back. <a href="#" onclick="phDiscardLocal();return false;">Discard them</a>';}}catch(e){}
   document.getElementById('pendingHireModal').classList.add('open');}
 window.phDiscardLocal=function(){try{localStorage.removeItem(phKey());}catch(e){}const k=v('phEditKey');phOpen(k,k?phFromRec((DB.pendingHires||{})[k]||{}):{});};
-function phFromRec(c){return{phName:c.name,phDesig:c.desig,phDept:c.dept,phEntity:c.entity,phNationality:c.nationality,phPassport:c.passport,phPassExp:c.passExp,phJoin:c.join,phBasic:c.basicSalary,phGross:c.grossSalary,phHouse:c.house,phTransport:c.transport,phCol:c.costOfLiving,phOther:c.otherAllowances,phMobile:c.mobile,phEmail:c.email,extra:c.extraAllow||[]};}
+function phFromRec(c){return{phName:c.name,phDesig:c.desig,phDept:c.dept,phEntity:c.entity,phNationality:c.nationality,phPassport:c.passport,phPassExp:c.passExp,phDob:c.dob,phGender:c.gender,phJoin:c.join,phBasic:c.basicSalary,phGross:c.grossSalary,phHouse:c.house,phTransport:c.transport,phCol:c.costOfLiving,phOther:c.otherAllowances,phMobile:c.mobile,phEmail:c.email,extra:c.extraAllow||[]};}
 window.openPendingHireModal=function(){phOpen('',{});};
 window.editPendingHire=function(){const s=v('docPendingSel'),k=(s||'').split('||')[0];if(!k||!(DB.pendingHires||{})[k]){alert('Please select a candidate first.');return;}phOpen(k,phFromRec(DB.pendingHires[k]));};
 document.addEventListener('input',e=>{if(e.target&&e.target.closest&&e.target.closest('#pendingHireModal')&&PH_FIELDS.includes(e.target.id))phChanged();});
@@ -11657,7 +11745,7 @@ window.savePendingHire=async function(asDraft){
   if(phExtraRows().some(x=>!x.n||x.a==='')&&!asDraft){alert('Each extra allowance needs a name and an amount (or remove the empty line).');return;}
   const data={
     name:v('phName'),desig:v('phDesig'),dept:v('phDept'),entity:v('phEntity'),
-    nationality:v('phNationality'),passport:v('phPassport').trim(),passExp:v('phPassExp'),join:v('phJoin'),
+    nationality:v('phNationality'),passport:v('phPassport').trim(),passExp:v('phPassExp'),dob:v('phDob'),gender:v('phGender'),join:v('phJoin'),
     basicSalary:v('phBasic'),grossSalary:v('phGross'),house:v('phHouse'),
     transport:v('phTransport'),costOfLiving:v('phCol'),otherAllowances:v('phOther'),
     mobile:v('phMobile'),email:v('phEmail'),addedBy:adminName,ts:Date.now()
@@ -11792,7 +11880,7 @@ window.phMoveToEmployees=function(k){
   const dup=Object.values(DB.employees||{}).find(e=>e&&normName(e.name||'')===normName(c.name||''));
   if(dup&&!confirm('An employee named "'+dup.name+'" already exists. Add a new employee record anyway?'))return;
   openEmpModal();
-  const map={eName:c.name,eDesig:c.desig,eDept:c.dept,eNat:c.nationality,eJoin:c.join,ePassport:c.passport,ePassExp:c.passExp,eBasic:c.basicSalary,eGross:c.grossSalary,eHouse:c.house,eTransport:c.transport,eCol:c.costOfLiving,eOther:c.otherAllowances,eMobile:c.mobile,eEmail:c.email,lOffer:c.signedLink};
+  const map={eName:c.name,eDesig:c.desig,eDept:c.dept,eNat:c.nationality,eJoin:c.join,ePassport:c.passport,ePassExp:c.passExp,eDob:c.dob,eGender:c.gender,eBasic:c.basicSalary,eGross:c.grossSalary,eHouse:c.house,eTransport:c.transport,eCol:c.costOfLiving,eOther:c.otherAllowances,eMobile:c.mobile,eEmail:c.email,lOffer:c.signedLink};
   Object.entries(map).forEach(([id,val])=>{if(val!==undefined&&val!==null&&val!==''&&document.getElementById(id))sv(id,val);});
   if(c.entity)sv('eEntity',c.entity);
   (c.extraAllow||[]).forEach(x=>eAddExtra(x.n,x.a));
