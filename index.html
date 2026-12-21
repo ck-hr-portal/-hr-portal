@@ -14311,7 +14311,7 @@ window.lpDeptTick=function(){const all=[...document.querySelectorAll('[data-lpd]
 window.lpDeptAll=function(on){document.querySelectorAll('[data-lpd]').forEach(c=>c.checked=on);lpDeptTick()};
 window.lpToggle=function(){LP_OPEN=!LP_OPEN;const w=document.getElementById('lpWrap'),b=document.getElementById('lpToggle');if(w)w.style.display=LP_OPEN?'block':'none';if(b)b.textContent=LP_OPEN?'Hide':'View';if(LP_OPEN)lpRender()};
 function lpRender(){const card=document.getElementById('dashLeavePeriodCard');if(!card)return;
- if(currentRole!=='admin'&&currentRole!=='ceo'){card.style.display='none';return}card.style.display='block';if(!LP_OPEN)return;
+ if(currentRole!=='admin'&&currentRole!=='ceo'&&currentRole!=='pro'){card.style.display='none';return}card.style.display='block';if(!LP_OPEN)return; // 28v: Kashif (PRO) too
  const f=document.getElementById('lpFrom'),t=document.getElementById('lpTo');
  if(f&&!f.value){const d=new Date();f.value=localDateStr(d);d.setDate(d.getDate()+6);t.value=localDateStr(d)}
  lpDeptLabel();lpRun()}
