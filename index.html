@@ -8381,7 +8381,7 @@ function initListeners(){
   try{botInit();}catch(e){}
   const tables=['employees','leave','salary','loans','repayments','assets','holidays','announcements','policies','audit','flightAllowance','leavers','leaveAdjustments','docHistory','leaveRequests','ceoMessage','orgChart','pendingHires','finalSettlements'];
   if(currentRole==='admin'||currentRole==='ceo'){try{prListen();}catch(e){}} // payroll
-  if(currentRole==='admin'||currentRole==='ceo')onValue(ref(db,'compRequests'),snap=>{DB.compRequests=snap.val()||{};try{renderCompRequestsHR()}catch(e){}try{renderHRReviewQueue()}catch(e){}try{compReqRecord()}catch(e){}},()=>{DB.compRequests={};});
+  if(currentRole==='admin'||currentRole==='ceo'||currentRole==='pro')onValue(ref(db,'compRequests'),snap=>{DB.compRequests=snap.val()||{};try{renderCompRequestsHR()}catch(e){}try{renderHRReviewQueue()}catch(e){}try{compReqRecord()}catch(e){}},()=>{DB.compRequests={};});
   onValue(ref(db,'docStatus'),snap=>{DB.docStatus=snap.val()||{};try{renderExpiry()}catch(e){}},()=>{DB.docStatus={};});
   if(currentRole==='ceo'){onValue(ref(db,'lic'),snap=>{DB.lic=snap.val()||{};},()=>{DB.lic={};});} // Cem: summary report only (no copies)
   if(currentRole==='admin'){onValue(ref(db,'docSaved'),snap=>{DB.docSaved=snap.val()||{};try{renderDocHistory()}catch(e){}},()=>{DB.docSaved={};});} // 28i: letters saved for reopening
