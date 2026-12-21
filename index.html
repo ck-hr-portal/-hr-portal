@@ -2138,6 +2138,7 @@ tr:hover td{background:#fafbfc;}
     <!-- Tabs -->
     <div class="tab-bar" style="margin-bottom:12px;">
       <button class="tab-btn active" onclick="lsTab('history',this)">📋 Leave History</button>
+      <button class="tab-btn" onclick="lsTab('pending',this)">⏳ Pending approval <span id="lsPendCnt" style="background:#e67e22;color:#fff;border-radius:10px;padding:0 7px;font-size:11px;margin-left:3px;display:none;"></span></button>
       <button class="tab-btn" onclick="lsTab('adjust',this)">⚖️ Adjustments</button>
       <button class="tab-btn" onclick="lsTab('addleave',this)">+ Add Leave</button>
     </div>
@@ -2150,6 +2151,17 @@ tr:hover td{background:#fafbfc;}
           <tbody id="lsHistBody"></tbody>
         </table>
       </div>
+    </div>
+
+    <!-- 28t: Pending approval tab -->
+    <div id="lstab-pending" style="display:none;">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Type</th><th>From</th><th>To</th><th>Days</th><th>Waiting with</th><th>Submitted</th><th>Notes</th></tr></thead>
+          <tbody id="lsPendBody"></tbody>
+        </table>
+      </div>
+      <p style="font-size:11.5px;color:#888;margin-top:6px;">Requests not yet decided. Not counted in the balance until approved.</p>
     </div>
 
     <!-- Adjustments tab -->
@@ -4411,7 +4423,8 @@ window.renderHRReviewQueue=function(){
   if(histBody){
     // 28r: grouped by employee (each person's requests together, in date order) or newest first; search by name / type
     const lhQ=String((document.getElementById('lhSearch')||{}).value||'').trim().toLowerCase(),lhMode=(document.getElementById('lhSort')||{}).value||'emp';
-    let all=Object.entries(DB.leaveRequests||{}).filter(([k,r])=>r&&(!lhQ||String(r.empName||'').toLowerCase().includes(lhQ)||String(r.leaveType||'').toLowerCase().includes(lhQ)));
+    const lhComp=Object.entries(DB.compRequests||{}).map(([k,c])=>['comp_'+k,Object.assign({},c,{_comp:true,leaveType:'Compensatory · '+(c.kind==='taken'?'time off':'worked extra'),startDate:c.date,endDate:c.date})]);
+    let all=Object.entries(DB.leaveRequests||{}).concat(lhComp).filter(([k,r])=>r&&(!lhQ||String(r.empName||'').toLowerCase().includes(lhQ)||String(r.leaveType||'').toLowerCase().includes(lhQ)));
     if(lhMode==='emp')all.sort((a,b)=>String(a[1].empName||'').localeCompare(String(b[1].empName||''))||String(a[1].startDate||'').localeCompare(String(b[1].startDate||''))||(a[1].submittedAt||0)-(b[1].submittedAt||0));
     else all.sort((a,b)=>(b[1].submittedAt||0)-(a[1].submittedAt||0));
     all=all.slice(0,lhQ?500:300);
@@ -4420,6 +4433,8 @@ window.renderHRReviewQueue=function(){
     histBody.innerHTML=(all.length?'':'<tr><td colspan="8"><div class="empty-state"><p>No requests found</p></div></td></tr>')+all.map(([k,r])=>{
       let grp='';if(lhMode==='emp'){const n=normName(r.empName||'');if(n!==lhPrev){lhPrev=n;lhNo=0;const pend=all.filter(([kk,rr])=>normName(rr.empName||'')===n&&rr.status==='Pending').length;grp='<tr><td colspan="8" style="background:#eef3f9;font-weight:700;color:#1C3557;font-size:13px;padding:7px 12px;">'+esc(r.empName||'')+' <span style="font-weight:400;color:#666;">· '+lhCnt[n]+' request'+(lhCnt[n]>1?'s':'')+(pend?' · <b style="color:#b9770e;">'+pend+' waiting</b>':'')+'</span></td></tr>';}lhNo++;}
       const st=describeLeaveStage(r);
+      if(r._comp){const cst=r.status==='Pending'?{l:'Manager Approval'+(r.lineManagerName?' — '+r.lineManagerName:''),c:'badge-pending'}:r.status==='Rejected'?{l:'Rejected & Closed',c:'badge-rejected'}:{l:'Approved'+(r.recordedKey?' & Recorded':''),c:'badge-approved'};
+        return grp+`<tr style="background:#fbf7fd;"><td>${lhMode==='emp'?'<span style="color:#999;font-size:11px;">'+lhNo+'.</span> ':''}${esc(r.empName||'')}</td><td><span class="lt-comp" style="font-size:11px;">${esc(r.leaveType)}</span><div style="font-size:11px;color:#6c3483;">${esc(crUnit(r.unit)[1])}</div></td><td>${fmt(r.date)}</td><td><span class="badge ${cst.c}">${esc(cst.l)}</span></td><td style="font-size:11px;">${esc(r.reason||'—')}</td><td style="font-size:11px;">${esc(r.lmComment||'—')}</td><td style="font-size:11px;">—</td><td style="font-size:11px;color:#888;">see Compensatory Leave</td></tr>`;}
       const canAdjust=canAct&&r.stage==='Completed'&&r.status==='Approved'&&r.status!=='Cancelled';
       return grp+`<tr><td>${lhMode==='emp'?'<span style="color:#999;font-size:11px;">'+lhNo+'.</span> ':''}${esc(r.empName)}</td><td>${esc(r.leaveType+(r.half?' · half day ('+(r.half==='first'?'first half':'second half')+')':''))}</td><td>${fmt(r.startDate)} – ${fmt(r.endDate)}</td>
         <td><span class="badge ${st.cls}">${esc(st.label)}</span>${handoverApplies(r)?(handoverState(r)==='done'?`<div style="font-size:11px;color:#1A7A6E;margin-top:4px;">✓ Handover confirmed by ${esc(r.handoverBy||'HR')}, ${fmt(r.handoverApprovedAt)}${canAct?` <button class="btn btn-sm" style="padding:1px 7px;font-size:10.5px;" onclick="undoLeaveHandover('${k}')">Undo</button>`:''}</div>`:handoverState(r)==='unpaid'?`<div style="font-size:11px;color:#c0392b;margin-top:4px;">Marked as unpaid leave (handover not completed) by ${esc(r.unpaidBy||'HR')}, ${fmt(r.unpaidAt)}${r.originalLeaveType?' · was '+esc(r.originalLeaveType):''}</div>`:`<div style="font-size:11px;color:#a35a00;margin-top:4px;">Handover pending</div>`):''}</td>
@@ -8366,7 +8381,7 @@ function initListeners(){
   try{botInit();}catch(e){}
   const tables=['employees','leave','salary','loans','repayments','assets','holidays','announcements','policies','audit','flightAllowance','leavers','leaveAdjustments','docHistory','leaveRequests','ceoMessage','orgChart','pendingHires','finalSettlements'];
   if(currentRole==='admin'||currentRole==='ceo'){try{prListen();}catch(e){}} // payroll
-  if(currentRole==='admin'||currentRole==='ceo')onValue(ref(db,'compRequests'),snap=>{DB.compRequests=snap.val()||{};try{renderCompRequestsHR()}catch(e){}try{compReqRecord()}catch(e){}},()=>{DB.compRequests={};});
+  if(currentRole==='admin'||currentRole==='ceo')onValue(ref(db,'compRequests'),snap=>{DB.compRequests=snap.val()||{};try{renderCompRequestsHR()}catch(e){}try{renderHRReviewQueue()}catch(e){}try{compReqRecord()}catch(e){}},()=>{DB.compRequests={};});
   onValue(ref(db,'docStatus'),snap=>{DB.docStatus=snap.val()||{};try{renderExpiry()}catch(e){}},()=>{DB.docStatus={};});
   if(currentRole==='ceo'){onValue(ref(db,'lic'),snap=>{DB.lic=snap.val()||{};},()=>{DB.lic={};});} // Cem: summary report only (no copies)
   if(currentRole==='admin'){onValue(ref(db,'docSaved'),snap=>{DB.docSaved=snap.val()||{};try{renderDocHistory()}catch(e){}},()=>{DB.docSaved={};});} // 28i: letters saved for reopening
@@ -13577,7 +13592,7 @@ window.closeModal=function(id){document.getElementById(id).classList.remove('ope
 
 window._currentLSSEmp='';
 window.lsTab=function(tab,el){
-  ['history','adjust','addleave'].forEach(t=>{const el2=document.getElementById('lstab-'+t);if(el2)el2.style.display=t===tab?'block':'none';});
+  ['history','pending','adjust','addleave'].forEach(t=>{const el2=document.getElementById('lstab-'+t);if(el2)el2.style.display=t===tab?'block':'none';});
   document.querySelectorAll('#leaveSummaryModal .tab-btn').forEach(b=>b.classList.remove('active'));
   if(el)el.classList.add('active');
   if(tab==='adjust')renderAdjustments(window._currentLSSEmp);
@@ -13786,10 +13801,33 @@ function refreshLeaveSummary(empName){
   const notReq=Object.entries(DB.leaveRequests||{}).filter(([k,r])=>r&&(r.status==='Rejected'||r.status==='Cancelled')&&!r.leaveRegisterKey&&((empKeyLS&&r.empKey===empKeyLS)||normName(r.empName)===normName(empName))).map(([k,r])=>({_req:true,k,r,from:r.startDate}));
   // 28r: requests still waiting for approval are listed too (amber, not counted yet), with who has to act
   const pendReq=Object.entries(DB.leaveRequests||{}).filter(([k,r])=>r&&r.status==='Pending'&&!r.leaveRegisterKey&&((empKeyLS&&r.empKey===empKeyLS)||normName(r.empName)===normName(empName))).map(([k,r])=>({_req:true,_pend:true,k,r,from:r.startDate}));
-  const allRows=empLeave.concat(notReq,pendReq).sort((a,b)=>String(a.from||'')>String(b.from||'')?1:-1);
+  // 28s: compensatory leave too (purple; separate from annual leave, never in the annual balance)
+  const isMe=x=>x&&((empKeyLS&&x.empKey===empKeyLS)||normName(x.empName||'')===normName(empName));
+  const compReqRows=Object.entries(DB.compRequests||{}).filter(([k,r])=>isMe(r)&&!(r.status==='Approved'&&r.recordedKey)).map(([k,r])=>({_comp:'req',k,r,from:r.date}));
+  const compRecRows=Object.entries(DB.compLeave||{}).filter(([k,c])=>isMe(c)).map(([k,c])=>({_comp:'rec',k,r:c,from:c.date}));
+  // 28t: pending requests (leave + compensatory time off) go to the "Pending approval" tab; history = taken + rejected / cancelled
+  try{const pb=document.getElementById('lsPendBody'),pc=document.getElementById('lsPendCnt');
+    const P=pendReq.map(x=>({t:x.r.leaveType+(x.r.half?' (half day)':''),f:x.r.startDate,to:x.r.endDate,d:String(x.r.totalDays||''),r:x.r,comp:false}))
+      .concat(Object.entries(DB.compRequests||{}).filter(([k,r])=>isMe(r)&&r.status==='Pending'&&r.kind==='taken').map(([k,r])=>({t:'Compensatory (time off)',f:r.date,to:r.date,d:(Math.round((parseFloat(r.hours)||0)*10)/10)+' h',r,comp:true})))
+      .sort((a,b)=>String(a.f||'').localeCompare(String(b.f||'')));
+    const dmy2=x=>x?new Date(x).toLocaleDateString('en-AE',{day:'2-digit',month:'short',year:'numeric'}):'—';
+    const whoOf=x=>{const r=x.r;if(x.comp)return 'Line manager'+(r.lineManagerName?': <b>'+esc(r.lineManagerName)+'</b>':'');return r.stage==='HR Review'?'<b>HR</b> (Dev / Darleendy)':r.stage==='Line Manager Approval'?'Line manager'+(r.lineManagerName?': <b>'+esc(r.lineManagerName)+'</b>':''):r.stage==='Additional Approval'?'Additional approver'+(r.additionalApproverName?': <b>'+esc(r.additionalApproverName)+'</b>':''):esc(r.stage||'—');};
+    if(pb)pb.innerHTML=P.length?P.map(x=>`<tr style="background:#fff8e8;"><td><span style="background:${x.comp?'#efe3f7':'#fde9c4'};color:${x.comp?'#6c3483':'#8a5a00'};padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;">${esc(x.t)}</span></td><td style="font-size:12px;">${dmy2(x.f)}</td><td style="font-size:12px;">${dmy2(x.to)}</td><td style="font-weight:600;">${esc(x.d)}</td><td style="font-size:12.5px;">⏳ ${whoOf(x)}</td><td style="font-size:12px;">${dmy2(x.r.submittedAt)}</td><td style="font-size:11px;max-width:200px;color:#555;">${esc(x.r.hrComments||x.r.reason||'—')}</td></tr>`).join(''):'<tr><td colspan="7" style="text-align:center;color:#999;padding:16px;">Nothing waiting for approval</td></tr>';
+    if(pc){pc.textContent=P.length;pc.style.display=P.length?'inline':'none';}
+  }catch(e){console.error(e);}
+  const allRows=empLeave.concat(notReq).sort((a,b)=>String(a.from||'')>String(b.from||'')?1:-1);
   if(!allRows.length){tbody.innerHTML='<tr><td colspan="7" style="text-align:center;color:#999;padding:16px;">No records</td></tr>';return;}
   const dmy=x=>x?new Date(x).toLocaleDateString('en-AE',{day:'2-digit',month:'short',year:'numeric'}):'';
   tbody.innerHTML=allRows.map(l=>{
+    if(l._comp){const r=l.r,req=l._comp==='req',hrs=(Math.round((parseFloat(r.hours)||0)*10)/10)+' h',kindTxt=r.kind==='taken'?'time off':'worked extra (earned)';
+      const st=req?(r.status==='Pending'?'<span class="badge badge-pending">⏳ Waiting for approval</span>':r.status==='Rejected'?'<span class="badge" style="background:#eee;color:#666;">Request rejected</span>':'<span class="badge badge-approved">Approved</span>'):'<span class="badge badge-approved">Recorded</span>';
+      const note=req?((r.status==='Pending'?'<b style="color:#6c3483;">Waiting with line manager'+(r.lineManagerName?': '+esc(r.lineManagerName):'')+'.</b> ':'')+(r.status==='Rejected'?'<b style="color:#888;">Not counted.</b> Rejected'+(r.lmBy?' by '+esc(r.lmBy):'')+(r.lmComment?': '+esc(r.lmComment):'')+' ':'')+(r.status==='Approved'?'Approved'+(r.lmBy?' by '+esc(r.lmBy):'')+', being recorded. ':'')+esc(r.reason||'')):esc(r.category||'')+(r.note?' · '+esc(r.note):'')+(r.by?' · entered by '+esc(r.by):'');
+      return`<tr style="background:${req&&r.status==='Rejected'?'#fafafa':'#f7f0fb'};${req&&r.status==='Rejected'?'color:#888;':''}">
+      <td><span class="lt-comp" style="font-size:11px;">Compensatory · ${kindTxt}</span></td>
+      <td style="font-size:12px;">${dmy(r.date)}</td><td style="font-size:12px;">${dmy(r.date)}</td>
+      <td style="font-weight:600;color:#6c3483;" title="Compensatory hours (not annual leave days)">${hrs}</td>
+      <td>${st}</td>
+      <td style="font-size:11px;max-width:190px;">${note||'—'}</td><td>—</td></tr>`;}
     if(l._pend){const r=l.r;const who=r.stage==='HR Review'?'HR (Dev / Darleendy)':r.stage==='Line Manager Approval'?('line manager'+(r.lineManagerName?': '+r.lineManagerName:'')):r.stage==='Additional Approval'?('additional approver'+(r.additionalApproverName?': '+r.additionalApproverName:'')):(r.stage||'');
       return`<tr style="background:#fff8e8;">
       <td><span style="background:#fde9c4;color:#8a5a00;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;">${esc(r.leaveType||'')}${r.half?' (half day)':''}</span></td>
