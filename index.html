@@ -11235,17 +11235,22 @@ function renderFestiveBanners(){
   const t=localDateStr(new Date());
   const all=Object.entries(DB.announcements||{}).filter(([k,a])=>ANN_THEMES[a.theme]&&(!a.expiryDate||a.expiryDate>=t)&&(!a.startDate||a.startDate<=t)).sort((a,b)=>(b[1].ts||0)-(a[1].ts||0));
   const lv=all.find(([k,a])=>a.live===true&&FEST_LIVE_THEMES[a.theme]); // live animated theme (e.g. Diwali)
+  // 28q: every live greeting is shown (stacked, newest first, max 3), not only the newest one
+  const others=all.filter(([k])=>!_festHidden(k)&&(!lv||k!==lv[0])).slice(0,lv?2:3);
+  const othersHtml=others.map(([k,a])=>annCard(a,{footer:'HR Department · until '+fmt(a.expiryDate),dismissKey:k,key:k})).join('');
+  const wbLater=()=>{if(others.some(([k,a])=>a.theme==='welcome'))setTimeout(welBannerBurst,50);};
   try{festLiveApply(lv&&lv[1].theme!=='uae'?lv[0]:null,lv&&lv[1].theme!=='uae'?lv[1]:null);}catch(e){}
-  if(lv&&lv[1].theme==='uae'){const mn=lv[1].mainDate||'',dl=mn&&t<mn?Math.round((Date.parse(mn)-Date.parse(t))/864e5):0;['empFestive','dashFestive'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=uaeBannerHTML(lv[0],!festIsOff(lv[0]),dl,mn?uaeClosedTxt(mn,lv[1].expiryDate):'');});return;} // each copy gets its own ids
+  if(lv&&lv[1].theme==='uae'){const mn=lv[1].mainDate||'',dl=mn&&t<mn?Math.round((Date.parse(mn)-Date.parse(t))/864e5):0;['empFestive','dashFestive'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=uaeBannerHTML(lv[0],!festIsOff(lv[0]),dl,mn?uaeClosedTxt(mn,lv[1].expiryDate):'')+othersHtml;});wbLater();return;} // each copy gets its own ids
   if(lv){const pre=!!(lv[1].mainDate&&t<lv[1].mainDate);const h=festLiveCard(lv[0],lv[1],pre);
-    const ee=document.getElementById('empFestive');if(ee)ee.innerHTML=h;
-    const de=document.getElementById('dashFestive');if(de){if(festIsOff(lv[0]))de.innerHTML=h;else{window._festBanner=true;de.innerHTML='<div class="festScene fs-'+lv[1].theme+' fest-banner"><div class="fs-bg" aria-hidden="true">'+festLiveScene(lv[1].theme)+'</div>'+h+'</div>';window._festBanner=false;}}
-    return;}
-  const live=all.filter(([k])=>!_festHidden(k));
-  const html=live.length?annCard(live[0][1],{footer:'HR Department · until '+fmt(live[0][1].expiryDate),dismissKey:live[0][0]}):'';
+    const ee=document.getElementById('empFestive');if(ee)ee.innerHTML=h+othersHtml;
+    const de=document.getElementById('dashFestive');if(de){if(festIsOff(lv[0]))de.innerHTML=h+othersHtml;else{window._festBanner=true;de.innerHTML='<div class="festScene fs-'+lv[1].theme+' fest-banner"><div class="fs-bg" aria-hidden="true">'+festLiveScene(lv[1].theme)+'</div>'+h+'</div>';window._festBanner=false;de.insertAdjacentHTML('beforeend',othersHtml);}}
+    wbLater();return;}
+  const html=othersHtml;
   ['empFestive','dashFestive'].forEach(id=>{const el=document.getElementById(id);if(el&&el._fh!==html){el.innerHTML=html;el._fh=html;}});
-  if(live.length&&live[0][1].theme==='welcome')setTimeout(welBannerBurst,50);
+  wbLater();
 }
+// 28q: redraw the dashboard and greetings when the date changes or when you come back to an open tab
+(function(){let day=localDateStr(new Date());const chk=()=>{const d=localDateStr(new Date());if(d!==day){day=d;try{if(currentRole&&currentRole!=='employee')updateDash();}catch(e){}try{['empFestive','dashFestive'].forEach(id=>{const el=document.getElementById(id);if(el)el._fh=null;});renderFestiveBanners();}catch(e){}try{if(typeof renderStaffGreeting==='function')renderStaffGreeting();}catch(e){}}};setInterval(chk,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk();});window.addEventListener('focus',chk);})();
 const _festCss='.fest-card{position:relative;overflow:hidden;border-radius:14px;margin-bottom:12px;box-shadow:0 4px 14px rgba(0,0,0,.12);background:#fff;}.fest-head{display:flex;align-items:center;gap:14px;background:#fff;padding:8px 18px;border-bottom:2px solid #C9A84C;position:relative;}.fest-head img{height:30px;width:auto;display:block;}.fest-div{width:1px;height:24px;background:#d9d9d9;}.fest-body{position:relative;padding:14px 20px;min-height:116px;}.fest-art{position:absolute;top:0;right:0;bottom:0;width:min(42%,260px);pointer-events:none;}.fest-text{position:relative;max-width:60%;}.fest-x{position:absolute;top:50%;right:10px;transform:translateY(-50%);z-index:3;border:none;background:#f1f1f1;color:#666;width:22px;height:22px;border-radius:50%;cursor:pointer;font-size:11px;line-height:22px;padding:0;}.fest-x:hover{background:#e2e2e2;}@media(max-width:760px){.fest-text{max-width:100%;}.fest-art{opacity:.2;width:70%;}}';
 (()=>{const st=document.createElement('style');st.textContent=_festCss;document.head.appendChild(st);})();
 window.annThemeChanged=function(fill){
