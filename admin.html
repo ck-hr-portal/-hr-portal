@@ -76,11 +76,11 @@ tr.click{cursor:pointer}tr.click:hover td{background:#FBF8EF}
 
 <div id="app" class="hide">
 <main>
-<nav id="tabs"><button data-t="work" id="tabWork">Process invoice</button><button data-t="reg">Register</button><button data-t="sum">Totals</button><button data-t="sup">Suppliers</button><button data-t="set">Settings</button><button data-t="log">History</button></nav>
+<nav id="tabs"><button data-t="work" id="tabWork">Process invoice</button><button data-t="reg">Register</button><button data-t="sum">Totals</button><button data-t="sup">Suppliers</button><button data-t="set">Set-up (one-time)</button><button data-t="log">History</button></nav>
 <!-- WORK -->
 <section class="tab" id="t-work">
 <div class="banner hide" id="setupWarn"></div>
-<div class="card"><div class="drop" id="drop">📄 <b>Choose the proforma invoice PDF</b> (or drop it here)<div class="muted">Digital PDFs are read exactly; scanned pages use OCR. The file is read on this computer and is not uploaded.</div><input type="file" id="file" accept="application/pdf" style="display:none"></div>
+<div class="card"><div class="drop" id="drop">📄 <b>Click here to choose the proforma invoice PDF</b> (or drag the file here)<div class="muted">Digital PDFs are read exactly; scanned pages use OCR. The file is read on this computer and is not uploaded.</div><input type="file" id="file" accept="application/pdf" style="display:none"></div>
 <div id="busy" class="muted" style="margin-top:8px"></div></div>
 <div class="grid" id="workGrid" style="display:none">
 <div>
@@ -163,8 +163,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:#FBF8EF}
 <label>Our NBF current account no.<input id="c_acct"></label><label>Our TRN (to recognise invoices addressed to us)<input id="c_ourTrn"></label>
 <label>Default tenor (days)<input id="c_tenor" type="number"></label><label>Default FTS code<input id="c_fts"></label><label>Currency<input id="c_cur"></label></div>
 <button class="btn p" id="cSaveDef" style="margin-top:6px">Save</button></div>
-<div class="card"><h3>Letter template (Word)</h3><p class="muted" id="tplSt"></p>
-<p class="muted">The template is kept in the portal database (not on GitHub). It must not contain a signature image or stamp. Fields in curly brackets are filled in by the page.</p>
+<div class="card"><h3>Bank letter layout (Word)</h3><p class="muted" id="tplSt"></p>
+<p class="muted"><b>Uploaded once. Change only if the bank letter format changes. Invoices are never uploaded here</b>: they are read in Process invoice. The layout must not contain a signature image or stamp.</p>
 <input type="file" id="tplFile" accept=".docx" style="width:auto"> <button class="btn" id="tplDl">⬇ Download current template</button></div>
 </section>
 
@@ -222,7 +222,8 @@ onAuthStateChanged(auth,async u=>{
   $('who').innerHTML='<div class="av">'+esc(ini||'?')+'</div><div><b>'+esc(ME)+'</b><small>'+esc(role)+'</small></div>';}
  $('gate').classList.add('hide');$('app').classList.remove('hide');setupTabs();listen();});
 function setupTabs(){const bs=[...document.querySelectorAll('#tabs button')];
- if(!CAN.pay)$('tabWork').classList.add('hide');
+ if(!CAN.pay&&ROLE!=='dev')$('tabWork').classList.add('hide');
+ if(ROLE==='dev'){$('setupWarn').insertAdjacentHTML('beforebegin','<div class="banner" style="background:#EEF2F7;border-color:#D6DEE8">Try mode: you can read an invoice, see the checks and download the draft letter. Approving is for the approver only, so nothing is saved here.</div>');}
  const first=CAN.pay?'work':CAN.bank?'sup':'reg';
  const show=t=>{bs.forEach(x=>x.classList.toggle('on',x.dataset.t===t));document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+t));};
  bs.forEach(b=>b.onclick=()=>show(b.dataset.t));show(first);
@@ -235,7 +236,7 @@ function listen(){
  ['sup','bank','bankConf','supHist','bankHist'].forEach(k=>on('adm/'+k,v=>{RAW[k]=v||{};buildSup();}));
  on('adm/reg',v=>{RAW.reg=v||{};REG=Object.values(RAW.reg).sort((a,b)=>(b.n||0)-(a.n||0));renderReg();renderSum();if(RCK)openRC(RCK);if(CUR)refreshChecks();});
  on('adm/log',v=>{RAW.log=v||{};renderLog();});}
-function setupWarn(){const w=[];if(!SET._saved)w.push('Reference numbers and letter defaults are not saved yet (Settings).');if(!TPL)w.push('The Word letter template is not uploaded yet (Settings).');if(SET._saved&&!SET.acct)w.push('Our NBF account number is empty (Settings).');
+function setupWarn(){const w=[];if(!SET._saved)w.push('Reference numbers and letter defaults are not saved yet (Set-up tab).');if(!TPL)w.push('The Word letter template is not uploaded yet (Set-up tab).');if(SET._saved&&!SET.acct)w.push('Our NBF account number is empty (Set-up tab).');
  $('setupWarn').classList.toggle('hide',!w.length);$('setupWarn').innerHTML='⚠ Before the first letter: '+w.map(esc).join(' ');}
 async function log(act,d){try{await W.set('adm/log/'+kid(),{at:serverTimestamp(),by:ME,act:String(act).slice(0,80),d:String(d||'').slice(0,1500)})}catch(e){console.warn('log',e)}}
 function fail(what,e){const c=(e&&(e.code||e.message))||'unknown error';alert(what+' could not be saved ('+c+').'+(/permission/i.test(c)?'\n\nIf this keeps happening, tell Dev: the access or the database rules may need updating.':'\n\nCheck the internet connection and try again.'));}
@@ -259,7 +260,7 @@ $('file').onchange=e=>{const f=e.target.files[0];if(f)openPdf(f);e.target.value=
 async function sha256(buf){if(!(window.crypto&&crypto.subtle)){const u=new Uint8Array(buf);let h1=2166136261>>>0,h2=0;for(let i=0;i<u.length;i++){h1=Math.imul(h1^u[i],16777619)>>>0;h2=(h2*31+u[i])>>>0;}return 'fnv'+h1.toString(16)+h2.toString(16)+u.length;}const h=await crypto.subtle.digest('SHA-256',buf);return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('');}
 function linesOf(items){const rows=[];items.filter(i=>i.str&&i.str.trim()).forEach(i=>{const y=i.transform[5],x=i.transform[4];let r=rows.find(r=>Math.abs(r.y-y)<3);if(!r){r={y,items:[]};rows.push(r);}r.items.push({x,s:i.str});});
   rows.sort((a,b)=>b.y-a.y);return rows.map(r=>{r.items.sort((a,b)=>a.x-b.x);return{y:r.y,text:r.items.map(i=>i.s).join(' ').replace(/\s+/g,' ').trim(),items:r.items};});}
-async function openPdf(file){if(!CAN.pay)return;
+async function openPdf(file){if(!CAN.pay&&ROLE!=='dev')return;
   $('busy').textContent='⏳ Reading '+file.name+' …';
   try{
     const buf=await file.arrayBuffer();const hash=await sha256(buf.slice(0));
@@ -417,9 +418,9 @@ function checks(){const R=[];if(!CUR)return R;const A=CUR.amounts,F=CUR.fields,S
   if(!$('l_date').value)add('red','date','Letter date is empty.');
   if(!(+$('l_tenor').value>0))add('red','tenor','Tenor is empty.');
   if(!$('l_fts').value.trim())add('red','fts','FTS code is empty.');
-  if(!SET._saved)add('red','set','Reference numbers are not set up yet (Settings tab).');
-  if(!TPL)add('red','tpl','The Word letter template is not uploaded yet (Settings tab).');
-  if(!(SET.acct||'').trim())add('red','acct','Our NBF account number is empty (Settings tab).');
+  if(!SET._saved)add('red','set','Reference numbers are not set up yet (Set-up tab).');
+  if(!TPL)add('red','tpl','The Word letter template is not uploaded yet (Set-up tab).');
+  if(!(SET.acct||'').trim())add('red','acct','Our NBF account number is empty (Set-up tab).');
   return R;}
 function refreshChecks(){if(!CUR)return;const R=checks();const order={red:0,amber:1,green:2};R.sort((a,b)=>order[a.lvl]-order[b.lvl]);
   $('flags').innerHTML=R.map(r=>'<div class="flag '+r.lvl+'"><span>'+(r.lvl==='red'?'⛔ ':r.lvl==='amber'?'⚠ ':'✓ ')+esc(r.txt)+'</span>'+(r.lvl==='amber'&&!/^addrw$/.test(r.id)?'<label style="white-space:nowrap;margin:0;color:inherit"><input type="checkbox" data-ack="'+esc(r.id)+'" '+(CUR.acks[r.id]?'checked':'')+' style="width:auto"> checked</label>':'')+'</div>').join('');
@@ -448,7 +449,7 @@ $('bPdf').onclick=async()=>{if(!CUR)return;try{await preview();const pages=[...$
 
 // ---------- approve: reserve the next number (transaction), then save the register line ----------
 $('bApprove').onclick=async()=>{if(!CUR||CUR.red||CUR.amb||!CAN.pay||CUR.approved)return;
-  if(!SET._saved||!TPL){alert('Settings and the Word template are needed first (Settings tab).');return}
+  if(!SET._saved||!TPL){alert('The set-up and the bank letter layout are needed first (Set-up tab).');return}
   if(!confirm('Approve and give reference '+nextRef()+'?\n\nThis does not pay anything. Print the Word file; the Managing Director signs at the bank.'))return;
   $('bApprove').disabled=true;let n=null;
   try{const tx=await runTransaction(ref(db,'adm/set/last'),v=>(typeof v==='number'?v:(+SET.last||0))+1);if(!tx.committed)throw new Error('not committed');n=tx.snapshot.val();}
