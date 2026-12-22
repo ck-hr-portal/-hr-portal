@@ -3,49 +3,80 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CK Portal · Smart Office</title>
+<title>CK Portal · Admin / Accounts Payable</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:'Segoe UI',system-ui,Arial,sans-serif;background:#F4F6F9;color:#26303D;font-size:14px}
-header{background:#fff;border-bottom:1px solid #E3E7ED;padding:10px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;position:sticky;top:0;z-index:20;box-shadow:0 1px 3px rgba(28,53,87,.06)}
-header .logo{display:flex;align-items:center;gap:9px;font-weight:700;color:#1C3557;font-size:15px}header .logo i{width:28px;height:28px;border-radius:7px;background:#1C3557;color:#C9A84C;display:grid;place-items:center;font:700 11px Georgia;font-style:normal}
-header .user{font-size:12.5px;color:#6B7685}header .user b{color:#26303D}
-nav{display:flex;gap:4px;padding:12px 20px 0;flex-wrap:wrap}nav button{border:1px solid #D3DDEB;background:#fff;padding:8px 14px;border-radius:8px 8px 0 0;cursor:pointer;font-size:13px;color:#26303D}
-nav button.on{background:#1C3557;color:#fff;border-color:#1C3557}
-main{padding:0 20px 40px;max-width:1500px}.tab{display:none}.tab.on{display:block}
-.card{background:#fff;border:1px solid #E3E7ED;border-radius:12px;padding:14px 16px;margin-top:12px;box-shadow:0 1px 2px rgba(28,53,87,.05)}
-.card h3{margin:0 0 10px;font-size:15px;color:#1C3557}
-.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:12px}
-@media(max-width:900px){.grid{grid-template-columns:1fr}}
-label{display:block;font-size:12px;color:#555;margin-bottom:6px}input,select,textarea{width:100%;padding:7px 9px;border:1px solid #cfd6df;border-radius:6px;font:inherit;font-size:13px}
-input[readonly]{background:#F7F9FB}
-.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
-.btn{border:1px solid #cfd6df;background:#fff;padding:7px 13px;border-radius:7px;cursor:pointer;font-size:13px;color:#26303D}
-.btn.p{background:#1C3557;color:#fff;border-color:#1C3557}.btn.g{background:#C9A84C;color:#1C3557;border-color:#C9A84C;font-weight:600}
+:root{--navy:#1C3557;--gold:#C9A84C;--ink:#1F2A37;--muted:#6B7685;--line:#E6EAF0;--bg:#F6F7F9;--soft:#FAFBFC}
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 'Segoe UI',system-ui,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+.top{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.bar{max-width:1400px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.logos{display:flex;align-items:center;gap:14px;padding-right:18px;border-right:1px solid var(--line)}.logos img{height:32px;display:block}
+.ttl b{display:block;font-size:17px;color:var(--navy);letter-spacing:-.2px}.ttl span{font-size:12px;color:var(--muted)}
+.me{margin-left:auto;display:flex;align-items:center;gap:12px}
+.chip{display:flex;align-items:center;gap:9px;background:#F3F5F8;border:1px solid var(--line);border-radius:999px;padding:4px 14px 4px 4px;font-size:12.5px}
+.av{width:30px;height:30px;border-radius:50%;background:var(--navy);color:var(--gold);display:grid;place-items:center;font-weight:700;font-size:12px}
+.chip small{display:block;color:var(--muted);font-size:11px;line-height:1.1}
+.goldline{height:3px;background:linear-gradient(90deg,var(--gold),#E4CF8F 40%,transparent)}
+main{max-width:1400px;margin:0 auto;padding:20px 28px 40px}
+nav#tabs{display:inline-flex;background:#fff;border:1px solid var(--line);border-radius:12px;padding:4px;gap:2px;margin-bottom:16px;flex-wrap:wrap}
+nav#tabs button{border:0;background:none;padding:8px 18px;border-radius:9px;color:var(--muted);font:600 13.5px 'Segoe UI',system-ui,Arial,sans-serif;cursor:pointer}
+nav#tabs button.on{background:var(--navy);color:#fff;box-shadow:inset 0 -2px 0 var(--gold)}
+.tab{display:none}.tab.on{display:block}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:16px}
+.tile{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;position:relative;overflow:hidden}
+.tile:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--navy)}.tile.g:before{background:var(--gold)}.tile.a:before{background:#C27C0E}.tile.r:before{background:#C0392B}
+.tile .k{font-size:12px;color:var(--muted);font-weight:600}.tile .v{font-size:23px;font-weight:700;color:var(--navy);margin-top:2px}.tile .n{font-size:12px;color:var(--muted)}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 20px;margin-bottom:14px;box-shadow:0 1px 2px rgba(28,53,87,.04)}
+.card h3{margin:0 0 10px;font-size:15.5px;color:var(--navy)}
+.ch{display:flex;align-items:flex-end;gap:12px;margin-bottom:12px;flex-wrap:wrap}.ch h3{margin:0}.ch p{margin:0;color:var(--muted);font-size:12.5px}.ch .tools{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tools input,.tools select{width:auto;min-width:150px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:14px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}.logos{border:0}}
+label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:600}
+input,select,textarea{width:100%;padding:8px 11px;border:1px solid var(--line);border-radius:9px;font:inherit;font-size:13px;background:var(--soft);color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:2px solid #C9A84C55;border-color:var(--gold);background:#fff}
+input[readonly]{background:#F3F5F8}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.btn{border:1px solid var(--line);background:#fff;padding:8px 14px;border-radius:9px;cursor:pointer;font:600 13px 'Segoe UI',system-ui,Arial,sans-serif;color:var(--navy)}
+.btn.p{background:var(--navy);color:#fff;border-color:var(--navy)}.btn.g{background:var(--gold);color:#1b1b1b;border-color:var(--gold)}.btn.r{color:#9E2F24;border-color:#F0C9C4}
 .btn:disabled{opacity:.45;cursor:not-allowed}
-table{width:100%;border-collapse:collapse;font-size:12.5px}td,th{padding:6px 8px;border-bottom:1px solid #eef1f5;text-align:left;vertical-align:top}th{background:#f6f8fb;color:#1C3557;white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-size:11.5px;color:var(--muted);font-weight:600;text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);background:var(--soft);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid #F0F2F5;vertical-align:top}td.r,th.r{text-align:right}
+tr.click{cursor:pointer}tr.click:hover td{background:#FBF8EF}
 .tw{overflow:auto;max-height:640px}
-.flag{padding:7px 10px;border-radius:7px;margin-bottom:6px;font-size:12.5px;display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+.ref{font-weight:700;color:var(--navy);white-space:nowrap}.sub{display:block;font-size:11.5px;color:var(--muted)}
+.flag{padding:8px 11px;border-radius:9px;margin-bottom:6px;font-size:12.5px;display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
 .flag.red{background:#fdecea;color:#a93226}.flag.amber{background:#fff4d6;color:#8a5a00}.flag.green{background:#e6f4ea;color:#1e7e45}
-.muted{color:#888;font-size:12px}.drop{border:2px dashed #b8c4d4;border-radius:10px;padding:22px;text-align:center;color:#555;background:#fafcff;cursor:pointer}
-#pv canvas{width:100%;border:1px solid #e3e7ee;border-radius:6px}
-#docPrev{background:#e9ecf1;padding:10px;border-radius:8px;max-height:900px;overflow:auto}
+.muted{color:var(--muted);font-size:12px}.drop{border:2px dashed #CBD4E1;border-radius:14px;padding:26px;text-align:center;color:#555;background:var(--soft);cursor:pointer}.drop:hover{border-color:var(--gold);background:#FFFCF4}
+#pv canvas{width:100%;border:1px solid var(--line);border-radius:8px}
+#docPrev{background:#e9ecf1;padding:10px;border-radius:10px;max-height:900px;overflow:auto}
 #docPrev .docx-wrapper{background:transparent;padding:0}
-.pill{display:inline-block;padding:1px 9px;border-radius:10px;font-size:11.5px;font-weight:700;white-space:nowrap}.pg{background:#E5F4EE;color:#1D6B4F}.pa{background:#FDF2DE;color:#8a5a00}.pr{background:#FBE7E5;color:#9E2F24}.pn{background:#EEF2F7;color:#1C3557}
-.banner{background:#FFF8EA;border:1px solid #F0D9A6;border-radius:10px;padding:9px 12px;font-size:13px;margin-top:12px}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap}.pg{background:#E5F4EE;color:#1D6B4F}.pa{background:#FDF2DE;color:#8a5a00}.pr{background:#FBE7E5;color:#9E2F24}.pn{background:#EEF2F7;color:var(--navy)}.pb{background:#E7F0FB;color:#1F5C99}.pgy{background:#EEF0F3;color:#59626F}
+.banner{background:#FFF8EA;border:1px solid #F0D9A6;border-radius:12px;padding:10px 14px;font-size:13px;margin-bottom:14px}
 .hide{display:none!important}
 #gate{display:grid;place-items:center;min-height:70vh}#gate .card{max-width:460px;text-align:center}
-.modal{position:fixed;inset:0;background:rgba(23,35,56,.35);z-index:40;display:grid;place-items:center;padding:16px}.modal .box{background:#fff;border-radius:14px;max-width:560px;width:100%;padding:18px 20px}
+.modal{position:fixed;inset:0;background:rgba(23,35,56,.38);z-index:40;display:grid;place-items:center;padding:16px}
+.modal .box{background:#fff;border-radius:18px;max-width:980px;width:100%;max-height:92vh;overflow:auto;padding:0;box-shadow:0 20px 50px rgba(28,53,87,.25)}
+.mh{display:flex;align-items:center;gap:12px;padding:16px 22px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:2}.mh b{font-size:18px;color:var(--navy)}
+.mb{padding:16px 22px 22px}.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 14px;margin-bottom:12px}.kv div{font-size:12px;color:var(--muted)}.kv b{display:block;font-size:13.5px;color:var(--ink);font-weight:600}
+.sec{font-size:12px;font-weight:700;color:var(--navy);text-transform:none;margin:14px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.steps{display:flex;gap:0;margin:4px 0 14px;flex-wrap:wrap}.steps div{flex:1;min-width:120px;text-align:center;font-size:11.5px;color:var(--muted);padding-top:10px;border-top:3px solid var(--line)}.steps div.done{border-color:var(--gold);color:var(--navy);font-weight:700}.steps div.x{border-color:#C0392B;color:#9E2F24;font-weight:700}
+.due-r{color:#9E2F24;font-weight:700}.due-a{color:#8a5a00;font-weight:700}
 </style>
 </head>
 <body>
-<header><div class="logo"><i>CK</i>Smart Office · Payables <span class="muted" style="font-weight:400">· loan drawdown letters</span></div>
-<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="user" id="who">Loading…</span><button class="btn" id="toHR">← HR Portal</button></div></header>
+<div class="top"><div class="bar">
+<div class="logos"><img src="ck_logo.png" alt="CK Architecture Interiors" onerror="this.style.display='none'"><img src="ckc_logo.png" alt="CKC Building Contracting" onerror="this.style.display='none'"></div>
+<div class="ttl"><b>Admin / Accounts Payable</b><span>Suppliers · NBF loan drawdown letters</span></div>
+<div class="me"><div class="chip" id="who"><div class="av">…</div><div><b>Loading…</b></div></div><button class="btn" id="toHR">← HR Portal</button></div>
+</div><div class="goldline"></div></div>
 
 <section id="gate"><div class="card"><h3 id="gateT">Loading…</h3><p class="muted" id="gateM"></p><div id="gateB"></div></div></section>
 
 <div id="app" class="hide">
-<nav id="tabs"><button data-t="work" id="tabWork">Process invoice</button><button data-t="reg">Register</button><button data-t="sup">Suppliers</button><button data-t="set">Settings</button><button data-t="log">History</button></nav>
 <main>
+<nav id="tabs"><button data-t="work" id="tabWork">Process invoice</button><button data-t="reg">Register</button><button data-t="sum">Totals</button><button data-t="sup">Suppliers</button><button data-t="set">Settings</button><button data-t="log">History</button></nav>
 <!-- WORK -->
 <section class="tab" id="t-work">
 <div class="banner hide" id="setupWarn"></div>
@@ -86,10 +117,21 @@ table{width:100%;border-collapse:collapse;font-size:12.5px}td,th{padding:6px 8px
 </section>
 
 <!-- REGISTER -->
-<section class="tab" id="t-reg"><div class="card"><h3>Reference register</h3>
-<div class="row" style="margin-bottom:8px"><label>Search<input id="regQ" placeholder="Reference, supplier, invoice, project"></label><label>Status<select id="regSt"><option value="">All</option><option>Approved</option><option>Signed at bank</option><option>Completed</option><option>Cancelled</option></select></label></div>
+<section class="tab" id="t-reg">
+<div class="tiles" id="regTiles"></div>
+<div class="card"><div class="ch"><div><h3>Reference register</h3><p>Every approved letter: status, loan due date and documents. Click a line to open its record card.</p></div>
+<div class="tools"><input id="regQ" placeholder="Search reference, supplier, invoice, project, amount" style="min-width:260px"><select id="regSt"><option value="">All statuses</option><option>Approved</option><option>Submitted to bank</option><option>Disbursed</option><option>Repaid</option><option>Cancelled</option><option value="open">Loan not repaid</option></select>
+<input type="date" id="regFrom" title="Letter date from"><input type="date" id="regTo" title="Letter date to"><button class="btn" id="regXls">⬇ Excel for auditors</button></div></div>
 <div class="tw"><table id="regTbl"></table></div>
-<p class="muted" id="regSum"></p></div></section>
+<div style="display:flex;justify-content:space-between;margin-top:10px" class="muted"><span id="regCnt"></span><span id="regSum"></span></div></div>
+</section>
+
+<!-- TOTALS -->
+<section class="tab" id="t-sum">
+<div class="card"><div class="ch"><div><h3>By supplier</h3><p>All letters that are not cancelled. "Loans open" = disbursed or waiting at the bank, not yet repaid.</p></div></div><div class="tw"><table id="sumSup"></table></div></div>
+<div class="card"><div class="ch"><div><h3>By project</h3><p>Grouped by the project code on the letter.</p></div></div><div class="tw"><table id="sumProj"></table></div></div>
+<div class="card"><div class="ch"><div><h3>Work progress against contract (from the suppliers' own invoices)</h3><p>Figures from the latest invoice of each supplier and project. Check them against the contract file.</p></div></div><div class="tw"><table id="sumProg"></table></div></div>
+</section>
 
 <!-- SUPPLIERS -->
 <section class="tab" id="t-sup">
@@ -130,6 +172,7 @@ table{width:100%;border-collapse:collapse;font-size:12.5px}td,th{padding:6px 8px
 <section class="tab" id="t-log"><div class="card"><h3>History</h3><div class="tw"><table id="logTbl"></table></div></div></section>
 </main>
 </div>
+<div class="modal hide" id="rc"><div class="box"><div class="mh"><b id="rcT"></b><span id="rcSt"></span><button class="btn" id="rcX" style="margin-left:auto">Close</button></div><div class="mb" id="rcB"></div></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pizzip@3.1.7/dist/pizzip.min.js"></script>
@@ -144,8 +187,8 @@ import { getDatabase, ref, get, onValue, set as _set, update as _update, push, r
 import { initializeAuth, browserSessionPersistence, onAuthStateChanged, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 const FC={apiKey:"AIzaSyA_NToPyXvchX3XrApN937DpDcWOoJ7LTY",authDomain:"ck-hr-project.firebaseapp.com",databaseURL:"https://ck-hr-project-default-rtdb.europe-west1.firebasedatabase.app",projectId:"ck-hr-project",storageBucket:"ck-hr-project.firebasestorage.app",messagingSenderId:"552309455585",appId:"1:552309455585:web:8e8ee62306cece974c15a0"};
 const app=initializeApp(FC),db=getDatabase(app),auth=initializeAuth(app,{persistence:browserSessionPersistence});
-// Safety lock: this page only ever writes inside adm/ (Smart Office). HR Portal data is never changed here.
-const guard=p=>{if(typeof p!=='string'||!/^adm(\/|$)/.test(p)||p.includes('..'))throw new Error('Blocked: Smart Office only writes to adm/ ('+p+')');if(!CAN.write)throw new Error('View only');};
+// Safety lock: this page only ever writes inside adm/ (Accounts Payable). HR Portal data is never changed here.
+const guard=p=>{if(typeof p!=='string'||!/^adm(\/|$)/.test(p)||p.includes('..'))throw new Error('Blocked: Accounts Payable only writes to adm/ ('+p+')');if(!CAN.write)throw new Error('View only');};
 const W={set:(p,v)=>{guard(p);return _set(ref(db,p),v)},update:(p,v)=>{guard(p);Object.keys(v).forEach(k=>guard(p+'/'+k));return _update(ref(db,p),v)}};
 window.__admGuard=guard;
 const $=id=>document.getElementById(id);
@@ -154,6 +197,10 @@ const kid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const localISO=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const dt=t=>t?new Date(t).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
 const mask=ib=>ib?'…'+String(ib).slice(-4):'';
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmtDate=d=>{const m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?(+m[3])+' '+MON[+m[2]-1]+' '+m[1]:String(d||'');};
+const addDays=(d,n)=>{const m=String(d).match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!m)return '';const x=new Date(+m[1],+m[2]-1,+m[3]);x.setDate(x.getDate()+n);return localISO(x);};
+const daysTo=d=>{const m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!m)return null;const t=new Date();t.setHours(0,0,0,0);return Math.round((new Date(+m[1],+m[2]-1,+m[3])-t)/86400000);};
 const toHR=()=>{try{if(window.opener&&!window.opener.closed){window.opener.focus();window.close();return}}catch(e){}location.href='./index.html'};$('toHR').onclick=toHR;
 
 // ---------- who is signed in ----------
@@ -161,17 +208,18 @@ let ME='',MYUID='',ROLE='';const CAN={pay:false,bank:false,set:false,write:false
 let SET={},TPL=null,SUP=[],REG=[],RAW={sup:{},bank:{},bankConf:{},supHist:{},bankHist:{},reg:{},log:{}};
 function gate(t,m,b){$('gate').classList.remove('hide');$('app').classList.add('hide');$('gateT').textContent=t;$('gateM').textContent=m;$('gateB').innerHTML=b||''}
 onAuthStateChanged(auth,async u=>{
- if(!u){$('who').textContent='Not signed in';gate('Sign in to Smart Office','Same username and password as the HR Portal.','<div style="display:grid;gap:8px;text-align:left;margin-top:6px"><input id="lgU" placeholder="Username or company email" autocomplete="username"><input id="lgP" type="password" placeholder="Password" autocomplete="current-password"><button class="btn p" id="lgB">Sign in</button><span class="muted" id="lgE" style="color:#a93226"></span></div>');
+ if(!u){$('who').textContent='Not signed in';gate('Sign in to Admin / Accounts Payable','Same username and password as the HR Portal.','<div style="display:grid;gap:8px;text-align:left;margin-top:6px"><input id="lgU" placeholder="Username or company email" autocomplete="username"><input id="lgP" type="password" placeholder="Password" autocomplete="current-password"><button class="btn p" id="lgB">Sign in</button><span class="muted" id="lgE" style="color:#a93226"></span></div>');
   const go=async()=>{const raw=$('lgU').value.trim().toLowerCase(),pw=$('lgP').value;if(!raw||!pw){$('lgE').textContent='Enter your username and password.';return}$('lgB').disabled=true;try{await signInWithEmailAndPassword(auth,raw.includes('@')?raw:raw+'@ckhr.internal',pw)}catch(e){$('lgE').textContent='Sign-in failed: please check the username and password.';$('lgB').disabled=false}};
   $('lgB').onclick=go;$('lgP').onkeydown=e=>{if(e.key==='Enter')go()};return}
  const em=(u.email||'').toLowerCase();MYUID=u.uid;
  if(em==='dev@ckhr.internal'){ROLE='dev';ME='HR Director';CAN.set=true;CAN.write=true}
  else if(em==='cem@ckhr.internal'){ROLE='ceo';ME='CEO'}
  else{let m=null;try{m=(await get(ref(db,'staffMap/'+u.uid))).val()}catch(e){}
-  if(!m||m.enabled!==true||!(m.admPay===true||m.admBank===true)){gate('No access','Smart Office is only for the people HR has given access to. If you need it, please contact HR.');return}
+  if(!m||m.enabled!==true||!(m.admPay===true||m.admBank===true)){gate('No access','Accounts Payable is only for the people HR has given access to. If you need it, please contact HR.');return}
   ROLE='staff';CAN.pay=m.admPay===true;CAN.bank=m.admBank===true;CAN.set=CAN.pay;CAN.write=true;
   try{const v=(await get(ref(db,'staffView/'+m.empKey))).val()||{};ME=v.name||em}catch(e){ME=em}}
- $('who').innerHTML='Signed in · <b>'+esc(ME)+'</b> · '+esc(ROLE==='ceo'?'view only':ROLE==='dev'?'HR (view and settings)':[CAN.pay?'approver':'',CAN.bank?'bank details':''].filter(Boolean).join(' + '));
+ {const role=ROLE==='ceo'?'View only':ROLE==='dev'?'HR · view and settings':[CAN.pay?'Approver':'',CAN.bank?'Bank details':''].filter(Boolean).join(' + ');const ini=String(ME).split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();
+  $('who').innerHTML='<div class="av">'+esc(ini||'?')+'</div><div><b>'+esc(ME)+'</b><small>'+esc(role)+'</small></div>';}
  $('gate').classList.add('hide');$('app').classList.remove('hide');setupTabs();listen();});
 function setupTabs(){const bs=[...document.querySelectorAll('#tabs button')];
  if(!CAN.pay)$('tabWork').classList.add('hide');
@@ -185,7 +233,7 @@ function listen(){
  on('adm/set',v=>{SET=Object.assign({prefix:'CK-STL-AMP-',last:0,tenor:120,fts:'TTS',cur:'AED',acct:'',ourTrn:'100049753500003'},v||{});SET._saved=!!v;loadSettings();setupWarn();if(CUR&&!CUR.approved)fillLetter(true);if(CUR)refreshChecks();});
  on('adm/tpl',v=>{TPL=v&&v.b64?v:null;$('tplSt').innerHTML=TPL?'Current template: <b>'+esc(TPL.name)+'</b> · uploaded by '+esc(TPL.by)+' · '+dt(TPL.at):'<span style="color:#a93226">No template uploaded yet.</span>';setupWarn();});
  ['sup','bank','bankConf','supHist','bankHist'].forEach(k=>on('adm/'+k,v=>{RAW[k]=v||{};buildSup();}));
- on('adm/reg',v=>{RAW.reg=v||{};REG=Object.values(RAW.reg).sort((a,b)=>(b.n||0)-(a.n||0));renderReg();if(CUR)refreshChecks();});
+ on('adm/reg',v=>{RAW.reg=v||{};REG=Object.values(RAW.reg).sort((a,b)=>(b.n||0)-(a.n||0));renderReg();renderSum();if(RCK)openRC(RCK);if(CUR)refreshChecks();});
  on('adm/log',v=>{RAW.log=v||{};renderLog();});}
 function setupWarn(){const w=[];if(!SET._saved)w.push('Reference numbers and letter defaults are not saved yet (Settings).');if(!TPL)w.push('The Word letter template is not uploaded yet (Settings).');if(SET._saved&&!SET.acct)w.push('Our NBF account number is empty (Settings).');
  $('setupWarn').classList.toggle('hide',!w.length);$('setupWarn').innerHTML='⚠ Before the first letter: '+w.map(esc).join(' ');}
@@ -302,6 +350,21 @@ function fillLetter(keepManual){if(!CUR)return;const F=CUR.fields;
 $('l_amt').oninput=()=>{$('l_amt').dataset.manual=1;refreshChecks();};$('l_purpose').oninput=()=>{$('l_purpose').dataset.manual=1;};
 ['l_date','l_tenor','l_fts'].forEach(id=>$(id).addEventListener('input',refreshChecks));
 // ---------- checks ----------
+// ---------- extra duplicate checks: same work billed again ----------
+const live=r=>r.status!=='Cancelled';
+const invBase=x=>String(x||'').toUpperCase().replace(/[\s]/g,'').replace(/[-\/_]?(R|REV|REVISED|V)\.?[0-9]{0,2}$/,'').replace(/[^A-Z0-9]/g,'');
+function dupMore(F,A,add){const S=CUR.sup;if(!S)return;const mine=REG.filter(r=>live(r)&&r.supId===S.id);
+  const ref=r=>r.ref+' ('+fmtDate(r.date)+')';
+  if(F.inv){const b=invBase(F.inv);const rv=mine.find(r=>r.inv&&r.inv!==F.inv&&invBase(r.inv)===b);if(rv)add('amber','dupRev','Invoice '+F.inv+' looks like a revised copy of invoice '+rv.inv+', already in '+ref(rv)+'. Check it is not the same work billed again.');
+    else if(/\b(REV|REVISED|R[0-9])\b/i.test(F.inv))add('amber','dupRev2','The invoice number '+F.inv+' says revised. Check which earlier invoice it replaces.');}
+  if(A.net!=null){const same=mine.find(r=>r.amt===A.net&&r.inv!==F.inv);if(same)add('amber','dupAmt','Same supplier and same amount (AED '+fmtC(A.net)+') as '+ref(same)+'. Check it is not the same work billed again.');}
+  const code=(F.code||'').toUpperCase();const proj=mine.filter(r=>code&&String(r.code||'').toUpperCase()===code&&r.amts);
+  if(A.curTotal!=null){const sc=proj.find(r=>r.amts.curTotal===A.curTotal);if(sc)add('amber','dupCur','The current work amount (AED '+fmtC(A.curTotal)+') is the same as in '+ref(sc)+' for project '+code+'. Check the work items are new.');}
+  const last=proj.filter(r=>r.amts.workTotal!=null).sort((x,y)=>y.amts.workTotal-x.amts.workTotal)[0];
+  if(last){if(A.prevTotal!=null&&A.prevTotal<last.amts.workTotal-100)add('red','dupPrev','Work may be billed twice: this invoice says work done before was AED '+fmtC(A.prevTotal)+', but '+ref(last)+' already covered work up to AED '+fmtC(last.amts.workTotal)+' on '+code+'.');
+    if(A.workTotal!=null&&A.workTotal<=last.amts.workTotal)add('amber','dupNoNew','No new work: total work on this invoice (AED '+fmtC(A.workTotal)+') is not more than in '+ref(last)+' (AED '+fmtC(last.amts.workTotal)+').');
+    else if(A.workTotal!=null&&A.prevTotal!=null&&A.prevTotal>=last.amts.workTotal-100)add('green','prog','Work progress follows on from '+ref(last)+'.');}
+  if(A.contract!=null){const paid=proj.reduce((t,r)=>t+(r.amts&&r.amts.due!=null?r.amts.due:0),0);const now=(A.due!=null?A.due:A.total!=null?A.total:0);if(paid+now>A.contract)add('red','overC','Letters for '+code+' (excl. VAT) would come to AED '+fmtC(paid+now)+', more than the contract value AED '+fmtC(A.contract)+'.');}}
 function checks(){const R=[];if(!CUR)return R;const A=CUR.amounts,F=CUR.fields,S=CUR.sup;const add=(lvl,id,txt)=>R.push({lvl,id,txt});
   const eq=(a,b)=>a!=null&&b!=null&&Math.abs(a-b)<=1;
   // supplier
@@ -349,6 +412,7 @@ function checks(){const R=[];if(!CUR)return R;const A=CUR.amounts,F=CUR.fields,S
   if(dupInv)add('red','dup','Invoice '+F.inv+' from this supplier already has letter '+dupInv.ref+' ('+dupInv.status+').');
   const dupFile=REG.find(r=>r.hash===CUR.hash&&r!==dupInv);if(dupFile)add('amber','dupf','This exact file was used before for '+dupFile.ref+' (maybe renamed).');
   if(!dupInv&&!dupFile)add('green','dup','No earlier letter for this invoice or file.');
+  dupMore(F,A,add);
   // letter
   if(!$('l_date').value)add('red','date','Letter date is empty.');
   if(!(+$('l_tenor').value>0))add('red','tenor','Tenor is empty.');
@@ -391,27 +455,100 @@ $('bApprove').onclick=async()=>{if(!CUR||CUR.red||CUR.amb||!CAN.pay||CUR.approve
   catch(e){fail('The reference number',e);refreshChecks();return}
   const refNo=SET.prefix+String(n).padStart(3,'0'),F=CUR.fields,amt=toC($('l_amt').value);
   const flags=checks().filter(r=>r.lvl!=='green').map(r=>(r.lvl==='red'?'RED ':'AMBER ')+r.txt+(CUR.acks[r.id]?' [checked by '+CUR.acks[r.id]+']':'')).join(' | ').slice(0,4000);
-  const rec={ref:refNo,n,supId:CUR.sup?CUR.sup.id:'',sup:CUR.sup?CUR.sup.name:'',trn:F.trn||'',inv:F.inv||'',invDate:F.invDate||'',proj:(F.proj||'').slice(0,200),code:F.code||'',amt,date:$('l_date').value,tenor:+$('l_tenor').value||0,fts:$('l_fts').value.trim(),purpose:$('l_purpose').value.slice(0,300),hash:CUR.hash||'',file:(CUR.file.name||'').slice(0,200),by:ME,at:serverTimestamp(),status:'Approved',drive:'',flags};
+  const S0=CUR.sup||{};const amts={};Object.entries(CUR.amounts||{}).forEach(([k,v])=>{if(typeof v==='number'&&/^[a-zA-Z]{1,20}$/.test(k))amts[k]=v;});
+  const bankUsed={bank:S0.bank||'',iban:S0.iban||'',swift:S0.swift||'',by:S0.bankBy||'',confBy:S0.confBy||'',confAt:S0.confAt||0,enteredAt:S0.bankAt||0};
+  const acks=Object.entries(CUR.acks||{}).filter(([k,v])=>v).map(([k,v])=>k+': '+v).join('; ').slice(0,2000);
+  const rec={amts,bankUsed,acks,cur:SET.cur||'AED',due:addDays($('l_date').value,+$('l_tenor').value||0),ref:refNo,n,supId:CUR.sup?CUR.sup.id:'',sup:CUR.sup?CUR.sup.name:'',trn:F.trn||'',inv:F.inv||'',invDate:F.invDate||'',proj:(F.proj||'').slice(0,200),code:F.code||'',amt,date:$('l_date').value,tenor:+$('l_tenor').value||0,fts:$('l_fts').value.trim(),purpose:$('l_purpose').value.slice(0,300),hash:CUR.hash||'',file:(CUR.file.name||'').slice(0,200),by:ME,at:serverTimestamp(),status:'Approved',docs:{proforma:'',letter:'',bank:''},flags};
   try{await W.set('adm/reg/'+refNo.replace(/[^-A-Za-z0-9_]/g,'_'),rec);}
   catch(e){log('Approval failed after number '+refNo+' was reserved',String(e&&e.code||e));fail('The register line for '+refNo+' (the number is reserved; tell Dev)',e);return}
   CUR.approved={ref:refNo,n};$('l_ref').value=refNo;log('Letter approved',refNo+' · '+rec.sup+' · '+rec.inv+' · AED '+fmtC(amt));refreshChecks();
   alert('Approved as '+refNo+'.\n\nNow download the Word (or PDF) for signing.');};
 
 // ---------- register ----------
-const ST=['Approved','Signed at bank','Completed','Cancelled'],stPill=s=>'<span class="pill '+({Approved:'pn','Signed at bank':'pa',Completed:'pg',Cancelled:'pr'}[s]||'pn')+'">'+esc(s)+'</span>';
-function renderReg(){const q=$('regQ').value.trim().toLowerCase(),st=$('regSt').value;
-  const rows=REG.filter(r=>(!st||r.status===st)&&(!q||[r.ref,r.sup,r.inv,r.code,r.proj].join(' ').toLowerCase().includes(q)));
-  $('regTbl').innerHTML='<tr><th>Ref</th><th>Letter date</th><th>Supplier</th><th>Invoice</th><th>Project</th><th style="text-align:right">AED</th><th>Status</th><th>Signed copy (Drive)</th><th>Approved by</th></tr>'+(rows.length?rows.map(r=>{const k=r.ref.replace(/[^-A-Za-z0-9_]/g,'_');return '<tr><td><b>'+esc(r.ref)+'</b>'+(r.flags?'<br><a href="#" data-fl="'+esc(k)+'" class="muted">checks</a>':'')+'</td><td>'+esc(r.date)+'</td><td>'+esc(r.sup)+'</td><td>'+esc(r.inv)+'<br><span class="muted">'+esc(r.invDate)+'</span></td><td>'+esc(r.code||r.proj)+'</td><td style="text-align:right">'+fmtC(r.amt)+'</td><td>'+(CAN.pay?'<select data-st="'+esc(k)+'" style="width:auto">'+ST.map(s=>'<option'+(s===r.status?' selected':'')+'>'+s+'</option>').join('')+'</select>':stPill(r.status))+'</td><td>'+(r.drive?'<a href="'+esc(r.drive)+'" target="_blank" rel="noopener">Open</a>':'<span class="muted">none</span>')+(CAN.pay?' · <a href="#" data-ln="'+esc(k)+'">'+(r.drive?'change':'+ add link')+'</a>':'')+'</td><td>'+esc(r.by)+'<br><span class="muted">'+dt(r.at)+'</span></td></tr>'}).join(''):'<tr><td colspan="9" class="muted">No letters yet.</td></tr>');
-  const tot=rows.filter(r=>r.status!=='Cancelled').reduce((a,r)=>a+(r.amt||0),0);$('regSum').textContent=rows.length+' letter'+(rows.length===1?'':'s')+' shown · total (not cancelled) AED '+fmtC(tot);
-  $('regTbl').querySelectorAll('[data-st]').forEach(s=>s.onchange=async()=>{const k=s.dataset.st,r=RAW.reg[k];const old=r.status,nw=s.value;let why='';
-    if(nw==='Cancelled'||old==='Cancelled'||old==='Completed'){why=askReason('the status of '+r.ref);if(why==null){s.value=old;return}}
-    try{await W.update('adm/reg/'+k,{status:nw,['h/'+kid()]:{at:serverTimestamp(),by:ME,act:('Status '+old+' -> '+nw+(why?' · '+why:'')).slice(0,200)}});log('Status changed',r.ref+': '+old+' -> '+nw+(why?' · '+why:''));}catch(e){s.value=old;fail('The status',e)}});
-  $('regTbl').querySelectorAll('[data-ln]').forEach(a=>a.onclick=async e=>{e.preventDefault();const k=a.dataset.ln,r=RAW.reg[k];const u=prompt('Paste the Google Drive link of the signed copy (starts with https://):',r.drive||'');if(u==null)return;const v=u.trim();
-    if(v&&!/^https:\/\/\S+$/.test(v)){alert('The link must start with https:// and have no spaces.');return}
-    let why='';if(r.drive){why=askReason('the Drive link of '+r.ref);if(why==null)return}
-    try{await W.update('adm/reg/'+k,{drive:v,['h/'+kid()]:{at:serverTimestamp(),by:ME,act:((r.drive?'Drive link changed (old: '+r.drive+')':'Drive link added')+(why?' · '+why:'')).slice(0,200)}});log(r.drive?'Drive link changed':'Drive link added',r.ref+(why?' · '+why:''));}catch(e2){fail('The link',e2)}});
-  $('regTbl').querySelectorAll('[data-fl]').forEach(a=>a.onclick=e=>{e.preventDefault();const r=RAW.reg[a.dataset.fl];const h=Object.values(r.h||{}).sort((x,y)=>x.at-y.at).map(x=>dt(x.at)+' · '+x.by+' · '+x.act).join('\n');alert(r.ref+'\n\nChecks open at approval (amber ones ticked):\n'+String(r.flags||'none').split(' | ').join('\n')+(h?'\n\nChanges after approval:\n'+h:''));});}
-$('regQ').oninput=renderReg;$('regSt').onchange=renderReg;
+const STS=['Approved','Submitted to bank','Disbursed','Repaid','Cancelled'];
+const stPill=s=>'<span class="pill '+({Approved:'pn','Submitted to bank':'pb',Disbursed:'pa',Repaid:'pg',Cancelled:'pgy','Signed at bank':'pb',Completed:'pg'}[s]||'pn')+'">'+esc(s)+'</span>';
+const openLoan=r=>r.status==='Approved'||r.status==='Submitted to bank'||r.status==='Disbursed';
+const keyOf=r=>String(r.ref).replace(/[^-A-Za-z0-9_]/g,'_');
+function dueCell(r){if(!r.due)return '';const d=daysTo(r.due);if(!openLoan(r))return fmtDate(r.due);
+  return fmtDate(r.due)+'<span class="sub '+(d<0?'due-r':d<=30?'due-a':'')+'">'+(d<0?(-d)+' days overdue':d===0?'due today':d+' days left')+'</span>';}
+function regRows(){const q=$('regQ').value.trim().toLowerCase(),st=$('regSt').value,f=$('regFrom').value,t=$('regTo').value;
+  return REG.filter(r=>(!st||(st==='open'?openLoan(r):r.status===st))&&(!f||r.date>=f)&&(!t||r.date<=t)&&(!q||[r.ref,r.sup,r.inv,r.code,r.proj,fmtC(r.amt),(r.disb||{}).ref].join(' ').toLowerCase().includes(q)));}
+function renderReg(){const rows=regRows();
+  const ym=localISO().slice(0,7),mon=REG.filter(r=>live(r)&&String(r.date).startsWith(ym));
+  const due30=REG.filter(r=>openLoan(r)&&r.due&&daysTo(r.due)<=30),over=due30.filter(r=>daysTo(r.due)<0);
+  const unconf=SUP.filter(x=>!x.off&&!x.confBy).length;
+  $('regTiles').innerHTML=[['','Letters this month',mon.length,MON[+ym.slice(5)-1]+' '+ym.slice(0,4)],['g','Amount this month','AED '+fmtC(mon.reduce((a,r)=>a+(r.amt||0),0)),'not counting cancelled'],
+    [over.length?'r':'a','Loans due in the next 30 days',due30.length,over.length?over.length+' overdue · AED '+fmtC(due30.reduce((a,r)=>a+(r.amt||0),0)):'AED '+fmtC(due30.reduce((a,r)=>a+(r.amt||0),0))],
+    ['','Suppliers · bank not confirmed',unconf,unconf?'needs the approver':'all confirmed']].map(([c,k,v,n])=>'<div class="tile '+c+'"><div class="k">'+k+'</div><div class="v">'+esc(v)+'</div><div class="n">'+esc(n)+'</div></div>').join('');
+  $('regTbl').innerHTML='<tr><th>Reference</th><th>Letter date</th><th>Supplier</th><th>Invoice</th><th>Project</th><th class="r">Amount (AED)</th><th>Loan due</th><th>Status</th><th>Documents</th></tr>'+(rows.length?rows.map(r=>{const D=r.docs||{};const nd=['proforma','letter','bank'].filter(k=>D[k]).length;
+    return '<tr class="click" data-rc="'+esc(keyOf(r))+'"><td class="ref">'+esc(r.ref)+'</td><td>'+fmtDate(r.date)+'</td><td>'+esc(r.sup)+'</td><td>'+esc(r.inv)+'<span class="sub">'+esc(r.invDate)+'</span></td><td>'+esc(r.code||r.proj)+'</td><td class="r">'+fmtC(r.amt)+'</td><td>'+dueCell(r)+'</td><td>'+stPill(r.status)+'</td><td>'+(nd?nd+' of 3 linked':'<span class="muted">none yet</span>')+'</td></tr>'}).join(''):'<tr><td colspan="9" class="muted" style="padding:22px 10px">No letters'+(REG.length?' match the filters.':' yet. Approved letters appear here.')+'</td></tr>');
+  $('regCnt').textContent=rows.length+' letter'+(rows.length===1?'':'s')+' shown';$('regSum').innerHTML='Total (not cancelled) <b style="color:#1C3557">AED '+fmtC(rows.filter(live).reduce((a,r)=>a+(r.amt||0),0))+'</b>';
+  $('regTbl').querySelectorAll('[data-rc]').forEach(tr=>tr.onclick=()=>openRC(tr.dataset.rc));}
+['regQ','regSt','regFrom','regTo'].forEach(id=>$(id).addEventListener(id==='regQ'?'input':'change',renderReg));
+
+// ---------- record card ----------
+let RCK=null;$('rcX').onclick=()=>{RCK=null;$('rc').classList.add('hide');};$('rc').onclick=e=>{if(e.target.id==='rc')$('rcX').onclick();};
+const ALAB={contract:'Contract value',advReceived:'Advance received',prevTotal:'Previous work',curTotal:'Current work',workTotal:'Total work done',advDeduct:'Advance deduction',retention:'Retention',otherDeduct:'Other deductions',dedTotal:'Total deductions',beforeInterim:'Before interim payment',interim:'Interim payment received',subTotal:'Sub total',due:'Amount due (excl. VAT)',total:'Total (excl. VAT)',vat:'VAT',net:'Net payable (incl. VAT)'};
+function openRC(k){const r=RAW.reg[k];if(!r){$('rcX').onclick();return}RCK=k;$('rc').classList.remove('hide');
+  $('rcT').textContent=r.ref;$('rcSt').innerHTML=stPill(r.status);
+  const D=r.docs||{},B=r.bankUsed||{},A=r.amts||{},can=CAN.pay;const kv=a=>'<div class="kv">'+a.map(([l,v])=>'<div>'+l+'<b>'+(v===''||v==null?'—':v)+'</b></div>').join('')+'</div>';
+  const step=['Approved','Submitted to bank','Disbursed','Repaid'],si=step.indexOf(r.status);
+  let h='<div class="steps">'+step.map((x,i)=>'<div class="'+(r.status==='Cancelled'?'':(i<=si?'done':''))+'">'+x+'</div>').join('')+(r.status==='Cancelled'?'<div class="x">Cancelled</div>':'')+'</div>';
+  h+=kv([['Supplier',esc(r.sup)],['Supplier TRN',esc(r.trn)],['Invoice',esc(r.inv)],['Invoice date',esc(r.invDate)],['Project',esc(r.code?r.code+' · ':'')+esc(r.proj)],['Purpose',esc(r.purpose)]]);
+  h+='<div class="sec">Loan</div>'+kv([['Amount',(r.cur||'AED')+' '+fmtC(r.amt)],['Letter / value date',fmtDate(r.date)],['Tenor',esc(r.tenor)+' days'],['Repayment due',dueCell(r)],['FTS code',esc(r.fts)],['Approved by',esc(r.by)+'<span class="sub">'+dt(r.at)+'</span>']]);
+  h+='<div class="sec">Bank: NBF disbursement and repayment</div>'+kv([['Disbursed on',r.disb?fmtDate(r.disb.date):''],['NBF reference',r.disb?esc(r.disb.ref):''],['Recorded by',r.disb?esc(r.disb.by):''],['Repaid on',r.repay?fmtDate(r.repay.date):''],['Repayment reference',r.repay?esc(r.repay.ref||''):''],['Recorded by',r.repay?esc(r.repay.by):'']]);
+  if(can&&r.status!=='Cancelled'){h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 6px">'+(r.status==='Approved'?'<button class="btn" data-act="sub">Mark submitted to bank</button>':'')+((r.status==='Approved'||r.status==='Submitted to bank')?'<button class="btn p" data-act="disb">Record disbursement (NBF confirmation)</button>':'')+(r.status==='Disbursed'?'<button class="btn p" data-act="rep">Record repayment</button>':'')+(r.status!=='Repaid'?'<button class="btn r" data-act="can">Cancel letter</button>':'')+'</div>';}
+  h+='<div class="sec">Bank account used in the letter (copy kept at approval)</div>'+kv([['Bank',esc(B.bank)],['IBAN',CAN.pay||CAN.bank?esc(B.iban):esc(mask(B.iban))],['SWIFT',esc(B.swift)],['Entered by',esc(B.by)],['Confirmed by',esc(B.confBy)+(B.confAt?'<span class="sub">'+dt(B.confAt)+'</span>':'')]]);
+  const ak=Object.keys(ALAB).filter(x=>A[x]!=null);
+  h+='<div class="sec">Amounts read from the invoice</div>'+(ak.length?'<table>'+ak.map(x=>'<tr><td>'+ALAB[x]+'</td><td class="r">'+fmtC(A[x])+'</td></tr>').join('')+'</table>':'<p class="muted">Not stored for this letter.</p>');
+  h+='<div class="sec">Documents (Google Drive links)</div><table>'+[['proforma','Proforma invoice'],['letter','Signed letter (as given to the bank)'],['bank','NBF confirmation']].map(([x,l])=>'<tr><td>'+l+'</td><td>'+(D[x]?'<a href="'+esc(D[x])+'" target="_blank" rel="noopener">Open ↗</a>':'<span class="muted">not linked</span>')+'</td><td class="r">'+(can?'<a href="#" data-doc="'+x+'">'+(D[x]?'change':'+ add link')+'</a>':'')+'</td></tr>').join('')+'</table>';
+  h+='<div class="sec">Checks at approval</div><div class="muted" style="white-space:pre-wrap">'+esc(String(r.flags||'No open flags.').split(' | ').join('\n'))+'</div>';
+  const H=Object.values(r.h||{}).sort((x,y)=>x.at-y.at);
+  h+='<div class="sec">History</div><table><tr><td>'+dt(r.at)+'</td><td>'+esc(r.by)+'</td><td>Approved and reference given</td></tr>'+H.map(x=>'<tr><td style="white-space:nowrap">'+dt(x.at)+'</td><td>'+esc(x.by)+'</td><td>'+esc(x.act)+'</td></tr>').join('')+'</table>';
+  $('rcB').innerHTML=h;
+  $('rcB').querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>rcAct(k,b.dataset.act));
+  $('rcB').querySelectorAll('[data-doc]').forEach(a=>a.onclick=e=>{e.preventDefault();rcDoc(k,a.dataset.doc);});}
+const hist=act=>({['h/'+kid()]:{at:serverTimestamp(),by:ME,act:String(act).slice(0,200)}});
+const askDate=(q,def)=>{const v=prompt(q+' (YYYY-MM-DD):',def||localISO());if(v==null)return null;if(!/^\d{4}-\d{2}-\d{2}$/.test(v.trim())){alert('Please type the date as YYYY-MM-DD, for example '+localISO()+'.');return null}return v.trim();};
+async function rcAct(k,act){const r=RAW.reg[k];if(!r||!CAN.pay)return;let u={},msg='';
+  if(act==='sub'){u={status:'Submitted to bank',...hist('Status Approved -> Submitted to bank')};msg='Submitted to bank';}
+  if(act==='disb'){const d=askDate('Date NBF released the loan, as on the NBF confirmation');if(!d)return;if(d<r.date&&!confirm('This date is before the letter date. Continue?'))return;
+    const ref=prompt('NBF reference number from the confirmation:','');if(ref==null)return;if(ref.trim().length<2){alert('Please type the NBF reference.');return}
+    u={status:'Disbursed',disb:{date:d,ref:ref.trim().slice(0,60),by:ME,at:serverTimestamp()},...hist('Disbursed on '+fmtDate(d)+' · NBF ref '+ref.trim())};msg='Disbursement recorded';}
+  if(act==='rep'){const d=askDate('Date the loan was repaid');if(!d)return;const ref=prompt('Repayment reference (optional):','');if(ref==null)return;
+    u={status:'Repaid',repay:{date:d,ref:ref.trim().slice(0,60),by:ME,at:serverTimestamp()},...hist('Repaid on '+fmtDate(d)+(ref.trim()?' · ref '+ref.trim():''))};msg='Repayment recorded';}
+  if(act==='can'){if(r.status==='Disbursed'&&!confirm('NBF has already released this loan. Cancel the letter anyway?'))return;const why=askReason('cancelling '+r.ref);if(why==null)return;
+    u={status:'Cancelled',...hist('Cancelled ('+r.status+' before) · '+why)};msg='Cancelled';}
+  try{await W.update('adm/reg/'+k,u);log(msg,r.ref);}catch(e){fail(msg,e)}}
+async function rcDoc(k,x){const r=RAW.reg[k];const D=r.docs||{};const lab={proforma:'proforma invoice',letter:'signed letter',bank:'NBF confirmation'}[x];
+  const u=prompt('Paste the Google Drive link of the '+lab+' (starts with https://):',D[x]||'');if(u==null)return;const v=u.trim();
+  if(v&&!/^https:\/\/\S+$/.test(v)){alert('The link must start with https:// and have no spaces.');return}if(v===(D[x]||''))return;
+  let why='';if(D[x]){why=askReason('the '+lab+' link of '+r.ref);if(why==null)return}
+  try{await W.update('adm/reg/'+k,{['docs/'+x]:v,...hist((D[x]?'Link changed: '+lab+' (old: '+D[x]+')':'Link added: '+lab)+(why?' · '+why:''))});log(D[x]?'Document link changed':'Document link added',r.ref+' · '+lab+(why?' · '+why:''));}catch(e){fail('The link',e)}}
+
+// ---------- totals ----------
+function renderSum(){const L=REG.filter(live);const grp=(f)=>{const m={};L.forEach(r=>{const k=f(r)||'(none)';(m[k]=m[k]||[]).push(r);});return m;};
+  const row=(name,rs)=>{const open=rs.filter(openLoan),last=rs.slice().sort((a,b)=>(b.n||0)-(a.n||0))[0];return '<tr><td><b>'+esc(name)+'</b></td><td class="r">'+rs.length+'</td><td class="r">'+fmtC(rs.reduce((a,r)=>a+(r.amt||0),0))+'</td><td class="r">'+open.length+'</td><td class="r">'+fmtC(open.reduce((a,r)=>a+(r.amt||0),0))+'</td><td>'+esc(last.ref)+'<span class="sub">'+fmtDate(last.date)+'</span></td></tr>';};
+  const hd='<tr><th>{0}</th><th class="r">Letters</th><th class="r">Total (AED)</th><th class="r">Loans open</th><th class="r">Open amount (AED)</th><th>Latest letter</th></tr>';
+  const gs=grp(r=>r.sup),gp=grp(r=>(r.code||'').toUpperCase());
+  $('sumSup').innerHTML=hd.replace('{0}','Supplier')+(Object.keys(gs).sort().map(k=>row(k,gs[k])).join('')||'<tr><td colspan="6" class="muted">No letters yet.</td></tr>');
+  $('sumProj').innerHTML=hd.replace('{0}','Project')+(Object.keys(gp).sort().map(k=>row(k,gp[k])).join('')||'<tr><td colspan="6" class="muted">No letters yet.</td></tr>');
+  const pr={};L.filter(r=>r.amts&&r.amts.contract!=null).forEach(r=>{const k=r.supId+'|'+(r.code||'').toUpperCase();if(!pr[k]||(r.n||0)>(pr[k].n||0))pr[k]=r;});
+  $('sumProg').innerHTML='<tr><th>Supplier</th><th>Project</th><th class="r">Contract value</th><th class="r">Work done to date</th><th class="r">% done</th><th class="r">Retention held</th><th>Latest invoice</th></tr>'+(Object.values(pr).map(r=>{const A=r.amts;const pc=A.workTotal!=null&&A.contract?Math.round(A.workTotal*1000/A.contract)/10:null;
+    return '<tr><td>'+esc(r.sup)+'</td><td>'+esc(r.code)+'</td><td class="r">'+fmtC(A.contract)+'</td><td class="r">'+(A.workTotal!=null?fmtC(A.workTotal):'—')+'</td><td class="r">'+(pc!=null?pc+'%':'—')+'</td><td class="r">'+(A.retention!=null?fmtC(A.retention):'—')+'</td><td>'+esc(r.inv)+'<span class="sub">'+esc(r.ref)+'</span></td></tr>'}).join('')||'<tr><td colspan="7" class="muted">Shown once invoices with a contract value are approved.</td></tr>');}
+
+// ---------- Excel for auditors ----------
+$('regXls').onclick=()=>{if(!window.XLSX||!XLSX.utils){alert('The Excel tool did not load. Check the internet connection and refresh.');return}
+  const rows=regRows();const ak=Object.keys(ALAB);const full=CAN.pay||CAN.bank;
+  const L=[['CK / CKC · NBF LOAN DRAWDOWN LETTERS · register as at '+new Date().toLocaleString('en-GB')+' · '+rows.length+' letters'],[],
+    ['Reference','Letter / value date','Supplier','Supplier TRN','Invoice','Invoice date','Project code','Project','Purpose','Currency','Amount','Tenor (days)','Repayment due','Status','Disbursed on','NBF reference','Repaid on','Repayment ref','Approved by','Approved at','Bank used','IBAN used','SWIFT used','Bank entered by','Bank confirmed by','Proforma link','Signed letter link','NBF confirmation link','Checks at approval','Ticked by',...ak.map(x=>'Invoice: '+ALAB[x])]];
+  rows.slice().sort((a,b)=>(a.n||0)-(b.n||0)).forEach(r=>{const B=r.bankUsed||{},D=r.docs||{},A=r.amts||{};
+    L.push([r.ref,r.date,r.sup,r.trn,r.inv,r.invDate,r.code,r.proj,r.purpose,r.cur||'AED',(r.amt||0)/100,r.tenor,r.due||'',r.status,r.disb?r.disb.date:'',r.disb?r.disb.ref:'',r.repay?r.repay.date:'',r.repay?r.repay.ref||'':'',r.by,r.at?new Date(r.at).toLocaleString('en-GB'):'',B.bank||'',full?B.iban||'':mask(B.iban),B.swift||'',B.by||'',B.confBy||'',D.proforma||'',D.letter||'',D.bank||'',r.flags||'',r.acks||'',...ak.map(x=>A[x]!=null?A[x]/100:'')]);});
+  const H=[['History of the letters'],[],['Reference','Date and time','By','What']];rows.forEach(r=>{H.push([r.ref,r.at?new Date(r.at).toLocaleString('en-GB'):'',r.by,'Approved and reference given']);Object.values(r.h||{}).sort((a,b)=>a.at-b.at).forEach(x=>H.push([r.ref,new Date(x.at).toLocaleString('en-GB'),x.by,x.act]));});
+  const SP=[['Suppliers'],[],['Name','TRN','Address','Phone','In use','Bank','IBAN','SWIFT','Bank entered by','Entered at','Confirmed by','Confirmed at']];SUP.forEach(x=>SP.push([x.name,x.trn,x.a1+' '+x.a2,x.ph,x.off?'No':'Yes',x.bank,full?x.iban:mask(x.iban),x.swift,x.bankBy,x.bankAt?new Date(x.bankAt).toLocaleString('en-GB'):'',x.confBy||'NOT CONFIRMED',x.confAt?new Date(x.confAt).toLocaleString('en-GB'):'']));
+  const SH=[['Supplier changes'],[],['Supplier','Part','Date and time','By','What','Reason','Changes']];SUP.forEach(x=>{[...Object.values(RAW.supHist[x.id]||{}).map(h=>['Company',h]),...Object.values(RAW.bankHist[x.id]||{}).map(h=>['Bank',h])].sort((a,b)=>a[1].at-b[1].at).forEach(([p,h])=>SH.push([x.name,p,new Date(h.at).toLocaleString('en-GB'),h.by,h.act,h.reason||'',full?h.ch||'':String(h.ch||'').replace(/[A-Z]{2}\d{2}[A-Z0-9]{10,30}/g,m=>mask(m))]));});
+  const wb=XLSX.utils.book_new();[[L,'Letters'],[H,'Letter history'],[SP,'Suppliers'],[SH,'Supplier changes']].forEach(([a,n])=>{const w=XLSX.utils.aoa_to_sheet(a);w['!cols']=a[2].map(()=>({wch:18}));XLSX.utils.book_append_sheet(wb,w,n);});
+  XLSX.writeFile(wb,'CK_Smart_Office_register_'+localISO()+'.xlsx');log('Excel downloaded',rows.length+' letters');};
 
 // ---------- suppliers (company details + locked bank details + history) ----------
 let EDIT=null;
