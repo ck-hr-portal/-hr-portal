@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CK Portal · Smart Office</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:'Segoe UI',system-ui,Arial,sans-serif;background:#F4F6F9;color:#26303D;font-size:14px}
+header{background:#fff;border-bottom:1px solid #E3E7ED;padding:10px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;position:sticky;top:0;z-index:20;box-shadow:0 1px 3px rgba(28,53,87,.06)}
+header .logo{display:flex;align-items:center;gap:9px;font-weight:700;color:#1C3557;font-size:15px}header .logo i{width:28px;height:28px;border-radius:7px;background:#1C3557;color:#C9A84C;display:grid;place-items:center;font:700 11px Georgia;font-style:normal}
+header .user{font-size:12.5px;color:#6B7685}header .user b{color:#26303D}
+nav{display:flex;gap:4px;padding:12px 20px 0;flex-wrap:wrap}nav button{border:1px solid #D3DDEB;background:#fff;padding:8px 14px;border-radius:8px 8px 0 0;cursor:pointer;font-size:13px;color:#26303D}
+nav button.on{background:#1C3557;color:#fff;border-color:#1C3557}
+main{padding:0 20px 40px;max-width:1500px}.tab{display:none}.tab.on{display:block}
+.card{background:#fff;border:1px solid #E3E7ED;border-radius:12px;padding:14px 16px;margin-top:12px;box-shadow:0 1px 2px rgba(28,53,87,.05)}
+.card h3{margin:0 0 10px;font-size:15px;color:#1C3557}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:12px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+label{display:block;font-size:12px;color:#555;margin-bottom:6px}input,select,textarea{width:100%;padding:7px 9px;border:1px solid #cfd6df;border-radius:6px;font:inherit;font-size:13px}
+input[readonly]{background:#F7F9FB}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.btn{border:1px solid #cfd6df;background:#fff;padding:7px 13px;border-radius:7px;cursor:pointer;font-size:13px;color:#26303D}
+.btn.p{background:#1C3557;color:#fff;border-color:#1C3557}.btn.g{background:#C9A84C;color:#1C3557;border-color:#C9A84C;font-weight:600}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+table{width:100%;border-collapse:collapse;font-size:12.5px}td,th{padding:6px 8px;border-bottom:1px solid #eef1f5;text-align:left;vertical-align:top}th{background:#f6f8fb;color:#1C3557;white-space:nowrap}
+.tw{overflow:auto;max-height:640px}
+.flag{padding:7px 10px;border-radius:7px;margin-bottom:6px;font-size:12.5px;display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+.flag.red{background:#fdecea;color:#a93226}.flag.amber{background:#fff4d6;color:#8a5a00}.flag.green{background:#e6f4ea;color:#1e7e45}
+.muted{color:#888;font-size:12px}.drop{border:2px dashed #b8c4d4;border-radius:10px;padding:22px;text-align:center;color:#555;background:#fafcff;cursor:pointer}
+#pv canvas{width:100%;border:1px solid #e3e7ee;border-radius:6px}
+#docPrev{background:#e9ecf1;padding:10px;border-radius:8px;max-height:900px;overflow:auto}
+#docPrev .docx-wrapper{background:transparent;padding:0}
+.pill{display:inline-block;padding:1px 9px;border-radius:10px;font-size:11.5px;font-weight:700;white-space:nowrap}.pg{background:#E5F4EE;color:#1D6B4F}.pa{background:#FDF2DE;color:#8a5a00}.pr{background:#FBE7E5;color:#9E2F24}.pn{background:#EEF2F7;color:#1C3557}
+.banner{background:#FFF8EA;border:1px solid #F0D9A6;border-radius:10px;padding:9px 12px;font-size:13px;margin-top:12px}
+.hide{display:none!important}
+#gate{display:grid;place-items:center;min-height:70vh}#gate .card{max-width:460px;text-align:center}
+.modal{position:fixed;inset:0;background:rgba(23,35,56,.35);z-index:40;display:grid;place-items:center;padding:16px}.modal .box{background:#fff;border-radius:14px;max-width:560px;width:100%;padding:18px 20px}
+</style>
+</head>
+<body>
+<header><div class="logo"><i>CK</i>Smart Office · Payables <span class="muted" style="font-weight:400">· loan drawdown letters</span></div>
+<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="user" id="who">Loading…</span><button class="btn" id="toHR">← HR Portal</button></div></header>
+
+<section id="gate"><div class="card"><h3 id="gateT">Loading…</h3><p class="muted" id="gateM"></p><div id="gateB"></div></div></section>
+
+<div id="app" class="hide">
+<nav id="tabs"><button data-t="work" id="tabWork">Process invoice</button><button data-t="reg">Register</button><button data-t="sup">Suppliers</button><button data-t="set">Settings</button><button data-t="log">History</button></nav>
+<main>
+<!-- WORK -->
+<section class="tab" id="t-work">
+<div class="banner hide" id="setupWarn"></div>
+<div class="card"><div class="drop" id="drop">📄 <b>Choose the proforma invoice PDF</b> (or drop it here)<div class="muted">Digital PDFs are read exactly; scanned pages use OCR. The file is read on this computer and is not uploaded.</div><input type="file" id="file" accept="application/pdf" style="display:none"></div>
+<div id="busy" class="muted" style="margin-top:8px"></div></div>
+<div class="grid" id="workGrid" style="display:none">
+<div>
+<div class="card"><h3 id="pvTitle">Invoice</h3><div id="pv"></div>
+<div style="display:flex;gap:6px;margin-top:8px;align-items:center;flex-wrap:wrap"><button class="btn" id="pPrev">‹ Page</button><button class="btn" id="pNext">Page ›</button><span id="pInfo" class="muted"></span></div></div>
+</div>
+<div>
+<div class="card"><h3>From the invoice <span class="muted">(edit anything that is wrong)</span></h3>
+<div class="row">
+<label>Supplier TRN<input id="f_trn"></label><label>Supplier (master)<input id="f_sup" readonly></label>
+<label>Invoice no.<input id="f_inv"></label><label>Invoice date<input id="f_invDate"></label>
+<label>Project<input id="f_proj"></label><label>Project code<input id="f_code"></label>
+<label>Contact / PM<input id="f_contact"></label><label>Work<input id="f_work"></label>
+</div>
+<table style="margin-top:8px" id="amtTbl"></table>
+</div>
+<div class="card"><h3>Checks</h3><div id="flags"></div></div>
+<div class="card"><h3>Letter details</h3>
+<div class="row">
+<label>Letter date (= value date)<input type="date" id="l_date"></label>
+<label>Reference<input id="l_ref" readonly></label>
+<label>Amount (AED)<input id="l_amt"></label>
+<label>Tenor (days)<input id="l_tenor"></label>
+<label>FTS code<input id="l_fts"></label>
+</div>
+<label>Purpose of payment<input id="l_purpose"></label>
+<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+<button class="btn" id="bPrev">👁 Preview</button><button class="btn" id="bWord">⬇ Word</button><button class="btn" id="bPdf">⬇ PDF</button>
+<button class="btn g" id="bApprove">✓ Approve and give reference</button></div>
+<div id="apMsg" class="muted" style="margin-top:6px"></div>
+</div>
+</div></div>
+<div class="card" id="prevCard" style="display:none"><h3>Letter preview <span class="muted">(how the Word file will look)</span></h3><div id="docPrev"></div></div>
+</section>
+
+<!-- REGISTER -->
+<section class="tab" id="t-reg"><div class="card"><h3>Reference register</h3>
+<div class="row" style="margin-bottom:8px"><label>Search<input id="regQ" placeholder="Reference, supplier, invoice, project"></label><label>Status<select id="regSt"><option value="">All</option><option>Approved</option><option>Signed at bank</option><option>Completed</option><option>Cancelled</option></select></label></div>
+<div class="tw"><table id="regTbl"></table></div>
+<p class="muted" id="regSum"></p></div></section>
+
+<!-- SUPPLIERS -->
+<section class="tab" id="t-sup">
+<div class="card"><h3>Suppliers and subcontractors</h3>
+<p class="muted" style="margin-top:-4px">Company details: bank-details staff or the approver. Bank details: entered by bank-details staff, confirmed by the approver (never the same person). Once saved, every change asks for a reason and is kept in the history.</p>
+<div class="row" style="margin-bottom:8px"><label>Search<input id="supQ" placeholder="Name or TRN"></label><label>Show<select id="supShow"><option value="">In use</option><option value="all">All, incl. not in use</option><option value="unconf">Bank not confirmed</option></select></label></div>
+<div class="tw"><table id="supTbl"></table></div><button class="btn" id="supAdd" style="margin-top:8px">+ Add supplier</button></div>
+<div class="card" id="supEdit" style="display:none"><h3 id="seTitle">Supplier</h3>
+<div class="row"><label>Registered name<input id="s_name"></label><label>TRN (15 digits)<input id="s_trn"></label><label>Address line 1 (e.g. P.O. Box)<input id="s_a1"></label><label>Address line 2<input id="s_a2"></label><label>Phone<input id="s_ph"></label>
+<label style="display:flex;gap:6px;align-items:center;margin-top:18px"><input type="checkbox" id="s_off" style="width:auto"> Not in use</label></div>
+<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn p" id="sSave">Save company details</button><button class="btn" id="sClose">Close</button></div>
+<div id="bankBox">
+<h3 style="margin-top:16px">🔒 Bank details</h3>
+<div class="row"><label>Bank name &amp; branch<input id="s_bank" autocomplete="off"></label><label>IBAN<input id="s_iban" autocomplete="off"></label><label>SWIFT<input id="s_swift" autocomplete="off"></label></div>
+<div id="bankSt" class="muted" style="margin:6px 0"></div>
+<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="bSave">Save bank details</button><button class="btn g" id="bConfirm">Confirm bank details</button></div>
+<p class="muted">Take bank details only from the supplier's bank letter or stamped form, never from an invoice or an email alone. Call the supplier on a known number if anything changes.</p>
+</div>
+<h3 style="margin-top:16px">History of this supplier</h3><div class="tw" style="max-height:300px"><table id="supHistTbl"></table></div>
+</div>
+</section>
+
+<!-- SETTINGS -->
+<section class="tab" id="t-set">
+<div class="card"><h3>Reference numbers</h3>
+<div class="row"><label>Prefix<input id="c_prefix" placeholder="CK-STL-AMP-"></label><label>Last number issued (by hand or here)<input id="c_last" type="number" min="0"></label></div>
+<div class="muted" id="nextRef"></div><button class="btn p" id="cSaveRef" style="margin-top:6px">Save</button></div>
+<div class="card"><h3>Letter defaults</h3><div class="row">
+<label>Our NBF current account no.<input id="c_acct"></label><label>Our TRN (to recognise invoices addressed to us)<input id="c_ourTrn"></label>
+<label>Default tenor (days)<input id="c_tenor" type="number"></label><label>Default FTS code<input id="c_fts"></label><label>Currency<input id="c_cur"></label></div>
+<button class="btn p" id="cSaveDef" style="margin-top:6px">Save</button></div>
+<div class="card"><h3>Letter template (Word)</h3><p class="muted" id="tplSt"></p>
+<p class="muted">The template is kept in the portal database (not on GitHub). It must not contain a signature image or stamp. Fields in curly brackets are filled in by the page.</p>
+<input type="file" id="tplFile" accept=".docx" style="width:auto"> <button class="btn" id="tplDl">⬇ Download current template</button></div>
+</section>
+
+<!-- LOG -->
+<section class="tab" id="t-log"><div class="card"><h3>History</h3><div class="tw"><table id="logTbl"></table></div></div></section>
+</main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pizzip@3.1.7/dist/pizzip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/docxtemplater@3.47.4/build/docxtemplater.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/docx-preview@0.3.3/dist/docx-preview.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, get, onValue, set as _set, update as _update, push, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { initializeAuth, browserSessionPersistence, onAuthStateChanged, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+const FC={apiKey:"AIzaSyA_NToPyXvchX3XrApN937DpDcWOoJ7LTY",authDomain:"ck-hr-project.firebaseapp.com",databaseURL:"https://ck-hr-project-default-rtdb.europe-west1.firebasedatabase.app",projectId:"ck-hr-project",storageBucket:"ck-hr-project.firebasestorage.app",messagingSenderId:"552309455585",appId:"1:552309455585:web:8e8ee62306cece974c15a0"};
+const app=initializeApp(FC),db=getDatabase(app),auth=initializeAuth(app,{persistence:browserSessionPersistence});
+// Safety lock: this page only ever writes inside adm/ (Smart Office). HR Portal data is never changed here.
+const guard=p=>{if(typeof p!=='string'||!/^adm(\/|$)/.test(p)||p.includes('..'))throw new Error('Blocked: Smart Office only writes to adm/ ('+p+')');if(!CAN.write)throw new Error('View only');};
+const W={set:(p,v)=>{guard(p);return _set(ref(db,p),v)},update:(p,v)=>{guard(p);Object.keys(v).forEach(k=>guard(p+'/'+k));return _update(ref(db,p),v)}};
+window.__admGuard=guard;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const kid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const localISO=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const dt=t=>t?new Date(t).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+const mask=ib=>ib?'…'+String(ib).slice(-4):'';
+const toHR=()=>{try{if(window.opener&&!window.opener.closed){window.opener.focus();window.close();return}}catch(e){}location.href='./index.html'};$('toHR').onclick=toHR;
+
+// ---------- who is signed in ----------
+let ME='',MYUID='',ROLE='';const CAN={pay:false,bank:false,set:false,write:false};
+let SET={},TPL=null,SUP=[],REG=[],RAW={sup:{},bank:{},bankConf:{},supHist:{},bankHist:{},reg:{},log:{}};
+function gate(t,m,b){$('gate').classList.remove('hide');$('app').classList.add('hide');$('gateT').textContent=t;$('gateM').textContent=m;$('gateB').innerHTML=b||''}
+onAuthStateChanged(auth,async u=>{
+ if(!u){$('who').textContent='Not signed in';gate('Sign in to Smart Office','Same username and password as the HR Portal.','<div style="display:grid;gap:8px;text-align:left;margin-top:6px"><input id="lgU" placeholder="Username or company email" autocomplete="username"><input id="lgP" type="password" placeholder="Password" autocomplete="current-password"><button class="btn p" id="lgB">Sign in</button><span class="muted" id="lgE" style="color:#a93226"></span></div>');
+  const go=async()=>{const raw=$('lgU').value.trim().toLowerCase(),pw=$('lgP').value;if(!raw||!pw){$('lgE').textContent='Enter your username and password.';return}$('lgB').disabled=true;try{await signInWithEmailAndPassword(auth,raw.includes('@')?raw:raw+'@ckhr.internal',pw)}catch(e){$('lgE').textContent='Sign-in failed: please check the username and password.';$('lgB').disabled=false}};
+  $('lgB').onclick=go;$('lgP').onkeydown=e=>{if(e.key==='Enter')go()};return}
+ const em=(u.email||'').toLowerCase();MYUID=u.uid;
+ if(em==='dev@ckhr.internal'){ROLE='dev';ME='HR Director';CAN.set=true;CAN.write=true}
+ else if(em==='cem@ckhr.internal'){ROLE='ceo';ME='CEO'}
+ else{let m=null;try{m=(await get(ref(db,'staffMap/'+u.uid))).val()}catch(e){}
+  if(!m||m.enabled!==true||!(m.admPay===true||m.admBank===true)){gate('No access','Smart Office is only for the people HR has given access to. If you need it, please contact HR.');return}
+  ROLE='staff';CAN.pay=m.admPay===true;CAN.bank=m.admBank===true;CAN.set=CAN.pay;CAN.write=true;
+  try{const v=(await get(ref(db,'staffView/'+m.empKey))).val()||{};ME=v.name||em}catch(e){ME=em}}
+ $('who').innerHTML='Signed in · <b>'+esc(ME)+'</b> · '+esc(ROLE==='ceo'?'view only':ROLE==='dev'?'HR (view and settings)':[CAN.pay?'approver':'',CAN.bank?'bank details':''].filter(Boolean).join(' + '));
+ $('gate').classList.add('hide');$('app').classList.remove('hide');setupTabs();listen();});
+function setupTabs(){const bs=[...document.querySelectorAll('#tabs button')];
+ if(!CAN.pay)$('tabWork').classList.add('hide');
+ const first=CAN.pay?'work':CAN.bank?'sup':'reg';
+ const show=t=>{bs.forEach(x=>x.classList.toggle('on',x.dataset.t===t));document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+t));};
+ bs.forEach(b=>b.onclick=()=>show(b.dataset.t));show(first);
+ ['c_prefix','c_last','c_acct','c_ourTrn','c_tenor','c_fts','c_cur','cSaveRef','cSaveDef','tplFile'].forEach(id=>{$(id).disabled=!CAN.set});
+ $('supAdd').classList.toggle('hide',!(CAN.bank||CAN.pay));}
+function listen(){
+ const on=(p,f)=>onValue(ref(db,p),s=>f(s.val()),e=>{console.warn(p,e);f(null)});
+ on('adm/set',v=>{SET=Object.assign({prefix:'CK-STL-AMP-',last:0,tenor:120,fts:'TTS',cur:'AED',acct:'',ourTrn:'100049753500003'},v||{});SET._saved=!!v;loadSettings();setupWarn();if(CUR&&!CUR.approved)fillLetter(true);if(CUR)refreshChecks();});
+ on('adm/tpl',v=>{TPL=v&&v.b64?v:null;$('tplSt').innerHTML=TPL?'Current template: <b>'+esc(TPL.name)+'</b> · uploaded by '+esc(TPL.by)+' · '+dt(TPL.at):'<span style="color:#a93226">No template uploaded yet.</span>';setupWarn();});
+ ['sup','bank','bankConf','supHist','bankHist'].forEach(k=>on('adm/'+k,v=>{RAW[k]=v||{};buildSup();}));
+ on('adm/reg',v=>{RAW.reg=v||{};REG=Object.values(RAW.reg).sort((a,b)=>(b.n||0)-(a.n||0));renderReg();if(CUR)refreshChecks();});
+ on('adm/log',v=>{RAW.log=v||{};renderLog();});}
+function setupWarn(){const w=[];if(!SET._saved)w.push('Reference numbers and letter defaults are not saved yet (Settings).');if(!TPL)w.push('The Word letter template is not uploaded yet (Settings).');if(SET._saved&&!SET.acct)w.push('Our NBF account number is empty (Settings).');
+ $('setupWarn').classList.toggle('hide',!w.length);$('setupWarn').innerHTML='⚠ Before the first letter: '+w.map(esc).join(' ');}
+async function log(act,d){try{await W.set('adm/log/'+kid(),{at:serverTimestamp(),by:ME,act:String(act).slice(0,80),d:String(d||'').slice(0,1500)})}catch(e){console.warn('log',e)}}
+function fail(what,e){const c=(e&&(e.code||e.message))||'unknown error';alert(what+' could not be saved ('+c+').'+(/permission/i.test(c)?'\n\nIf this keeps happening, tell Dev: the access or the database rules may need updating.':'\n\nCheck the internet connection and try again.'));}
+function askReason(what){const r=prompt('Reason for changing '+what+' (required, it is kept in the history):','');if(r==null)return null;if(r.trim().length<5){alert('Please give a reason of at least 5 characters.');return null}return r.trim().slice(0,300);}
+
+// ---------- money in cents ----------
+const toC=s=>{if(s==null||s==='')return null;const n=String(s).replace(/[^0-9.\-]/g,'');if(!n)return null;return Math.round(parseFloat(n)*100);};
+const fmtC=c=>c==null?'':(c/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+// ---------- IBAN ----------
+function ibanOk(ib){ib=String(ib||'').replace(/\s+/g,'').toUpperCase();if(!/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(ib))return false;if(ib.startsWith('AE')&&ib.length!==23)return false;
+  const r=(ib.slice(4)+ib.slice(0,4)).replace(/[A-Z]/g,c=>String(c.charCodeAt(0)-55));let m=0;for(const d of r)m=(m*10+ +d)%97;return m===1;}
+// ---------- tabs ----------
+// ---------- state ----------
+let CUR=null; // {file,hash,pdf,pageIdx,pages:[{lines,text}],fields,amounts,ocr,acks:{}}
+// ---------- PDF reading ----------
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+$('drop').onclick=()=>$('file').click();
+$('drop').ondragover=e=>{e.preventDefault();};
+$('drop').ondrop=e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)openPdf(f);};
+$('file').onchange=e=>{const f=e.target.files[0];if(f)openPdf(f);e.target.value='';};
+async function sha256(buf){if(!(window.crypto&&crypto.subtle)){const u=new Uint8Array(buf);let h1=2166136261>>>0,h2=0;for(let i=0;i<u.length;i++){h1=Math.imul(h1^u[i],16777619)>>>0;h2=(h2*31+u[i])>>>0;}return 'fnv'+h1.toString(16)+h2.toString(16)+u.length;}const h=await crypto.subtle.digest('SHA-256',buf);return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('');}
+function linesOf(items){const rows=[];items.filter(i=>i.str&&i.str.trim()).forEach(i=>{const y=i.transform[5],x=i.transform[4];let r=rows.find(r=>Math.abs(r.y-y)<3);if(!r){r={y,items:[]};rows.push(r);}r.items.push({x,s:i.str});});
+  rows.sort((a,b)=>b.y-a.y);return rows.map(r=>{r.items.sort((a,b)=>a.x-b.x);return{y:r.y,text:r.items.map(i=>i.s).join(' ').replace(/\s+/g,' ').trim(),items:r.items};});}
+async function openPdf(file){if(!CAN.pay)return;
+  $('busy').textContent='⏳ Reading '+file.name+' …';
+  try{
+    const buf=await file.arrayBuffer();const hash=await sha256(buf.slice(0));
+    let pdf;try{pdf=await pdfjsLib.getDocument({data:new Uint8Array(buf)}).promise;}catch(e){throw new Error(/password/i.test(e.message)?'This PDF is password-protected. Please ask for an unlocked copy.':'This file could not be opened as a PDF.');}
+    const pages=[];
+    for(let p=1;p<=pdf.numPages;p++){const pg=await pdf.getPage(p);const tc=await pg.getTextContent();const L=linesOf(tc.items);pages.push({lines:L,text:L.map(l=>l.text).join('\n')});}
+    // pick the invoice page: most invoice words + money totals
+    const score=t=>(/invoice/i.test(t)?3:0)+(/net\s*total|grand\s*total|total\s*amount|amount\s*due/i.test(t)?3:0)+(/vat/i.test(t)?1:0)+((t.match(/\d{1,3}(,\d{3})*\.\d{2}/g)||[]).length>3?2:0);
+    let best=0;pages.forEach((p,i)=>{if(score(p.text)>score(pages[best].text))best=i;});
+    ['l_amt','l_purpose'].forEach(id=>{delete $(id).dataset.manual;$(id).value='';});['l_date','l_tenor','l_fts','l_ref'].forEach(id=>$(id).value='');$('prevCard').style.display='none';
+    CUR={file,hash,pdf,pageIdx:best,invPage:best,pages,acks:{},ocr:null};
+    let scanned=!pages[best].text.trim();
+    if(scanned){$('busy').textContent='⏳ This page is a scan · reading it with OCR (first time can take up to a minute) …';
+      for(let p=0;p<Math.min(3,pages.length);p++){if(pages[p].text.trim())continue;const t=await ocrPage(p,0,1);pages[p].text=t;pages[p].lines=t.split('\n').map(x=>({text:x.trim()})).filter(x=>x.text);if(score(t)>=6){best=p;break;}}
+      CUR.pageIdx=CUR.invPage=best;}
+    extract(pages[best]);
+    $('workGrid').style.display='grid';await showPage(best);
+    $('busy').innerHTML='✓ '+esc(file.name)+' · '+pdf.numPages+' pages · invoice found on page '+(best+1)+(scanned?' (scan, read by OCR: check every field)':' (digital text, read exactly)')+'. Reading the letterhead and footer …';
+    fillLetter();refreshChecks();
+    // letterhead / footer OCR for the supplier's printed P.O. Box (pictures on many invoices)
+    try{const top=await ocrPage(best,0,0.2),bot=await ocrPage(best,0.88,1);CUR.ocr={top,bot};$('busy').innerHTML=$('busy').innerHTML.replace(' Reading the letterhead and footer …',' Letterhead and footer read.');}catch(e){CUR.ocr={err:String(e.message||e)};}
+    refreshChecks();
+  }catch(e){console.error(e);$('busy').innerHTML='<span style="color:#a93226">⚠ '+esc(e.message||e)+'</span>';}
+}
+async function renderCanvas(idx,scale){const pg=await CUR.pdf.getPage(idx+1);const vp=pg.getViewport({scale});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;return c;}
+async function showPage(i){CUR.pageIdx=i;const c=await renderCanvas(i,1.4);$('pv').innerHTML='';$('pv').appendChild(c);$('pInfo').textContent='Page '+(i+1)+' of '+CUR.pages.length+(i===CUR.invPage?' · invoice page':' · supporting document');$('pvTitle').textContent=CUR.file.name;}
+$('pPrev').onclick=()=>{if(CUR&&CUR.pageIdx>0)showPage(CUR.pageIdx-1);};$('pNext').onclick=()=>{if(CUR&&CUR.pageIdx<CUR.pages.length-1)showPage(CUR.pageIdx+1);};
+let _tess=null;
+async function tess(){if(_tess)return _tess;await new Promise((ok,no)=>{if(window.Tesseract)return ok();const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>no(new Error('OCR tool could not load'));document.head.appendChild(s);});
+  _tess=await Tesseract.createWorker('eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5',langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1/4.0.0_best_int'});await _tess.setParameters({tessedit_pageseg_mode:'3'});return _tess;}
+async function ocrPage(idx,f0,f1){const c=await renderCanvas(idx,3);{const x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.height),a=d.data;for(let i=0;i<a.length;i+=4){const g=a[i+1];a[i]=a[i+2]=g;}x.putImageData(d,0,0);}const h=c.height,y0=Math.floor(h*f0),y1=Math.floor(h*f1);const cc=document.createElement('canvas');cc.width=c.width;cc.height=y1-y0;cc.getContext('2d').drawImage(c,0,y0,c.width,y1-y0,0,0,c.width,y1-y0);const w=await tess();const {data}=await w.recognize(cc);return data.text||'';}
+// ---------- extraction ----------
+function wordsToNum(s){const U={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fourty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90};
+  let tot=0,cur=0,any=false;for(const t of s.toLowerCase().replace(/-/g,' ').split(/[\s,]+/)){if(!t||t==='and'||t==='only'||t==='uae'||t==='aed')continue;if(t in U){cur+=U[t];any=true;}else if(t==='hundred'){cur*=100;}else if(t==='thousand'){tot+=cur*1000;cur=0;}else if(t==='million'){tot+=cur*1e6;cur=0;}else return null;}return any?tot+cur:null;}
+const AMT_RX=/\d{1,3}(?:,\d{3})*\.\d{2}/g;
+const LBL=[['contract',/contract\s*value/i],['advReceived',/advance\s*received/i],['prevTotal',/total\s*previous\s*completion/i],['curTotal',/total\s*current\s*completion/i],['workTotal',/total\s*work\s*completion/i],
+ ['advDeduct',/adv[ae]nce\s*deduction|less\s*:?.*adv[ae]nce/i],['otherDeduct',/less\s*:?.*(deliver|material|payment\s*upon)/i],['retention',/retention/i],['dedTotal',/total\s*deductions/i],['beforeInterim',/before\s*interim/i],['interim',/interim\s*payment\s*received|previous\s*payments?\s*received/i],
+ ['due',/receivable\s*amount\s*due|amount\s*due\b/i],['vat',/\bvat\b\s*@?\s*\d+(\.\d+)?\s*%|\bvat\s*total\b|\btotal\s*vat\b/i],['net',/net\s*total|grand\s*total|total\s*payable|total\s*incl|balance\s*due/i],['subTotal',/\bsub\s*-?\s*total\b/i],['total',/^total\s*amount\b/i]];
+function extract(page){
+  const L=page.lines.map(l=>l.text),T=L.join('\n');const F={};
+  const trns=[...T.matchAll(/TRN\s*:?\s*(\d{15})/gi)].map(m=>m[1]);
+  F.trn=trns.find(t=>t!==SET.ourTrn)||'';F.custTrn=trns.find(t=>t===SET.ourTrn)||'';
+  const inv=T.match(/Invoice\s*(?:No|Number|#)\.?\s*:?\s*([A-Z0-9][A-Z0-9\/\-]{2,})/i)||T.match(/\bINVOICE\s*:?\s*([A-Z]{1,5}[-\/][A-Z0-9\/\-]*\d[A-Z0-9\/\-]*)/i)||T.match(/\b((?:PA|INV|PI)[-\/]\d[\d\-\/]{3,})\b/);F.inv=inv?inv[1]:'';
+  F.isPA=/payment\s*application/i.test(T)&&!/tax\s*invoice\b(?!\s*including)/i.test(T.replace(/will\s+issue\s+a\s+tax\s+invoice/ig,''));
+  const DRX='([A-Za-z]{3,9}\\s+\\d{1,2},?\\s+\\d{4}|\\d{1,2}[\\/\\-.]\\d{1,2}[\\/\\-.]\\d{2,4}|\\d{1,2}(?:st|nd|rd|th)?\\s+[A-Za-z]{3,9},?\\s+\\d{4})';
+  const dt=T.match(new RegExp('Invoice\\s*Date\\s*:?\\s*'+DRX,'i'))||T.match(new RegExp('(?<!DUE\\s)\\bDATE\\s*:?\\s*'+DRX,'i'))||T.match(/\b((?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+\d{4})/i);
+  F.invDate=dt?dt[1]:'';F.dateNote='';
+  {const m=F.invDate.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);if(m){const a=+m[1],b=+m[2],MN=['January','February','March','April','May','June','July','August','September','October','November','December'];const y=m[3].length===2?'20'+m[3]:m[3];
+    if(b>12&&a<=12){F.dateNote='The date is written month first ('+F.invDate+'). Read as '+b+' '+MN[a-1]+' '+y+'.';F.invDate=b+' '+MN[a-1]+' '+y;}
+    else if(a>12&&b<=12){F.invDate=a+' '+MN[b-1]+' '+y;}
+    else if(a<=12&&b<=12&&a!==b){F.dateNote='Date '+m[0]+' could be day-first or month-first. Read as '+a+' '+MN[b-1]+' '+y+'. Check.';F.invDate=a+' '+MN[b-1]+' '+y;}}}
+  const pj=T.match(/Project\s*(?:Name)?\s*(?:\/\s*Title)?\s*:\s*([^\n]+)/i);F.proj=pj?pj[1].replace(/\s{2,}.*$/,'').trim():'';
+  const code=(T.match(/VILLA\s*(?:NO\.?|#)?\s*([A-Z]{1,2}\s?-?\d{1,4})\b/i)||F.proj.match(/\b([A-Z]{1,2}\d{1,4})\b/))||[];
+  if(!F.proj){const v=T.match(/(Villa\s*(?:NO\.?|#)?\s*[A-Z]{1,2}\s?-?\d{1,4}[^\n]*)/i);if(v)F.proj=v[1].trim();}F.code=(code[1]||'').replace(/[\s-]/g,'').toUpperCase();
+  const ct=T.match(/Contact\s*Name\s*:?\s*([^\n]+?)(?:\s+Work\s*:|\n|$)/i);F.contact=ct?ct[1].trim():'';
+  const wk=T.match(/Work\s*:\s*([A-Z][A-Z &\/-]+)/i);F.work=wk?wk[1].trim():'';
+  const w=T.replace(/\n/g,' ').match(/(?:Amount\s*in\s*words|WORDS)\s*:?\s*\**\s*([A-Za-z ,\-]+?)(?:\s+and\s+(\d{1,2})\s*\/\s*100|\s+and\s+([A-Za-z \-]+?)\s+fils)?\s+(?:Dirhams?|AED)/i);
+  F.words=null;if(w){const n=wordsToNum(w[1]);if(n!=null)F.words=n*100+(w[2]?+w[2]:w[3]?(wordsToNum(w[3])||0):0);}
+  const ib=T.replace(/[ \t]/g,'').match(/IBAN(?:NO|No|Number)?\.?:?(AE\d{21})/i);F.invIban=ib?ib[1]:'';
+  const A={};let vatRate=null;
+  const miss={};page.lines.forEach(l=>{const t=l.text;const nums=t.match(AMT_RX);if(!nums){if(/^\s*less\b/i.test(t)&&!/previous\s*certified/i.test(t))for(const [k,rx] of LBL){if(rx.test(t)){miss[k]=t.trim();break;}}return;}const lab=t.replace(AMT_RX,'').trim();
+    for(const [k,rx] of LBL){if(rx.test(lab)){if(A[k]==null){A[k]=toC(nums[nums.length-1]);if(k==='vat'){const m=lab.match(/(\d+(?:\.\d+)?)\s*%/);vatRate=m?parseFloat(m[1]):null;if(nums.length>1&&vatRate){const c=nums.map(toC);let pick=null;c.forEach(v=>c.forEach(b=>{if(v!==b&&Math.abs(Math.round(b*vatRate/100)-v)<=1)pick=v;}));A[k]=pick!=null?pick:c[0];}}}break;}}});
+  Object.keys(miss).forEach(k=>{if(A[k]!=null)delete miss[k];});F.miss=miss;
+  if(A.total!=null&&A.subTotal!=null&&A.total===A.subTotal&&A.due!=null)delete A.total;
+  if(A.vat!=null&&vatRate==null){const r=T.match(/vat\s*@?\s*(\d+(?:\.\d+)?)\s*%|(\d+(?:\.\d+)?)\s*%\s*vat/i);if(r)vatRate=parseFloat(r[1]||r[2]);}
+  const base0=A.total!=null?A.total:A.due!=null?A.due:A.subTotal;
+  if(A.net==null&&base0!=null&&A.vat!=null){const all=(T.match(AMT_RX)||[]).map(toC);const want=base0+A.vat;if(all.some(v=>Math.abs(v-want)<=1))A.net=want;}
+  if(A.net==null&&F.isPA&&A.vat==null&&A.due!=null){A.net=A.due;F.paNet=true;}
+  F.vatRate=vatRate;CUR.fields=F;CUR.amounts=A;
+  ['trn','inv','invDate','proj','code','contact','work'].forEach(k=>$('f_'+k).value=F[k]||'');
+  matchSupplier();renderAmounts();
+}
+['f_trn','f_inv','f_invDate','f_proj','f_code','f_contact','f_work'].forEach(id=>$(id).addEventListener('input',()=>{if(!CUR)return;CUR.fields[id.slice(2)]=$(id).value.trim();if(id==='f_trn')matchSupplier();fillLetter(true);refreshChecks();}));
+function matchSupplier(){const t=($('f_trn').value||'').trim();let s=t?SUP.find(x=>x.trn===t&&!x.off):null;CUR.fields.byName=false;
+  if(!s&&!t){const T=(CUR.pages[CUR.invPage].text||'').toUpperCase().replace(/[^A-Z ]/g,' ').replace(/\s+/g,' ');s=SUP.find(x=>{if(x.off)return false;const w=x.name.toUpperCase().replace(/[^A-Z ]/g,' ').split(/\s+/).filter(z=>z.length>3&&!/^(LLC|BUILDING|CONTRACTING|GENERAL|TRADING)$/.test(z));return w.length>=2&&w.slice(0,2).every(z=>T.includes(' '+z+' '));});if(s)CUR.fields.byName=true;}
+  CUR.sup=s||null;$('f_sup').value=s?s.name:(t?'NOT FOUND in master':'');}
+const AMT_LABELS=[['contract','Contract value'],['advReceived','Advance received'],['prevTotal','Previous completion'],['curTotal','Current completion'],['workTotal','Total work completion'],['subTotal','Sub total'],['advDeduct','Advance deduction'],['otherDeduct','Other deductions'],['retention','Retention'],['dedTotal','Total deductions'],['beforeInterim','Before interim payment'],['interim','Interim payment received'],['due','Amount due (excl. VAT)'],['total','Total amount (excl. VAT)'],['vat','VAT'],['net','Net payable (incl. VAT)']];
+function renderAmounts(){const A=CUR.amounts;$('amtTbl').innerHTML='<tr><th>Amount</th><th>AED</th></tr>'+AMT_LABELS.filter(([k])=>A[k]!=null||['due','total','vat','net'].includes(k)||(CUR.fields.miss&&k in CUR.fields.miss)).map(([k,l])=>'<tr><td>'+l+(k==='vat'&&CUR.fields.vatRate!=null?' @ '+CUR.fields.vatRate+'%':'')+(k==='net'?' <b>← used for the letter</b>':'')+'</td><td><input data-a="'+k+'" value="'+(A[k]!=null?fmtC(A[k]):'')+'" style="width:130px;text-align:right"></td></tr>').join('');
+  $('amtTbl').querySelectorAll('input').forEach(i=>i.oninput=()=>{CUR.amounts[i.dataset.a]=toC(i.value);fillLetter(true);refreshChecks();});}
+// ---------- letter ----------
+function nextRef(){return SET.prefix+String((+SET.last||0)+1).padStart(3,'0');}
+function fillLetter(keepManual){if(!CUR)return;const F=CUR.fields;
+  if(!$('l_date').value)$('l_date').value=localISO();
+  if(!CUR.approved)$('l_ref').value=nextRef()+'  (given on approval)';
+  if(!keepManual||!$('l_amt').dataset.manual)$('l_amt').value=CUR.amounts.net!=null?fmtC(CUR.amounts.net):'';
+  if(!$('l_tenor').value)$('l_tenor').value=SET.tenor;if(!$('l_fts').value)$('l_fts').value=SET.fts;
+  if(!$('l_purpose').dataset.manual)$('l_purpose').value=(F.inv?'PAYMENT AGAINST '+(F.isPA?'PAYMENT APPLICATION ':'INV. ')+F.inv:'')+(F.code?' – '+F.code:'');}
+$('l_amt').oninput=()=>{$('l_amt').dataset.manual=1;refreshChecks();};$('l_purpose').oninput=()=>{$('l_purpose').dataset.manual=1;};
+['l_date','l_tenor','l_fts'].forEach(id=>$(id).addEventListener('input',refreshChecks));
+// ---------- checks ----------
+function checks(){const R=[];if(!CUR)return R;const A=CUR.amounts,F=CUR.fields,S=CUR.sup;const add=(lvl,id,txt)=>R.push({lvl,id,txt});
+  const eq=(a,b)=>a!=null&&b!=null&&Math.abs(a-b)<=1;
+  // supplier
+  if(!F.trn&&!S)add('red','trn','Supplier TRN not found on the document, and no supplier name matched. Type the TRN to match the supplier master.');
+  else if(!S)add('red','sup','Supplier with TRN '+F.trn+' is not in the supplier master. Add it (Supplier master tab) before continuing.');
+  else if(!F.byName)add('green','sup','Supplier matched by TRN: '+S.name);
+  if(F.custTrn)add('green','cust','Invoice is addressed to our TRN ('+F.custTrn+').');else add('amber','cust','Our TRN ('+SET.ourTrn+') not found on the invoice. Check it is billed to the right company.');
+  ['inv','invDate'].forEach(k=>{if(!F[k])add('red',k,(k==='inv'?'Invoice number':'Invoice date')+' not found. Please type it.');});
+  if(!F.code)add('amber','code','Project code not recognised. Please type it (e.g. J36).');
+  if(F.dateNote)add('amber','dnote',F.dateNote);
+  if(F.isPA)add('amber','pa','This is a payment application, not a tax invoice'+(A.vat==null?'. No VAT shown':'')+'. Confirm the amount before approving.');
+  if(F.words!=null){const tgt=A.net!=null?A.net:A.due;if(tgt!=null)add(Math.abs(F.words-tgt)<=1?'green':'red','words',Math.abs(F.words-tgt)<=1?'Amount in words matches '+fmtC(tgt)+'.':'Amount in words ('+fmtC(F.words)+') does not match the figure read ('+fmtC(tgt)+'). Check the number.');}
+  if(F.byName)add('amber','byname','No supplier TRN on the document. Supplier matched by name only: '+S.name+'. Check it is the right company.');
+  // totals
+  if(A.net==null)add('red','net','Net payable amount not found. Please type it.');
+  const chain=[];
+  if(A.prevTotal!=null&&A.curTotal!=null&&A.workTotal!=null)chain.push(['Previous + current completion = total work',eq(A.prevTotal+A.curTotal,A.workTotal)]);
+  if(A.advDeduct!=null&&A.retention!=null&&A.dedTotal!=null)chain.push(['Advance deduction + retention = total deductions',eq(A.advDeduct+A.retention,A.dedTotal)]);
+  if(A.workTotal!=null&&A.dedTotal!=null&&A.beforeInterim!=null)chain.push(['Total work − deductions = before interim',eq(A.workTotal-A.dedTotal,A.beforeInterim)]);
+  if(A.beforeInterim!=null&&A.interim!=null&&A.due!=null)chain.push(['Before interim − interim paid = amount due',eq(A.beforeInterim-A.interim,A.due)]);
+  if(A.due!=null&&A.total!=null)chain.push(['Amount due = total amount',eq(A.due,A.total)]);
+  Object.entries(F.miss||{}).forEach(([k,t])=>{if(A[k]==null)add('amber','miss_'+k,'No amount read on the line "'+t+'". Type it in the amounts box.');});
+  if(A.subTotal!=null&&A.advDeduct!=null&&A.due!=null&&A.workTotal==null&&!(F.miss&&F.miss.otherDeduct&&A.otherDeduct==null))chain.push(['Sub total − advance'+(A.otherDeduct!=null?' − other deductions':'')+' = amount due',eq(A.subTotal-A.advDeduct-(A.otherDeduct||0),A.due)]);
+  const base=A.total!=null?A.total:A.due!=null?A.due:A.subTotal;
+  if(base!=null&&A.vat!=null&&F.vatRate!=null)chain.push(['VAT '+F.vatRate+'% of '+fmtC(base)+' = '+fmtC(Math.round(base*F.vatRate/100)),eq(Math.round(base*F.vatRate/100),A.vat)]);
+  if(base!=null&&A.vat!=null&&A.net!=null)chain.push(['Total + VAT = net payable',eq(base+A.vat,A.net)]);
+  chain.forEach(([t,ok])=>add(ok?'green':'red','calc_'+t,(ok?'':'Does not add up: ')+t));
+  if(A.contract!=null&&A.net!=null&&A.net>=A.contract)add('red','big','Net payable is not less than the contract value. The wrong figure may have been picked.');
+  const amt=toC($('l_amt').value);if(amt!=null&&A.net!=null&&amt!==A.net)add('red','amt','Letter amount ('+fmtC(amt)+') differs from the invoice net payable ('+fmtC(A.net)+').');
+  // address vs master (footer OCR)
+  if(S&&CUR.ocr&&!CUR.ocr.err){const txt=(CUR.ocr.top+'\n'+CUR.ocr.bot);const m=txt.match(/P\.?\s*[O0]\.?\s*Box\s*:?\s*(\d{3,6})/i);const mb=(S.a1+' '+S.a2).match(/Box\s*:?\s*(\d{3,6})/i);
+    if(m&&mb&&m[1]!==mb[1])add('amber','addr','Address: the invoice shows P.O. Box '+m[1]+', the supplier master shows P.O. Box '+mb[1]+'. Check which is correct (the letter uses the master).');
+    else if(m&&mb)add('green','addr','P.O. Box matches the supplier master ('+m[1]+').');}
+  else if(S&&!CUR.ocr)add('amber','addrw','Still reading the letterhead and footer for the address check …');
+  // bank
+  if(S){if(!S.iban||!S.bank||!S.swift)add('red','bank','Bank details missing in the supplier master.');
+    else if(!ibanOk(S.iban))add('red','iban','IBAN in the supplier master fails the IBAN check.');
+    else if(!S.confBy)add('red','bconf','Bank details entered by '+(S.bankBy||'?')+' but not yet confirmed by the approver.');
+    else if(Date.now()-(S.bankAt||0)<30*86400000)add('amber','brecent','Bank details changed in the last 30 days ('+new Date(S.bankAt).toLocaleDateString('en-GB')+'). Re-check with the supplier by phone before approving.');
+    else add('green','bank','Bank details verified (entered by '+S.bankBy+', confirmed by '+S.confBy+').');}
+  if(S&&F.invIban){if(S.iban&&F.invIban.replace(/\s/g,'')===S.iban.replace(/\s/g,''))add('green','ibaninv','IBAN printed on the invoice matches the supplier master.');
+    else add('red','ibaninv','The IBAN printed on the invoice is different from the supplier master. Do not change the master from the invoice: bank-details staff to call the supplier on a known number and update; the approver then confirms.');}
+  // duplicates
+  const dupInv=REG.find(r=>r.trn===F.trn&&r.inv&&r.inv===F.inv&&r.status!=='Cancelled');
+  if(dupInv)add('red','dup','Invoice '+F.inv+' from this supplier already has letter '+dupInv.ref+' ('+dupInv.status+').');
+  const dupFile=REG.find(r=>r.hash===CUR.hash&&r!==dupInv);if(dupFile)add('amber','dupf','This exact file was used before for '+dupFile.ref+' (maybe renamed).');
+  if(!dupInv&&!dupFile)add('green','dup','No earlier letter for this invoice or file.');
+  // letter
+  if(!$('l_date').value)add('red','date','Letter date is empty.');
+  if(!(+$('l_tenor').value>0))add('red','tenor','Tenor is empty.');
+  if(!$('l_fts').value.trim())add('red','fts','FTS code is empty.');
+  if(!SET._saved)add('red','set','Reference numbers are not set up yet (Settings tab).');
+  if(!TPL)add('red','tpl','The Word letter template is not uploaded yet (Settings tab).');
+  if(!(SET.acct||'').trim())add('red','acct','Our NBF account number is empty (Settings tab).');
+  return R;}
+function refreshChecks(){if(!CUR)return;const R=checks();const order={red:0,amber:1,green:2};R.sort((a,b)=>order[a.lvl]-order[b.lvl]);
+  $('flags').innerHTML=R.map(r=>'<div class="flag '+r.lvl+'"><span>'+(r.lvl==='red'?'⛔ ':r.lvl==='amber'?'⚠ ':'✓ ')+esc(r.txt)+'</span>'+(r.lvl==='amber'&&!/^addrw$/.test(r.id)?'<label style="white-space:nowrap;margin:0;color:inherit"><input type="checkbox" data-ack="'+esc(r.id)+'" '+(CUR.acks[r.id]?'checked':'')+' style="width:auto"> checked</label>':'')+'</div>').join('');
+  $('flags').querySelectorAll('[data-ack]').forEach(c=>c.onchange=()=>{CUR.acks[c.dataset.ack]=c.checked?ME:null;refreshChecks();});
+  const red=R.filter(r=>r.lvl==='red').length,amb=R.filter(r=>r.lvl==='amber'&&r.id!=='addrw'&&!CUR.acks[r.id]).length;
+  CUR.red=red;CUR.amb=amb;
+  $('bApprove').disabled=!!CUR.approved||red>0||amb>0||!CAN.pay;
+  $('apMsg').innerHTML=CUR.approved?'<span style="color:#1e7e45">✓ Approved as '+esc(CUR.approved.ref)+'. Downloads are final.</span>':red?'<span style="color:#a93226">'+red+' red flag'+(red>1?'s':'')+' open: downloads are marked DRAFT and approval is blocked.</span>':amb?'<span style="color:#8a5a00">Tick the '+amb+' amber check'+(amb>1?'s':'')+' to approve.</span>':(!CAN.pay?'Only the approver can approve.':'All checks done. Ready to approve.');}
+// ---------- document generation ----------
+function b64ToBuf(b){const s=atob(b);const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer;}
+function letterData(){const d=new Date(($('l_date').value||localISO())+'T00:00:00');const dd=d.getDate();const suf=(dd%10===1&&dd!==11)?'st':(dd%10===2&&dd!==12)?'nd':(dd%10===3&&dd!==13)?'rd':'th';
+  const S=CUR.sup||{};const final=!!CUR.approved;const amt=fmtC(toC($('l_amt').value));
+  return{dd:String(dd),suf,monthYear:d.toLocaleDateString('en-GB',{month:'long',year:'numeric'}),ref:final?CUR.approved.ref:'DRAFT ('+nextRef()+')',acct:SET.acct,cur:SET.cur,loanAmt:amt,tenor:$('l_tenor').value,
+    valueDate:String(dd).padStart(2,'0')+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+d.getFullYear(),benName:S.name||'[SUPPLIER NOT MATCHED]',benAddr1:S.a1||'',benAddr2:S.a2||'',benPhone:S.ph||'',
+    bankName:S.confBy?S.bank:'[BANK DETAILS NOT CONFIRMED]',remitAmt:amt,iban:S.confBy?S.iban:'[NOT CONFIRMED]',swift:S.confBy?S.swift:'[NOT CONFIRMED]',purpose:$('l_purpose').value,fts:$('l_fts').value};}
+function makeDocx(){const zip=new PizZip(b64ToBuf(TPL.b64));const doc=new window.docxtemplater(zip,{paragraphLoop:true,linebreaks:true});doc.render(letterData());return doc.getZip().generate({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});}
+function fileBase(){const F=CUR.fields;return (CUR.approved?CUR.approved.ref:'DRAFT')+' '+((CUR.sup&&CUR.sup.name)||'SUPPLIER').split(' ').slice(0,2).join(' ')+' '+(F.code||'');}
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name.replace(/[\\/:*?"<>|]+/g,'-');document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);}
+async function preview(){const blob=makeDocx();$('prevCard').style.display='block';$('docPrev').innerHTML='';await docx.renderAsync(blob,$('docPrev'),null,{inWrapper:true,ignoreWidth:false,renderHeaders:true,renderFooters:true,breakPages:true});return blob;}
+$('bPrev').onclick=async()=>{if(!CUR)return;try{await preview();$('prevCard').scrollIntoView({behavior:'smooth'});}catch(e){alert('Preview failed: '+e.message);}};
+$('bWord').onclick=()=>{if(!CUR)return;try{dl(makeDocx(),fileBase()+'.docx');if(CUR.approved)log('Word downloaded',fileBase());}catch(e){alert('Could not make the Word file: '+e.message);}};
+$('bPdf').onclick=async()=>{if(!CUR)return;try{await preview();const pages=[...$('docPrev').querySelectorAll('section.docx')];const {jsPDF}=window.jspdf;const pdf=new jsPDF({unit:'pt',format:'a4'});
+  for(let i=0;i<pages.length;i++){const c=await html2canvas(pages[i],{scale:2,backgroundColor:'#ffffff'});if(i)pdf.addPage();const W=pdf.internal.pageSize.getWidth(),H=pdf.internal.pageSize.getHeight();pdf.addImage(c.toDataURL('image/jpeg',0.92),'JPEG',0,0,W,Math.min(H,c.height*W/c.width));}
+  pdf.save(fileBase().replace(/[\\/:*?"<>|]+/g,'-')+'.pdf');if(CUR.approved)log('PDF downloaded',fileBase());}catch(e){alert('Could not make the PDF: '+e.message);}};
+
+
+// ---------- approve: reserve the next number (transaction), then save the register line ----------
+$('bApprove').onclick=async()=>{if(!CUR||CUR.red||CUR.amb||!CAN.pay||CUR.approved)return;
+  if(!SET._saved||!TPL){alert('Settings and the Word template are needed first (Settings tab).');return}
+  if(!confirm('Approve and give reference '+nextRef()+'?\n\nThis does not pay anything. Print the Word file; the Managing Director signs at the bank.'))return;
+  $('bApprove').disabled=true;let n=null;
+  try{const tx=await runTransaction(ref(db,'adm/set/last'),v=>(typeof v==='number'?v:(+SET.last||0))+1);if(!tx.committed)throw new Error('not committed');n=tx.snapshot.val();}
+  catch(e){fail('The reference number',e);refreshChecks();return}
+  const refNo=SET.prefix+String(n).padStart(3,'0'),F=CUR.fields,amt=toC($('l_amt').value);
+  const flags=checks().filter(r=>r.lvl!=='green').map(r=>(r.lvl==='red'?'RED ':'AMBER ')+r.txt+(CUR.acks[r.id]?' [checked by '+CUR.acks[r.id]+']':'')).join(' | ').slice(0,4000);
+  const rec={ref:refNo,n,supId:CUR.sup?CUR.sup.id:'',sup:CUR.sup?CUR.sup.name:'',trn:F.trn||'',inv:F.inv||'',invDate:F.invDate||'',proj:(F.proj||'').slice(0,200),code:F.code||'',amt,date:$('l_date').value,tenor:+$('l_tenor').value||0,fts:$('l_fts').value.trim(),purpose:$('l_purpose').value.slice(0,300),hash:CUR.hash||'',file:(CUR.file.name||'').slice(0,200),by:ME,at:serverTimestamp(),status:'Approved',drive:'',flags};
+  try{await W.set('adm/reg/'+refNo.replace(/[^-A-Za-z0-9_]/g,'_'),rec);}
+  catch(e){log('Approval failed after number '+refNo+' was reserved',String(e&&e.code||e));fail('The register line for '+refNo+' (the number is reserved; tell Dev)',e);return}
+  CUR.approved={ref:refNo,n};$('l_ref').value=refNo;log('Letter approved',refNo+' · '+rec.sup+' · '+rec.inv+' · AED '+fmtC(amt));refreshChecks();
+  alert('Approved as '+refNo+'.\n\nNow download the Word (or PDF) for signing.');};
+
+// ---------- register ----------
+const ST=['Approved','Signed at bank','Completed','Cancelled'],stPill=s=>'<span class="pill '+({Approved:'pn','Signed at bank':'pa',Completed:'pg',Cancelled:'pr'}[s]||'pn')+'">'+esc(s)+'</span>';
+function renderReg(){const q=$('regQ').value.trim().toLowerCase(),st=$('regSt').value;
+  const rows=REG.filter(r=>(!st||r.status===st)&&(!q||[r.ref,r.sup,r.inv,r.code,r.proj].join(' ').toLowerCase().includes(q)));
+  $('regTbl').innerHTML='<tr><th>Ref</th><th>Letter date</th><th>Supplier</th><th>Invoice</th><th>Project</th><th style="text-align:right">AED</th><th>Status</th><th>Signed copy (Drive)</th><th>Approved by</th></tr>'+(rows.length?rows.map(r=>{const k=r.ref.replace(/[^-A-Za-z0-9_]/g,'_');return '<tr><td><b>'+esc(r.ref)+'</b>'+(r.flags?'<br><a href="#" data-fl="'+esc(k)+'" class="muted">checks</a>':'')+'</td><td>'+esc(r.date)+'</td><td>'+esc(r.sup)+'</td><td>'+esc(r.inv)+'<br><span class="muted">'+esc(r.invDate)+'</span></td><td>'+esc(r.code||r.proj)+'</td><td style="text-align:right">'+fmtC(r.amt)+'</td><td>'+(CAN.pay?'<select data-st="'+esc(k)+'" style="width:auto">'+ST.map(s=>'<option'+(s===r.status?' selected':'')+'>'+s+'</option>').join('')+'</select>':stPill(r.status))+'</td><td>'+(r.drive?'<a href="'+esc(r.drive)+'" target="_blank" rel="noopener">Open</a>':'<span class="muted">none</span>')+(CAN.pay?' · <a href="#" data-ln="'+esc(k)+'">'+(r.drive?'change':'+ add link')+'</a>':'')+'</td><td>'+esc(r.by)+'<br><span class="muted">'+dt(r.at)+'</span></td></tr>'}).join(''):'<tr><td colspan="9" class="muted">No letters yet.</td></tr>');
+  const tot=rows.filter(r=>r.status!=='Cancelled').reduce((a,r)=>a+(r.amt||0),0);$('regSum').textContent=rows.length+' letter'+(rows.length===1?'':'s')+' shown · total (not cancelled) AED '+fmtC(tot);
+  $('regTbl').querySelectorAll('[data-st]').forEach(s=>s.onchange=async()=>{const k=s.dataset.st,r=RAW.reg[k];const old=r.status,nw=s.value;let why='';
+    if(nw==='Cancelled'||old==='Cancelled'||old==='Completed'){why=askReason('the status of '+r.ref);if(why==null){s.value=old;return}}
+    try{await W.update('adm/reg/'+k,{status:nw,['h/'+kid()]:{at:serverTimestamp(),by:ME,act:('Status '+old+' -> '+nw+(why?' · '+why:'')).slice(0,200)}});log('Status changed',r.ref+': '+old+' -> '+nw+(why?' · '+why:''));}catch(e){s.value=old;fail('The status',e)}});
+  $('regTbl').querySelectorAll('[data-ln]').forEach(a=>a.onclick=async e=>{e.preventDefault();const k=a.dataset.ln,r=RAW.reg[k];const u=prompt('Paste the Google Drive link of the signed copy (starts with https://):',r.drive||'');if(u==null)return;const v=u.trim();
+    if(v&&!/^https:\/\/\S+$/.test(v)){alert('The link must start with https:// and have no spaces.');return}
+    let why='';if(r.drive){why=askReason('the Drive link of '+r.ref);if(why==null)return}
+    try{await W.update('adm/reg/'+k,{drive:v,['h/'+kid()]:{at:serverTimestamp(),by:ME,act:((r.drive?'Drive link changed (old: '+r.drive+')':'Drive link added')+(why?' · '+why:'')).slice(0,200)}});log(r.drive?'Drive link changed':'Drive link added',r.ref+(why?' · '+why:''));}catch(e2){fail('The link',e2)}});
+  $('regTbl').querySelectorAll('[data-fl]').forEach(a=>a.onclick=e=>{e.preventDefault();const r=RAW.reg[a.dataset.fl];const h=Object.values(r.h||{}).sort((x,y)=>x.at-y.at).map(x=>dt(x.at)+' · '+x.by+' · '+x.act).join('\n');alert(r.ref+'\n\nChecks open at approval (amber ones ticked):\n'+String(r.flags||'none').split(' | ').join('\n')+(h?'\n\nChanges after approval:\n'+h:''));});}
+$('regQ').oninput=renderReg;$('regSt').onchange=renderReg;
+
+// ---------- suppliers (company details + locked bank details + history) ----------
+let EDIT=null;
+function buildSup(){const S=RAW.sup,B=RAW.bank,C=RAW.bankConf;
+  SUP=Object.entries(S).map(([id,s])=>{const b=B[id]||{},c=C[id];const ok=c&&b.at&&c.forAt===b.at;
+    return {id,name:s.name||'',trn:s.trn||'',a1:s.a1||'',a2:s.a2||'',ph:s.ph||'',off:s.off===true,by:s.by,at:s.at,bank:b.bank||'',iban:b.iban||'',swift:b.swift||'',bankBy:b.by||'',bankUid:b.byUid||'',bankAt:b.at||0,confBy:ok?c.by:null,confAt:ok?c.at:null};}).sort((a,b)=>a.name.localeCompare(b.name));
+  renderSup();renderSupEdit();if(CUR){matchSupplier();refreshChecks();}}
+function renderSup(){const q=$('supQ').value.trim().toLowerCase(),sh=$('supShow').value;
+  const rows=SUP.filter(s=>(sh==='all'||!s.off)&&(sh!=='unconf'||!s.confBy)&&(!q||(s.name+' '+s.trn).toLowerCase().includes(q)));
+  $('supTbl').innerHTML='<tr><th>Name</th><th>TRN</th><th>Address</th><th>Bank details</th><th></th></tr>'+(rows.map(s=>'<tr'+(s.off?' style="opacity:.55"':'')+'><td><b>'+esc(s.name)+'</b>'+(s.off?' <span class="pill pr">not in use</span>':'')+'</td><td>'+esc(s.trn||'—')+'</td><td>'+esc(s.a1)+'<br>'+esc(s.a2)+'</td><td>'+(s.iban?(s.confBy?'<span class="pill pg">✓ confirmed</span> IBAN '+esc(mask(s.iban)):'<span class="pill pr">not confirmed</span> entered by '+esc(s.bankBy)):'<span class="pill pa">missing</span>')+'</td><td><a href="#" data-ed="'+esc(s.id)+'">Open</a></td></tr>').join('')||'<tr><td colspan="5" class="muted">No suppliers yet.</td></tr>');
+  $('supTbl').querySelectorAll('[data-ed]').forEach(a=>a.onclick=e=>{e.preventDefault();EDIT=a.dataset.ed;renderSupEdit();$('supEdit').scrollIntoView({behavior:'smooth'});});}
+$('supQ').oninput=renderSup;$('supShow').onchange=renderSup;
+function renderSupEdit(){if(EDIT==null){$('supEdit').style.display='none';return}
+  const s=EDIT==='new'?{id:'new',name:'',trn:'',a1:'',a2:'',ph:'',off:false}:SUP.find(x=>x.id===EDIT);if(!s){$('supEdit').style.display='none';return}
+  $('supEdit').style.display='block';$('seTitle').textContent=s.name||'New supplier';
+  [['s_name','name'],['s_trn','trn'],['s_a1','a1'],['s_a2','a2'],['s_ph','ph']].forEach(([id,k])=>{$(id).value=s[k]||'';$(id).readOnly=!(CAN.bank||CAN.pay);});$('s_off').checked=!!s.off;$('s_off').disabled=!(CAN.bank||CAN.pay);
+  $('sSave').classList.toggle('hide',!(CAN.bank||CAN.pay));
+  const seeBank=CAN.bank||CAN.pay;$('bankBox').classList.toggle('hide',s.id==='new');
+  $('s_bank').value=s.bank||'';$('s_iban').value=seeBank?(s.iban||''):mask(s.iban);$('s_swift').value=s.swift||'';['s_bank','s_iban','s_swift'].forEach(id=>$(id).readOnly=!CAN.bank);
+  $('bankSt').innerHTML=s.iban?('Entered by <b>'+esc(s.bankBy)+'</b> · '+dt(s.bankAt)+' · '+(s.confBy?'confirmed by <b>'+esc(s.confBy)+'</b> · '+dt(s.confAt):'<span style="color:#a93226">not confirmed yet</span>')+(ibanOk(s.iban)?' · IBAN check ✓':' · <span style="color:#a93226">IBAN check failed</span>')):'No bank details yet.';
+  $('bSave').classList.toggle('hide',!CAN.bank);
+  $('bConfirm').classList.toggle('hide',!CAN.pay);$('bConfirm').disabled=!s.iban||!!s.confBy||s.bankUid===MYUID;$('bConfirm').title=s.bankUid===MYUID?'You entered these bank details, so another person must confirm them.':'';
+  const H=[...Object.values(RAW.supHist[s.id]||{}).map(h=>Object.assign({k:'Company'},h)),...Object.values(RAW.bankHist[s.id]||{}).map(h=>Object.assign({k:'Bank'},h))].sort((a,b)=>b.at-a.at);
+  $('supHistTbl').innerHTML='<tr><th>When</th><th>Who</th><th>Part</th><th>What</th><th>Reason</th><th>Changes</th></tr>'+(H.map(h=>'<tr><td>'+dt(h.at)+'</td><td>'+esc(h.by)+'</td><td>'+h.k+'</td><td>'+esc(h.act)+'</td><td>'+esc(h.reason||'')+'</td><td>'+esc(h.ch||'')+'</td></tr>').join('')||'<tr><td colspan="6" class="muted">No history yet.</td></tr>');}
+$('supAdd').onclick=()=>{EDIT='new';renderSupEdit();$('supEdit').scrollIntoView({behavior:'smooth'});};
+$('sClose').onclick=()=>{EDIT=null;renderSupEdit();};
+$('sSave').onclick=async()=>{if(!(CAN.bank||CAN.pay))return;const isNew=EDIT==='new';const s=isNew?{}:SUP.find(x=>x.id===EDIT);
+  const nv={name:$('s_name').value.trim().replace(/\s+/g,' '),trn:$('s_trn').value.replace(/\s+/g,''),a1:$('s_a1').value.trim(),a2:$('s_a2').value.trim(),ph:$('s_ph').value.trim(),off:$('s_off').checked};
+  if(nv.name.length<2){alert('Please type the registered name.');return}if(nv.trn&&!/^\d{15}$/.test(nv.trn)){alert('TRN must be 15 digits.');return}
+  const dupT=nv.trn&&SUP.find(x=>x.id!==EDIT&&x.trn===nv.trn);if(dupT){alert('Another supplier already has this TRN: '+dupT.name);return}
+  const dupN=SUP.find(x=>x.id!==EDIT&&x.name.toLowerCase()===nv.name.toLowerCase());if(dupN){alert('A supplier with this name already exists.');return}
+  const lab={name:'Name',trn:'TRN',a1:'Address 1',a2:'Address 2',ph:'Phone',off:'Not in use'};
+  const ch=isNew?Object.keys(lab).filter(k=>nv[k]).map(k=>lab[k]+': '+nv[k]).join('; '):Object.keys(lab).filter(k=>String(s[k]||'')!==String(nv[k]||'')).map(k=>lab[k]+': "'+(s[k]===true?'yes':s[k]||'')+'" -> "'+(nv[k]===true?'yes':nv[k]||'')+'"').join('; ');
+  if(!isNew&&!ch){alert('Nothing has changed.');return}
+  let reason='';if(!isNew){reason=askReason('the details of '+s.name);if(reason==null)return}
+  const id=isNew?'s'+kid():EDIT,hk=kid(),act=isNew?'created':(nv.off&&!s.off)?'deactivated':(!nv.off&&s.off)?'reactivated':'edited';
+  const rec={name:nv.name,trn:nv.trn,a1:nv.a1,a2:nv.a2,ph:nv.ph,by:ME,at:serverTimestamp(),reason};if(nv.off)rec.off=true;
+  try{await W.update('adm',{['sup/'+id]:rec,['supHist/'+id+'/'+hk]:{at:serverTimestamp(),by:ME,act,reason,ch:ch.slice(0,2000)}});log('Supplier '+act,nv.name+(reason?' · '+reason:''));EDIT=id;renderSupEdit();}
+  catch(e){fail('The supplier',e)}};
+$('bSave').onclick=async()=>{if(!CAN.bank||!EDIT||EDIT==='new')return;const s=SUP.find(x=>x.id===EDIT);if(!s)return;
+  const nb={bank:$('s_bank').value.trim(),iban:$('s_iban').value.replace(/\s+/g,'').toUpperCase(),swift:$('s_swift').value.replace(/\s+/g,'').toUpperCase()};
+  if(nb.bank.length<2||!nb.swift){alert('Bank name and SWIFT are needed.');return}if(!/^[A-Z0-9]{8,11}$/.test(nb.swift)){alert('SWIFT must be 8 or 11 letters / digits.');return}
+  if(!ibanOk(nb.iban)){alert('This IBAN fails the IBAN check. Please check every digit.');return}
+  const had=!!s.iban;if(had&&s.bank===nb.bank&&s.iban===nb.iban&&s.swift===nb.swift){alert('Nothing has changed.');return}
+  let reason='';if(had){reason=askReason('the bank details of '+s.name);if(reason==null)return}
+  if(!confirm('Save these bank details for '+s.name+'?\n\nBank: '+nb.bank+'\nIBAN: '+nb.iban+'\nSWIFT: '+nb.swift+'\n\nThey must then be confirmed by the approver before any letter can use them.'))return;
+  const ch=had?['bank','iban','swift'].filter(k=>s[k]!==nb[k]).map(k=>k.toUpperCase()+': '+(k==='iban'?mask(s[k])+' -> '+mask(nb[k]):s[k]+' -> '+nb[k])).join('; '):'Bank '+nb.bank+', IBAN '+mask(nb.iban)+', SWIFT '+nb.swift;
+  const hk=kid();
+  try{await W.update('adm',{['bank/'+EDIT]:{bank:nb.bank,iban:nb.iban,swift:nb.swift,by:ME,byUid:MYUID,at:serverTimestamp(),reason},['bankHist/'+EDIT+'/'+hk]:{at:serverTimestamp(),by:ME,act:had?'edited':'created',reason,ch:ch+(had?' (old details: '+s.bank+', IBAN '+s.iban+', SWIFT '+s.swift+')':'')}});
+    log(had?'Bank details changed':'Bank details entered',s.name+' · IBAN '+mask(nb.iban)+(reason?' · '+reason:'')+' · needs confirmation');}
+  catch(e){fail('The bank details',e)}};
+$('bConfirm').onclick=async()=>{if(!CAN.pay||!EDIT)return;const s=SUP.find(x=>x.id===EDIT);if(!s||!s.iban||s.confBy)return;if(s.bankUid===MYUID){alert('You entered these bank details, so another person must confirm them.');return}
+  if(!confirm('Confirm the bank details of '+s.name+'?\n\nBank: '+s.bank+'\nIBAN: '+s.iban+'\nSWIFT: '+s.swift+'\n\nOnly confirm after checking them against the supplier\'s bank letter or stamped form (not the invoice).'))return;
+  const hk=kid();
+  try{await W.update('adm',{['bankConf/'+EDIT]:{by:ME,uid:MYUID,at:serverTimestamp(),forAt:s.bankAt},['bankHist/'+EDIT+'/'+hk]:{at:serverTimestamp(),by:ME,act:'confirmed',reason:'',ch:'Confirmed details entered by '+s.bankBy+' on '+dt(s.bankAt)}});log('Bank details confirmed',s.name+' · IBAN '+mask(s.iban));}
+  catch(e){fail('The confirmation',e)}};
+
+// ---------- settings ----------
+function loadSettings(){$('c_prefix').value=SET.prefix;$('c_last').value=SET.last;$('c_acct').value=SET.acct||'';$('c_ourTrn').value=SET.ourTrn||'';$('c_tenor').value=SET.tenor;$('c_fts').value=SET.fts||'';$('c_cur').value=SET.cur||'AED';
+  $('nextRef').innerHTML=SET._saved?'Next letter will be <b>'+esc(nextRef())+'</b>'+(SET.updBy?' · last changed by '+esc(SET.updBy)+' · '+dt(SET.updAt):''):'<span style="color:#a93226">Not saved yet. Enter the last number issued by hand and press Save.</span>';}
+const setRec=()=>({prefix:SET.prefix,last:+SET.last||0,tenor:+SET.tenor||120,fts:SET.fts||'',cur:SET.cur||'AED',acct:SET.acct||'',ourTrn:SET.ourTrn||'',updBy:ME,updAt:serverTimestamp()});
+$('cSaveRef').onclick=async()=>{if(!CAN.set)return;const p=$('c_prefix').value.trim(),l=parseInt($('c_last').value,10);if(!p||!(l>=0)){alert('Prefix and last number are needed.');return}
+  if(SET._saved&&p===SET.prefix&&l===+SET.last){alert('Nothing has changed.');return}
+  const next=p+String(l+1).padStart(3,'0');if(REG.some(r=>r.ref===next)){alert(next+' is already in the register. The last number must be at least the highest one used.');return}
+  if(SET._saved&&l<+SET.last&&!confirm('The new last number ('+l+') is LOWER than the current one ('+SET.last+'). Numbers could repeat. Continue?'))return;
+  let reason='first set-up';if(SET._saved){reason=askReason('the reference numbers');if(reason==null)return}
+  const old=SET._saved?SET.prefix+SET.last:'(not set)';const r=setRec();r.prefix=p;r.last=l;
+  try{await W.set('adm/set',r);log('Reference numbers '+(SET._saved?'changed':'set up'),'from last '+old+' to last '+p+l+' · '+reason);}catch(e){fail('The reference numbers',e)}};
+$('cSaveDef').onclick=async()=>{if(!CAN.set)return;const trn=$('c_ourTrn').value.replace(/\s+/g,'');if(trn&&!/^\d{15}$/.test(trn)){alert('Our TRN must be 15 digits.');return}
+  const tn=parseInt($('c_tenor').value,10);if(!(tn>=1&&tn<=3650)){alert('Tenor must be a number of days.');return}
+  const r=setRec();r.acct=$('c_acct').value.trim();r.ourTrn=trn;r.tenor=tn;r.fts=$('c_fts').value.trim();r.cur=$('c_cur').value.trim()||'AED';
+  const lab={acct:'NBF account',ourTrn:'Our TRN',tenor:'Tenor',fts:'FTS',cur:'Currency'};const ch=Object.keys(lab).filter(k=>String(SET[k]??'')!==String(r[k]??'')).map(k=>lab[k]+': '+(k==='acct'?mask(SET[k])+' -> '+mask(r[k]):(SET[k]??'')+' -> '+r[k])).join('; ');
+  if(SET._saved&&!ch){alert('Nothing has changed.');return}
+  let reason='first set-up';if(SET._saved){reason=askReason('the letter defaults');if(reason==null)return}
+  try{await W.set('adm/set',r);log('Letter defaults '+(SET._saved?'changed':'set up'),ch+' · '+reason);}catch(e){fail('The letter defaults',e)}};
+$('tplFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!CAN.set)return;if(!/\.docx$/i.test(f.name)){alert('Please choose a Word .docx file.');return}if(f.size>2000000){alert('The template is too big (max 2 MB).');return}
+  const buf=await f.arrayBuffer();try{const z=new PizZip(buf);const x=z.file('word/document.xml');if(!x)throw new Error('not a Word file');const t=x.asText();if(!/\{ref\}/.test(t)||!/\{iban\}/.test(t))throw new Error('the {ref} and {iban} fields are missing');if(Object.keys(z.files).some(n=>/^word\/media\//.test(n)&&/signature|sign/i.test(n)))throw new Error('it seems to contain a signature image');}
+  catch(err){alert('This template cannot be used: '+err.message);return}
+  let reason='first upload';if(TPL){reason=askReason('the letter template');if(reason==null)return}
+  let b='';const u=new Uint8Array(buf);for(let i=0;i<u.length;i+=32768)b+=String.fromCharCode.apply(null,u.subarray(i,i+32768));
+  try{await W.set('adm/tpl',{b64:btoa(b),name:f.name.slice(0,150),by:ME,at:serverTimestamp()});log('Letter template uploaded',f.name+' · '+reason);alert('Template saved.');}catch(err){fail('The template',err)}};
+$('tplDl').onclick=()=>{if(!TPL){alert('No template uploaded yet.');return}dl(new Blob([b64ToBuf(TPL.b64)],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}),TPL.name||'template.docx');};
+
+// ---------- history ----------
+function renderLog(){const L=Object.values(RAW.log).sort((a,b)=>b.at-a.at).slice(0,500);
+  $('logTbl').innerHTML='<tr><th>When</th><th>Who</th><th>What</th><th>Details</th></tr>'+(L.map(l=>'<tr><td style="white-space:nowrap">'+dt(l.at)+'</td><td>'+esc(l.by)+'</td><td>'+esc(l.act)+'</td><td>'+esc(l.d||'')+'</td></tr>').join('')||'<tr><td colspan="4" class="muted">Nothing yet.</td></tr>');}
+</script>
+</body>
+</html>
