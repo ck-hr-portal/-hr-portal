@@ -1211,6 +1211,7 @@ tr:hover td{background:#fafbfc;}
           <div class="toolbar">
             <input class="search-box" type="text" id="expSearch" placeholder="🔍 Search employee..." oninput="renderExpiry()">
             <select id="expDocF" onchange="renderExpiry()" style="padding:8px 11px;border:1.5px solid #e0e0e0;border-radius:7px;font-size:13px;"><option value="">All Documents</option><option>Passport</option><option>Visa</option><option>Emirates ID</option><option>Labour Card</option><option>Licences &amp; cards</option></select>
+            <select id="expGroup" onchange="renderExpiry()" style="padding:8px 11px;border:1.5px solid #e0e0e0;border-radius:7px;font-size:13px;"><option value="urg">Group by employee · most urgent first</option><option value="az">Group by employee · A–Z</option><option value="list">One list · soonest first</option></select>
             <select id="expRange" onchange="renderExpiry()" style="padding:8px 11px;border:1.5px solid #e0e0e0;border-radius:7px;font-size:13px;"><option value="30">30 Days</option><option value="60">60 Days</option><option value="90">90 Days</option><option value="180">180 Days</option><option value="9999">All</option></select>
           </div>
           <div class="table-wrap">
@@ -10673,20 +10674,28 @@ function renderExpiry(){
       if(dl!==null&&dl<=days)rows.push({k:Object.keys(DB.employees).find(x=>DB.employees[x]===e),name:e.name,dept:e.dept,entity:e.entity,doc:l,date:e[f],days:dl});
     });
   });
-  if(!docF||docF==='Licences & cards')Object.entries(DB.lic||{}).forEach(([ek,L])=>{const e=DB.employees[ek]||{};if(e.status==='Inactive')return;Object.values(L||{}).forEach(r=>{if(q&&!String(e.name||'').toLowerCase().includes(q))return;const dl=daysLeft(r.exp);if(dl!==null&&dl<=days)rows.push({name:e.name,dept:e.dept,entity:e.entity,doc:licName(r),date:r.exp,days:dl});});});
+  if(!docF||docF==='Licences & cards')Object.entries(DB.lic||{}).forEach(([ek,L])=>{const e=DB.employees[ek]||{};if(e.status==='Inactive')return;Object.values(L||{}).forEach(r=>{if(q&&!String(e.name||'').toLowerCase().includes(q))return;const dl=daysLeft(r.exp);if(dl!==null&&dl<=days)rows.push({k:ek,_lic:true,name:e.name,dept:e.dept,entity:e.entity,doc:licName(r),date:r.exp,days:dl});});});
   if(docF==='Licences & cards'){for(let i=rows.length-1;i>=0;i--)if(['Passport','Visa','Emirates ID','Labour Card'].includes(rows[i].doc))rows.splice(i,1);}
   rows.sort((a,b)=>a.days-b.days);
   {const s=document.getElementById('licAddEmp');if(s&&s.options.length<=1)Object.entries(DB.employees).filter(([k,e])=>e.status!=='Inactive').sort((a,b)=>String(a[1].name).localeCompare(b[1].name)).forEach(([k,e])=>{const o=document.createElement('option');o.value=k;o.textContent=e.name+(e.licOn?' ✓':'');s.appendChild(o);});}
   try{renderLicHR();}catch(e){}
   const tbody=document.getElementById('expBody');
   if(!rows.length){tbody.innerHTML='<tr><td colspan="8"><div class="empty-state"><p>No expiries in this period.</p></div></td></tr>';return;}
-  tbody.innerHTML=rows.map(r=>`<tr>
-    <td><strong>${esc(r.name)}</strong></td><td>${esc(r.dept||'')}</td><td style="font-size:11px;">${esc(r.entity||'')}</td>
+  // 28y: grouped by employee (all of one person's expiring documents together)
+  const gMode=(document.getElementById('expGroup')||{}).value||'urg';
+  let order=rows,firstOf=new Set(),cnt={};
+  if(gMode!=='list'){const G={};rows.forEach(r=>{const g=r.k||r.name;(G[g]=G[g]||[]).push(r);});
+    const groups=Object.values(G).map(a=>a.sort((x,y)=>x.days-y.days));
+    groups.sort((a,b)=>gMode==='az'?String(a[0].name||'').localeCompare(String(b[0].name||'')):(a[0].days-b[0].days)||String(a[0].name||'').localeCompare(String(b[0].name||'')));
+    order=[];groups.forEach(a=>{firstOf.add(a[0]);cnt[a[0].k||a[0].name]=a.length;order.push(...a);});}
+  tbody.innerHTML=order.map(r=>{const grp=gMode!=='list'&&firstOf.has(r);const n=cnt[r.k||r.name]||0;const exp=order.filter(x=>(x.k||x.name)===(r.k||r.name)&&x.days<0).length;
+    return (grp?`<tr><td colspan="8" style="background:#eef3f9;padding:7px 12px;font-size:13px;"><b style="color:#1C3557;">${esc(r.name)}</b> <span style="color:#666;">· ${esc(r.dept||'')}${r.entity?' · '+esc(r.entity):''} · ${n} document${n>1?'s':''}${exp?' · <b style="color:#c0392b;">'+exp+' expired</b>':''}</span></td></tr>`:'')+`<tr>
+    <td>${gMode!=='list'?'<span style="color:#aaa;font-size:11px;">↳</span>':'<strong>'+esc(r.name)+'</strong>'}</td><td>${gMode!=='list'?'':esc(r.dept||'')}</td><td style="font-size:11px;">${gMode!=='list'?'':esc(r.entity||'')}</td>
     <td>${esc(r.doc)}</td><td>${fmt(r.date)}</td>
     <td class="${expClass(r.days)}">${r.days<0?'EXPIRED':r.days+' days'}</td>
     <td><span class="badge badge-${r.days<0?'inactive':r.days<=30?'pending':'approved'}">${r.days<0?'Expired':r.days<=30?'Urgent':'OK'}</span></td>
     <td>${DOC_F[r.doc]&&r.k?docChip(docStOf(r.k,r.doc))+((currentRole==='admin'||currentRole==='pro')?`<div><button class="btn btn-sm" style="margin-top:4px" onclick="docStForm('${r.k}','${r.doc}')">Update</button></div>`:''):''}</td>
-  </tr>`).join('');
+  </tr>`;}).join('');
 }
 window.renderExpiry=renderExpiry;
 
