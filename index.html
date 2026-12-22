@@ -1230,6 +1230,7 @@ tr:hover td{background:#fafbfc;}
               <button class="btn btn-sm" onclick="licExcel()">📥 Excel</button> <button class="btn btn-sm btn-primary" onclick="licSumPDF()">📄 Summary PDF</button> <button class="btn btn-sm" onclick="licSumExcel()">📥 Summary Excel</button>
             </div>
           </div>
+          <div id="licSumBox" style="margin-bottom:12px;"></div>
           <div id="licHRBody"></div>
         </div>
       </div>
@@ -14181,9 +14182,21 @@ function renderMyLic() {
 }
 // ── HR side (Expiry Alerts page): all licences and cards
 function licRows() { const out = []; Object.entries(DB.lic || {}).forEach(([ek, L]) => Object.entries(L || {}).forEach(([id, r]) => { const e = DB.employees[ek] || {}; out.push({ ek, id, r, e, d: licDays(r) }); })); return out; }
+// 28z: on-screen summary boxes with the names behind each number (who and which card)
+function licRenderSumBox() {
+  const el = document.getElementById('licSumBox'); if (!el) return;
+  const R = licSumRows(), c = licSumCounts(R);
+  const line = x => '<div style="padding:2px 0;border-top:1px dashed #eee;"><b>' + esc(x.e.name || '') + '</b><br><span style="color:#666;">' + esc(licName(x.r)) + (x.r.exp && !x.r.noExp ? ' · ' + esc(fmt(x.r.exp)) : '') + '</span></div>';
+  const list = (arr, open) => { if (!arr.length) return '<div style="color:#bbb;font-size:11px;margin-top:4px;">None</div>';
+    const html = arr.map(line).join('');
+    return open ? '<div style="font-size:11.5px;margin-top:4px;max-height:170px;overflow:auto;">' + html + '</div>' : '<details style="font-size:11.5px;margin-top:4px;"><summary style="cursor:pointer;color:#1C3557;">Show names</summary><div style="max-height:170px;overflow:auto;">' + html + '</div></details>'; };
+  const B = [['Cards', c.total, '#1C3557', null], ['Expired', c.exp, '#c0392b', R.filter(x => x.lvl === 'exp'), true], ['Within 30 days', c.red, '#c0392b', R.filter(x => x.lvl === 'red'), true], ['Within 60 days', c.amber, '#b7791f', R.filter(x => x.lvl === 'amber'), true], ['Valid', c.ok, '#1A7A6E', R.filter(x => x.lvl === 'ok'), false], ['No expiry', c.none, '#1C3557', R.filter(x => x.lvl === 'none'), false], ['Not checked by HR', c.nv, '#b7791f', R.filter(x => !x.r.ver), true]];
+  el.innerHTML = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;">' + B.map(([l, n, col, arr, open]) => '<div style="border:1px solid #e3e7ee;border-radius:8px;padding:8px 10px;background:#fafbfc;"><div style="font-size:11.5px;color:#666;">' + l + '</div><div style="font-size:20px;font-weight:700;color:' + col + ';">' + n + '</div>' + (arr ? list(arr, open && arr.length <= 8) : '') + '</div>').join('') + '</div>';
+}
 function renderLicHR() {
   const box = document.getElementById('licHRBody'); if (!box) return; const card = document.getElementById('licHRCard');
   if (!licIsHR()) { if (card) card.style.display = 'none'; return; } if (card) card.style.display = 'block';
+  try { licRenderSumBox(); } catch (e) { console.error(e); }
   const f = v('licF') || '', q = (v('licQ') || '').toLowerCase();
   const rows = licRows().filter(x => (!q || (x.e.name + ' ' + x.e.dept + ' ' + licName(x.r) + ' ' + x.r.no).toLowerCase().includes(q)) &&
       (!f || (f === 'due' && x.d != null && x.d <= 60) || (f === 'exp' && x.d != null && x.d < 0) || (f === 'nv' && !x.r.ver)))
