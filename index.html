@@ -14800,6 +14800,13 @@ window.pryFinSign = async function (m, co) { const D = (PR.data[m] || {})[co]; i
   try { await set(ref(db, 'payrollSign/' + m + '/' + co + '/fin'), v); (PR.sign[m] = PR.sign[m] || {})[co] = Object.assign({}, (PR.sign[m] || {})[co], { fin: v }); renderPayroll(); } catch (e) { alert('Could not save the signature (' + ((e && e.code) || e.message) + ').'); } };
 window.pryFinUnsign = async function (m, co) { if (!confirm('Remove your Finance review signature from the ' + co + ' payroll for ' + prMon(m) + '?')) return;
   try { await set(ref(db, 'payrollSign/' + m + '/' + co + '/fin'), null); delete PR.sign[m]; renderPayroll(); } catch (e) { alert('Could not remove (' + ((e && e.code) || e.message) + ').'); } };
+// 29h: read-only copy of HR's payroll check for Finance (saved when Dev or Darleendy open the check)
+PR.chkSaved = PR.chkSaved || {}; PR.chk = PR.chk || {};
+const pryClean = h => String(h).replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<button\b[\s\S]*?<\/button>/gi, '').replace(/<a\b[^>]*\bonclick=[^>]*>[\s\S]*?<\/a>/gi, '').replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*')/gi, '');
+function pryChkSave(m, h) { if (prRole() !== 'hr' || /Loading/.test(String(h).slice(0, 300))) return; if (PR.notes && PR.notes[m] === undefined) return;
+  const c = pryClean(h); if (c.length > 1400000 || PR.chkSaved[m] === c) return; PR.chkSaved[m] = c;
+  set(ref(db, 'payrollCheckSnap/' + m), { html: c, at: Date.now(), by: String(adminName || '').slice(0, 80) }).catch(() => { delete PR.chkSaved[m]; }); }
+function pryChkLoad(m) { if (PR.chk[m] !== undefined) return; PR.chk[m] = null; get(ref(db, 'payrollCheckSnap/' + m)).then(x => { PR.chk[m] = x.val() || false; renderPayroll(); }).catch(() => { PR.chk[m] = false; renderPayroll(); }); }
 // Finance review screen for the staff login with "Payroll review" (check-only mode)
 function pryFinScreen(box) { const A = pryMyAssets();
   const months = Object.keys(PR.st || {}).filter(m => /^\d{4}-\d{2}$/.test(m)).sort().reverse(); if (!PR.open || !months.includes(PR.open)) PR.open = months[0] || '';
@@ -14810,7 +14817,10 @@ function pryFinScreen(box) { const A = pryMyAssets();
   h += `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">${months.map(m => `<button class="btn btn-sm ${m === PR.open ? 'btn-primary' : ''}" onclick="PR_open('${m}')">${prMon(m)}</button>`).join('') || '<span style="color:#888;font-size:13px;">No payroll months yet.</span>'}</div>`;
   if (PR.open) { const m = PR.open; if (!PR.data[m]) { prLoad(m).then(() => renderPayroll()).catch(() => {}); h += '<div style="color:#888;font-size:13px;">Loading…</div>'; }
     else { if (PR.fin[m] === undefined) { PR.fin[m] = null; get(ref(db, 'payrollFinal/' + m)).then(s => { PR.fin[m] = s.val() || false; renderPayroll(); }).catch(() => { PR.fin[m] = false; renderPayroll(); }); }
-      const D = PR.data[m]; h += ['CK', 'CKC'].filter(co => D[co]).map(co => { const t = (D[co].totals && D[co].totals.all) || {}; return `<div style="font-size:12.5px;margin:4px 0;"><b>${co}</b>: ${esc(D[co].file)} · ${(D[co].rows || []).length} employees · net AED ${prAED(t.net || 0)}</div>`; }).join('') + prySignHtml(m); } }
+      const D = PR.data[m]; pryChkLoad(m); const K = PR.chk[m];
+      h += ['CK', 'CKC'].filter(co => D[co]).map(co => { const t = (D[co].totals && D[co].totals.all) || {}; return `<div style="font-size:12.5px;margin:4px 0;"><b>${co}</b>: ${esc(D[co].file)} · ${(D[co].rows || []).length} employees · net AED ${prAED(t.net || 0)}</div>`; }).join('') + prySignHtml(m);
+      h += K === null ? '<div style="color:#888;font-size:13px;margin-top:12px;">Loading the payroll check…</div>' : K ? `<div style="margin-top:16px;padding:8px 12px;background:#f4f6f9;border-radius:8px;font-size:12px;color:#555;">Below is HR's payroll check for ${prMon(m)} as last opened by ${esc(K.by)} on ${new Date(K.at).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })} (read only). It compares the payroll with last month and with the HR Portal records.</div><div style="margin-top:8px;">${K.html}</div>` : `<div style="margin-top:16px;padding:10px 12px;background:#fff8ec;border:1px solid #f0d9a6;border-radius:8px;font-size:12.5px;">HR's payroll check for ${prMon(m)} is not shared yet. Ask Dev or Darleendy to open this month in Payroll once; it then appears here.</div>`;
+      h += ['CK', 'CKC'].filter(co => D[co]).map(co => prTableHtml(D[co])).join(''); } }
   box.innerHTML = h; }
 function prySignHtml(m) { pryLoad(m); const D = PR.data[m] || {}, S = PR.sign[m]; if (S === null) return '<div style="font-size:12.5px;color:#888;margin-top:8px;">Loading signatures…</div>'; const fin = PR.fin[m];
   const dt = t => new Date(t).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -14865,6 +14875,7 @@ function prMonthCheckHtml(m) {
   const D = PR.data[m], T = PR.tot[m] || {}, S = PR.st[m] || {}, cos = ['CK', 'CKC'].filter(co => T[co] || (D && D[co]));
   if (!D) return '<div style="color:#888;font-size:13px;">Loading the details…</div>';
   let h = prCheckHtml(m, D);
+  pryChkSave(m, h);
   h += `<div class="card" style="margin-bottom:14px;"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;"><div class="card-title" style="margin:0;">💼 Files for ${prMon(m)}</div><button class="btn btn-sm" onclick="prExcel('${m}')">📥 Payroll Excel</button></div><div style="font-size:12.5px;margin-top:6px;line-height:1.8;">${cos.map(co => D[co] ? `<b>${co}</b>: ${esc(D[co].file)} · uploaded by ${esc(D[co].upBy)} ${new Date(D[co].upAt).toLocaleString('en-GB')}` : `<b>${co}</b>: not uploaded`).join('<br>')}${cos.length < 2 ? '<br><span style="color:#9a5b00;">Only one company uploaded for this month.</span>' : ''}</div>`;
   const H = Object.values(S.hist || {}).sort((a, b) => b.at - a.at);
   h += '<!--PRX_FILES-->';
