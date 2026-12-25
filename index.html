@@ -861,7 +861,7 @@ tr:hover td{background:#fafbfc;}
             <div class="form-group"><label>Company</label><select id="roEntity" onchange="renderRolloverPage()"><option value="">Both companies</option></select></div>
             <div class="form-group"><label>Category</label><select id="roGrade" onchange="renderRolloverPage()"><option value="">All</option><option>Labour</option><option>White Collar</option></select></div>
           </div>
-          <div class="btn-row"><button class="btn" onclick="roFillLabour()">Fill everyone with their balance</button> <button class="btn btn-gold" onclick="roSave()">Save carry-over</button></div>
+          <div class="btn-row"><button class="btn" onclick="roFillLabour()">Fill Labour with their balance</button> <button class="btn btn-gold" onclick="roSave()">Save carry-over</button></div>
         </div>
         <div id="roBody"></div>
       </div>
@@ -2506,21 +2506,21 @@ function alYearSummary(empName,year,cand,idx,force){
   const nb=C.blocks.filter(b=>b.isNew&&b.start.slice(0,4)<=y&&(b.ret||b.end).slice(0,4)>=y);
   if(!nb.length&&!force)return null;
   const emp=Object.values(DB.employees||{}).find(e=>e&&e.name===empName)||findEmpByName(empName,idx);
-  const ent=parseFloat(emp&&emp.annualLeaveEnt!=null&&emp.annualLeaveEnt!==''?emp.annualLeaveEnt:30),entitled=isNaN(ent)?30:ent;
+  const entitled=leaveEntFor(emp||{},y);
   const adj=Object.values(DB.leaveAdjustments||{}).filter(a=>leaveBelongsTo(a,empName,idx)&&String(a.year)===y).reduce((s,a)=>s+(parseFloat(a.days||0)||0),0);
-  let usedRaw=0,bookedUnpaid=0;
-  recs.forEach((l,i)=>{ // older records: exactly as before
+  let usedRaw=0,bookedUnpaid=0,probUnpaid=0;
+  recs.forEach((l,i)=>{ // older records: exactly as before (29l: the part in probation from 2027 is unpaid)
     if(C.newRec.has(i)||!leaveCounts(l)||String(l.from||'').slice(0,4)!==y)return;
-    usedRaw+=leaveDeductFor(l.type,leaveDaysOf(l),compRelation(l.relation,l.notes||l.reason));
+    {const dd=leaveDeductFor(l.type,leaveDaysOf(l),compRelation(l.relation,l.notes||l.reason)),sh=lvProbShare(l,emp);usedRaw+=dd*(1-sh);probUnpaid+=dd*sh;}
     if(leaveKind(l.type)==='unpaid')bookedUnpaid+=leaveDaysOf(l);
   });
   if(cand&&!C.blocks.some(b=>b.isNew&&b.cand)&&String(cand.from||'').slice(0,4)===y)usedRaw+=leaveDeductFor(cand.type,Math.ceil((new Date(cand.to||cand.from)-new Date(cand.from))/86400000)+1,null);
   let added=[],dropped=[],tent=[];
-  nb.forEach(b=>{b.counted.forEach(d=>{if(d.slice(0,4)!==y)return;if(b.unpaidDates.has(d))bookedUnpaid++;else usedRaw++;});
+  nb.forEach(b=>{b.counted.forEach(d=>{if(d.slice(0,4)!==y)return;if(b.unpaidDates.has(d))bookedUnpaid++;else if(lvInProb(d,emp))probUnpaid++;else usedRaw++;});
     added=added.concat(b.added.filter(a=>a.d.slice(0,4)===y));dropped=dropped.concat(b.dropped.filter(d=>d.slice(0,4)===y));tent=tent.concat(b.tent.filter(d=>d.slice(0,4)===y));});
   const total=entitled+adj;
   return{y,entitled,adj,total,usedRaw,counted:usedRaw,used:Math.min(Math.max(total,0),usedRaw),over:Math.max(0,usedRaw-Math.max(total,0)),bookedUnpaid,
-    unpaid:Math.max(0,usedRaw-Math.max(total,0))+bookedUnpaid,balance:Math.max(0,total-usedRaw),added,dropped,tentative:[...new Set(tent)],
+    probUnpaid,unpaid:Math.max(0,usedRaw-Math.max(total,0))+bookedUnpaid+probUnpaid,balance:Math.max(0,total-usedRaw),added,dropped,tentative:[...new Set(tent)],
     uncovered:C.uncovered.filter(d=>d.slice(0,4)===y),hasNew:nb.length>0};
 }
 function alAddedTxt(list){return list.map(a=>alNice(a.d)+' ('+a.why+')').join(', ');}
@@ -2536,7 +2536,8 @@ function alRequestEffect(empName,cand){
   const H=alHolidayMap(),A=alCalc(recs,H,null),B=alCalc(recs,H,cand),blk=alBlockOf(B);
   const prevAdded=new Set();A.blocks.forEach(b=>(b.added||[]).forEach(a=>prevAdded.add(a.d)));A.blocks.forEach(b=>{if(!b.isNew){let d=b.start;while(d<=b.end){prevAdded.add(d);d=alAdd(d,1);}}});
   const booked=Math.ceil((new Date(cand.to||cand.from)-new Date(cand.from))/86400000)+1;
-  return{booked,counted:delta,added:blk?blk.added.filter(a=>!prevAdded.has(a.d)):[],dropped:blk?blk.dropped.filter(d=>d>=cand.from&&d<=(cand.to||cand.from)):[],ret:blk?blk.ret:null,unpaid,tentative:[...new Set(tent)],uncovered:unc,unpaidType:leaveKind(cand.type)==='unpaid'};
+  const pEmp=Object.values(DB.employees||{}).find(e=>e&&e.name===empName)||findEmpByName(empName,idx),prob=blk?blk.counted.filter(d=>lvInProb(d,pEmp)&&!blk.unpaidDates.has(d)).length:0;
+  return{prob,probEnd:prob?lvProbEnd(pEmp):null,booked,counted:delta,added:blk?blk.added.filter(a=>!prevAdded.has(a.d)):[],dropped:blk?blk.dropped.filter(d=>d>=cand.from&&d<=(cand.to||cand.from)):[],ret:blk?blk.ret:null,unpaid,tentative:[...new Set(tent)],uncovered:unc,unpaidType:leaveKind(cand.type)==='unpaid'};
 }
 function alEffectText(eff){
   if(!eff)return'';const L=[];
@@ -2545,7 +2546,8 @@ function alEffectText(eff){
     if(eff.added.length)s+='. Added: '+alAddedTxt(eff.added);
     if(eff.dropped.length)s+='. Not counted: '+eff.dropped.map(alNice).join(', ');L.push(s+'.');}
   if(eff.ret&&(changed||eff.unpaid))L.push('Back at work on '+alNice(eff.ret)+'.');
-  if(eff.unpaid>0&&!eff.unpaidType)L.push(eff.unpaid+' day'+(eff.unpaid>1?'s':'')+' UNPAID: the annual leave balance is used up. Leave cannot be taken from next year\'s entitlement.');
+  if(eff.prob>0&&!eff.unpaidType)L.push(eff.prob+' day'+(eff.prob>1?'s fall':' falls')+' in probation (until '+alNice(eff.probEnd)+') and will be UNPAID.');
+  if(eff.unpaid>0&&!eff.unpaidType&&!(eff.prob>0&&eff.unpaid<=eff.prob))L.push(eff.unpaid+' day'+(eff.unpaid>1?'s':'')+' UNPAID: the annual leave balance is used up. Leave cannot be taken from next year\'s entitlement.');
   if(eff.uncovered.length)L.push('Working days not covered by any leave: '+eff.uncovered.map(alNice).join(', ')+' (a holiday was cancelled).');
   if(eff.tentative.length)L.push('Tentative: holiday not yet confirmed ('+eff.tentative.map(alNice).join(', ')+').');
   return L.join(' ');
@@ -2575,11 +2577,14 @@ window.alRenderCheck=function(){
 function alMirrorFor(e,y,idx){
   try{
     if(!e||!e.name||!idx)return undefined;
-    const s=alYearSummary(e.name,y,null,idx);if(!s)return undefined;const m=[];let red=false;
+    const s=alYearSummary(e.name,y,null,idx);const m=[];let red=false;
+    if(s){
     if(s.added.length)m.push(s.added.length+' day'+(s.added.length>1?'s are':' is')+' counted as annual leave because your leave continues over them: '+alAddedTxt(s.added)+'.');
     if(s.over>0){red=true;m.push(s.over+' day'+(s.over>1?'s are':' is')+' UNPAID: your annual leave for '+y+' is used up. Leave cannot be taken from next year\'s entitlement.');}
     if(s.uncovered.length){red=true;m.push('Working days not covered by any leave: '+s.uncovered.map(alNice).join(', ')+'. Please contact HR.');}
     if(s.tentative.length)m.push('Tentative: this depends on a public holiday not yet confirmed ('+s.tentative.map(alNice).join(', ')+').');
+    }
+    {const c=annualCalc(e,y,idx),pm=lvProbMsgs(e,parseInt(y,10),c?c.used:0,c?c.probUnpaid:0,true);m.push(...pm.m);red=red||pm.r;}
     return m.length?{y,m,r:red}:undefined;
   }catch(err){return undefined;}
 }
@@ -2592,7 +2597,8 @@ function alStaffPreview(type,from,to,ww){
   const booked=Math.ceil((new Date(to)-new Date(from))/86400000)+1,counted=cnt(B)-cnt(A);
   const prevAdded=new Set();A.blocks.forEach(b=>(b.added||[]).forEach(a=>prevAdded.add(a.d)));
   let unpaid=0;if(leaveKind(type)==='annual'){const bal=parseFloat(e.annualLeaveBalance);if(!isNaN(bal))unpaid=Math.max(0,counted-Math.max(0,bal));}
-  return{booked,counted,added:blk?blk.added.filter(a=>!prevAdded.has(a.d)):[],dropped:blk?blk.dropped.filter(d=>d>=from&&d<=to):[],ret:blk?blk.ret:null,unpaid,
+  const prob=blk?blk.counted.filter(d=>lvInProb(d,e)&&!blk.unpaidDates.has(d)).length:0;
+  return{prob,probEnd:prob?lvProbEnd(e):null,booked,counted,added:blk?blk.added.filter(a=>!prevAdded.has(a.d)):[],dropped:blk?blk.dropped.filter(d=>d>=from&&d<=to):[],ret:blk?blk.ret:null,unpaid,
     tentative:B.blocks.reduce((t,b)=>t.concat(b.tent||[]),[]).filter(d=>!A.blocks.some(a=>(a.tent||[]).indexOf(d)>=0)),uncovered:B.uncovered.filter(d=>A.uncovered.indexOf(d)<0),unpaidType:leaveKind(type)==='unpaid'};
 }
 function alStaffShow(){
@@ -2602,7 +2608,7 @@ function alStaffShow(){
   let eff=null;try{eff=alStaffPreview(type,from,to,v('lrWorkWeek'));}catch(err){eff=null;}
   const txt=eff?alEffectText(eff):'';
   if(!txt){box.style.display='none';box.innerHTML='';return null;}
-  box.style.display='block';box.innerHTML=alBox(txt+' (HR confirms the final count.)',eff.unpaid>0||eff.uncovered.length>0);
+  box.style.display='block';box.innerHTML=alBox(txt+' (HR confirms the final count.)',eff.unpaid>0||eff.prob>0||eff.uncovered.length>0);
   return txt;
 }
 function alStaffNoteHtml(){
@@ -7384,8 +7390,8 @@ function lrCompute(o){
     if(exitM&&exitM<wf&&!recs.length)return;
     let probEnd=null;if(e.join){const pe=new Date(e.join);if(!isNaN(pe)){pe.setMonth(pe.getMonth()+PS().probMonths);probEnd=pe;}}
     const sickUnpaidOf=(l,d)=>{if(!probEnd||!l.from)return 0;const f=new Date(l.from),t=new Date(l.to||l.from);if(f>=probEnd)return 0;if(t<probEnd)return d;const total=Math.round((t-f)/86400000)+1,before=Math.round((probEnd-f)/86400000);return d*(before/total);};
-    const dedOf=l=>leaveCounts(l)?leaveDeductFor(l.type,leaveDaysOf(l),compRelation(l.relation,l.notes||l.reason)):0;
-    const ent=parseFloat(e.annualLeaveEnt||30),entitled=isNaN(ent)?30:ent;
+    const dedOf=l=>leaveCounts(l)?leaveDeductFor(l.type,leaveDaysOf(l),compRelation(l.relation,l.notes||l.reason))*(1-lvProbShare(l,e)):0;
+    const ent=parseFloat(e.annualLeaveEnt||30),entitled0=isNaN(ent)?30:ent;
     // ---- one row per calendar year in the period ----
     const adjOf=(a,y)=>{const d=String(a.date||'').slice(0,4);return /^\d{4}$/.test(d)?d===String(y):String(a.year)===String(y);};
     const yearRows=[];
@@ -7398,6 +7404,7 @@ function lrCompute(o){
       let sk=0,wf2=0;recW.forEach(l=>{if(!leaveCounts(l))return;const kd=leaveKind(l.type);if(kd==='sick')sk+=leaveDaysOf(l);else if(kd==='wfh')wf2+=leaveDaysOf(l);});
       const adjR=(adjG[e.name]||[]).filter(a=>adjOf(a,y));
       const adj=adjR.reduce((s,a)=>s+(parseFloat(a.days||0)||0),0);
+      const entitled=leaveEntFor(e,y);
       let used2=used,usedWin2=usedWin,bal2=entitled+adj-used,ruleAdj=0;
       try{const alS=alYearSummary(e.name,String(y),null,idx);if(alS){used2=alS.used;bal2=alS.balance;ruleAdj=Math.round((alS.used-used)*10)/10;if(ws===ys&&(we===ye||we>=lrYM(y,new Date().getMonth()+1)||y<new Date().getFullYear()))usedWin2=alS.used;else usedWin2=usedWin+ruleAdj*0}}catch(err){}
       yearRows.push({y,ws,we,months:LR_MON3[parseInt(ws.slice(5),10)-1]+(ws===we?'':' - '+LR_MON3[parseInt(we.slice(5),10)-1]),entitled,adj,total:entitled+adj,used:used2,usedWin:usedWin2,balance:bal2,sick:sk,wfh:wf2,ruleAdj});
@@ -7417,6 +7424,7 @@ function lrCompute(o){
         else if(kind==='compassion')tag=ded>0?ded+' day(s) off annual leave (beyond '+(rel==='spouse'?5:3)+')':'Not off annual leave';
         else if(kind==='business')tag='Official business';
         else if(kind==='maternity'||kind==='paternity')tag='Separate entitlement';
+        {const sh=lvProbShare(l,e);if(sh>0&&leaveDeductFor(l.type,d,rel)>0)tag=(tag?tag+'; ':'')+'Unpaid (probation)'+(sh<1?': '+lrN(Math.round(d*sh*10)/10)+' of '+lrN(d)+' days':'');}
       }else if(String(l.status||'').toLowerCase()==='pending')pend++;
       recRows.push({type:l.type||'',from:l.from||'',to:l.to||l.from||'',days:d,status:l.status||'Approved',ded,note:[tag,l.notes||''].filter(Boolean).join(' | '),kind,counted,unp:(counted&&kind==='sick')?sickUnpaidOf(l,d):0});
     });
@@ -7741,6 +7749,24 @@ function roCarryOf(y,idx){
   });
   return m;
 }
+// 29k: Emirati staff are not eligible (internal arrangement); joiners in the closing year get a pro-rata reference balance;
+// Labour is pre-filled with the full balance, White Collar is left empty for the approved figure. Leave records are not changed.
+function roIsLocal(e){return isUAENational(e)||/emirati/i.test(String((e&&e.dept)||''));}
+function roHalf(x){return Math.round(x*2)/2;}
+function roInfoFor(e,r,P){
+  const ent=leaveEntFor(e,P),yr=r?(r.yearRows||[]).find(x=>x.y===P):null;
+  const o={entY:leaveEntFor(e,P+1),ent,local:roIsLocal(e),labour:wfGradeOf(e)==='Labour',bal:r?r.balance:null,pro:null,used:yr?yr.used:null,checks:[]};
+  if(o.local)return o;
+  const j=/^\d{4}-\d{2}-\d{2}/.test(String(e.join||''))?String(e.join).slice(0,10):null;
+  if(j&&j.slice(0,4)===String(P)&&yr){
+    const d0=new Date(j+'T00:00:00Z'),d1=new Date(P+'-12-31T00:00:00Z'),dy=((P%4===0&&P%100!==0)||P%400===0)?366:365;
+    const days=Math.round((d1-d0)/86400000)+1,pe=roHalf(ent*days/dy);
+    o.pro={join:j,days,ent:pe};o.bal=Math.max(0,pe+(yr.adj||0)-(yr.used||0));
+  }
+  if(P+1<LEAVE_RULE_YEAR&&Math.abs(ent-30)>1e-9)o.checks.push('Employee record entitlement is '+lrN(ent)+' (standard 30); '+(P+1)+' will use '+lrN(ent)+' unless the record is changed');
+  if(!o.pro&&yr&&(yr.used||0)===0&&o.bal!==null&&o.bal>=ent)o.checks.push('No leave recorded in '+P+': check if leave was taken outside the portal');
+  return o;
+}
 function renderRolloverPage(){
   const el=document.getElementById('roBody');if(!el)return;
   const cur=Math.max(new Date().getFullYear(),LEAVE_START_YEAR);
@@ -7758,47 +7784,58 @@ function renderRolloverPage(){
   const balOf={};prior.rows.forEach(r=>{balOf[r.k]=r;});
   const list=Object.entries(DB.employees||{}).filter(([k,e])=>e&&e.name&&e.status!=='Inactive'&&(!entF||e.entity===entF)&&(!gF||wfGradeOf(e)===gF))
     .sort((a,b)=>(a[1].entity+'|'+a[1].name).localeCompare(b[1].entity+'|'+b[1].name));
-  let nSaved=0,nSug=0,nNone=0;
+  let nSaved=0,nSug=0,nNone=0,nLoc=0,nChk=0;
   const rows=list.map(([k,e])=>{
-    const gr=wfGradeOf(e),r=balOf[k],bal=r?r.balance:null;
+    const gr=wfGradeOf(e),I=roInfoFor(e,balOf[k],P),bal=I.bal;
     const ex=carry[e.name]||[],exSum=ex.reduce((s,[kk,a])=>s+(parseFloat(a.days||0)||0),0);
-    const ent=parseFloat(e.annualLeaveEnt||30)||30;
-    let val='',tag;
-    if(ex.length){val=lrN(exSum);tag='<span style="color:#1A7A6E;font-weight:600;">Saved</span>'+(ex.length>1?' <span style="color:#c0392b;">('+ex.length+' entries added together; saving replaces them with one)</span>':'');nSaved++;}
-    else if(bal!==null&&bal>0){val=lrN(bal);tag='<span style="color:#b8860b;font-weight:600;">Suggested (their balance) - not saved yet</span>';nSug++;}
-    else{tag='<span style="color:#888;">Not entered</span>';nNone++;}
+    const ent=I.local?0:I.entY;
+    let val='',tag,dis='';
+    if(I.local){tag='<span style="color:#888;font-weight:600;">Not eligible (UAE national)</span>';dis=' disabled';nLoc++;}
+    else if(ex.length){val=lrN(exSum);tag='<span style="color:#1A7A6E;font-weight:600;">Saved</span>'+(ex.length>1?' <span style="color:#c0392b;">('+ex.length+' entries added together; saving replaces them with one)</span>':'');nSaved++;}
+    else if(I.labour&&bal!==null&&bal>0){val=lrN(bal);tag='<span style="color:#b8860b;font-weight:600;">Labour: full balance suggested - not saved yet</span>';nSug++;}
+    else if(I.labour){tag='<span style="color:#888;">No balance</span>';nNone++;}
+    else{tag='<span style="color:#1C3557;">Enter the approved days (0 if forfeited)</span>';nNone++;}
+    const notes=[];
+    if(I.pro)notes.push('Joined '+fmt(I.pro.join)+': pro-rata '+lrN(I.pro.ent)+(I.pro.ent===1?' day':' days')+' for '+P+' ('+I.pro.days+' days employed)');
+    I.checks.forEach(c=>notes.push('<span style="color:#c0392b;">Please check: '+esc(c)+'</span>'));
+    if(I.checks.length)nChk++;
+    const over=!I.local&&val!==''&&bal!==null&&parseFloat(val)>bal+1e-9;
     return '<tr data-k="'+esc(k)+'"><td>'+esc(e.name)+(e.empId?' <span style="color:#999;font-size:11px;">'+esc(e.empId)+'</span>':'')+'</td><td>'+esc(cmShortEnt(e.entity))+'</td><td>'+esc(gr)+'</td>'
-      +'<td style="text-align:right;'+(bal!==null&&bal<0?'color:#c0392b;font-weight:600;':'')+'">'+(bal===null?'-':lrN(bal))+'</td>'
+      +'<td style="text-align:right;'+(bal!==null&&bal<0?'color:#c0392b;font-weight:600;':'')+'">'+(I.local?'-':bal===null?'-':lrN(bal))+(I.pro?' <span style="color:#999;font-size:11px;">pro-rata</span>':'')+'</td>'
       +'<td style="text-align:right;">'+lrN(ent)+'</td>'
-      +'<td style="text-align:right;"><input type="number" step="0.5" class="roIn" data-k="'+esc(k)+'" data-bal="'+(bal===null?'':bal)+'" data-ent="'+ent+'" value="'+esc(val)+'" oninput="roRecalc(this)" style="width:84px;padding:5px 7px;border:1.5px solid #e0e0e0;border-radius:6px;text-align:right;"></td>'
-      +'<td style="text-align:right;font-weight:600;" class="roTot">'+(val===''?lrN(ent):lrN(ent+(parseFloat(val)||0)))+'</td><td>'+tag+'</td></tr>';
+      +'<td style="text-align:right;"><input type="number" step="0.5" min="0" class="roIn" data-k="'+esc(k)+'" data-bal="'+(bal===null||I.local?'':bal)+'" data-ent="'+ent+'" data-lab="'+(I.labour?1:0)+'" value="'+esc(val)+'"'+dis+' oninput="roRecalc(this)" style="width:84px;padding:5px 7px;border:1.5px solid #e0e0e0;border-radius:6px;text-align:right;'+(dis?'background:#f3f3f3;':'')+'"></td>'
+      +'<td style="text-align:right;font-weight:600;" class="roTot">'+(val===''?lrN(ent):lrN(ent+(parseFloat(val)||0)))+'</td><td>'+tag+'<div class="roOver" style="color:#c0392b;font-size:12px;font-weight:600;">'+(over?'More than the balance':'')+'</div>'+(notes.length?'<div style="font-size:11.5px;color:#666;margin-top:3px;line-height:1.45;">'+notes.join('<br>')+'</div>':'')+'</td></tr>';
   }).join('');
   window._roInfo={Y,P};
-  el.innerHTML='<div class="card"><div style="font-size:13px;color:#555;margin-bottom:10px;line-height:1.55;">Opening <b>'+Y+'</b>: everyone gets their entitlement (normally 30 days) plus the carry-over you enter here. The balance at the end of <b>'+P+'</b> is shown for reference. Everyone is pre-filled with their full balance (Labour and White Collar alike). Change any figure to what is approved, or clear a box to leave that person out, then save. '
-    +list.length+' staff shown: '+nSaved+' saved, '+nSug+' suggested, '+nNone+' not entered.</div>'
+  el.innerHTML='<div class="card"><div style="font-size:13px;color:#555;margin-bottom:10px;line-height:1.55;">Opening <b>'+Y+'</b>: everyone gets their entitlement plus the carry-over entered here. The balance at the end of <b>'+P+'</b> is shown for reference only; leave records are not changed.<br>'
+    +'<b>Labour:</b> pre-filled with the full unused balance. <b>White Collar:</b> enter the days management approved (0 if forfeited, empty to leave out). <b>UAE nationals:</b> not eligible, nothing is carried over. Staff who joined in '+P+' show a pro-rata balance.<br>'
+    +list.length+' staff shown: '+nSaved+' saved, '+nSug+' suggested, '+nNone+' to enter, '+nLoc+' not eligible, '+nChk+' to check.</div>'
     +'<div style="overflow-x:auto;"><table class="table" style="width:100%;font-size:13px;"><thead><tr><th>Employee</th><th>Company</th><th>Category</th><th style="text-align:right;">Balance end '+P+' (days)</th><th style="text-align:right;">Entitlement '+Y+'</th><th style="text-align:right;">Carry-over into '+Y+' (days)</th><th style="text-align:right;">Total for '+Y+'</th><th>Status</th></tr></thead><tbody>'+(rows||'<tr><td colspan="8" style="text-align:center;color:#999;padding:16px;">No staff match</td></tr>')+'</tbody></table></div></div>';
 }
 window.renderRolloverPage=renderRolloverPage;
 window.roRecalc=function(inp){
   const tr=inp.closest('tr');if(!tr)return;const ent=parseFloat(inp.dataset.ent)||0;
   tr.querySelector('.roTot').textContent=lrN(ent+(parseFloat(inp.value)||0));
+  const b=parseFloat(inp.dataset.bal),o=tr.querySelector('.roOver');
+  if(o)o.textContent=(!isNaN(b)&&String(inp.value).trim()!==''&&parseFloat(inp.value)>b+1e-9)?'More than the balance':'';
 };
 window.roFillLabour=function(){
-  const idx=buildNameIndex();let n=0;
+  let n=0;
   document.querySelectorAll('#roBody .roIn').forEach(i=>{
-    const e=DB.employees[i.dataset.k];if(!e)return;
+    if(i.disabled||i.dataset.lab!=='1')return;
     const b=parseFloat(i.dataset.bal);if(isNaN(b))return;
     i.value=b>0?lrN(b):'0';window.roRecalc(i);n++;
   });
-  if(!n)alert('No staff in the list.');
+  if(!n)alert('No Labour staff in the list.');
 };
 window.roSave=async function(){
   const info=window._roInfo;if(!info)return;const Y=info.Y;
   const idx=buildNameIndex(),carry=roCarryOf(Y,idx);
   const todo=[];
   document.querySelectorAll('#roBody .roIn').forEach(i=>{
+    if(i.disabled)return;
     const raw=String(i.value).trim();if(raw==='')return;
-    const val=parseFloat(raw);if(isNaN(val))return;
+    const val=parseFloat(raw);if(isNaN(val)||val<0)return;
     const e=DB.employees[i.dataset.k];if(!e)return;
     const ex=carry[e.name]||[],exSum=ex.reduce((s,[kk,a])=>s+(parseFloat(a.days||0)||0),0);
     if(ex.length===1&&Math.abs(exSum-val)<1e-9)return;
@@ -13731,6 +13768,51 @@ function compRelation(rel,text){
 // How many days of this leave come off the ANNUAL leave balance.
 // Annual, Half Day, Emergency, Hajj, Umrah: all days. Compassionate: only days beyond 5 (spouse) / 3 (other relatives).
 // Sick, WFH, Maternity, Paternity, Study, Unpaid, Other: none.
+// ══ 29l: leave rules from 2027 (2026 and earlier stay exactly as recorded) ══
+// Entitlement per year: 30 for everyone (whatever the employee record says), 0 for UAE nationals (internal arrangement),
+// pro-rata to 31 Dec for anyone who joins during the year. Probation (Portal Settings, normally 6 months): leave builds up at
+// 2.5 days a month, but annual leave taken during probation is UNPAID (it does not reduce the balance; payroll deducts it).
+const LEAVE_RULE_YEAR=2027;
+function lvJoin(e){return /^\d{4}-\d{2}-\d{2}/.test(String((e&&e.join)||''))?String(e.join).slice(0,10):null;}
+function lvProbEnd(e){const j=lvJoin(e);if(!j)return null;const d=new Date(j+'T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+(PS().probMonths||0));return d.toISOString().slice(0,10);}
+function lvDayN(a,b){return Math.round((new Date(b+'T00:00:00Z')-new Date(a+'T00:00:00Z'))/86400000);}
+function leaveEntFor(e,y){
+  y=parseInt(y,10);const rec=parseFloat(e&&e.annualLeaveEnt!=null&&e.annualLeaveEnt!==''?e.annualLeaveEnt:30),r=isNaN(rec)?30:rec;
+  if(!(y>=LEAVE_RULE_YEAR))return r;
+  if(roIsLocal(e))return 0;
+  const j=lvJoin(e);if(j){const jy=parseInt(j.slice(0,4),10);if(jy>y)return 0;
+    if(jy===y){const dy=((y%4===0&&y%100!==0)||y%400===0)?366:365;return roHalf(30*(lvDayN(j,y+'-12-31')+1)/dy);}}
+  return 30;
+}
+function lvInProb(d,e){const pe=lvProbEnd(e);return !!pe&&d<pe&&d>=LEAVE_RULE_YEAR+'-01-01';}
+// share of a leave record's days that fall in probation (from 2027 on): that share is unpaid, not taken off the balance
+function lvProbShare(l,e){
+  if(!e||!l)return 0;const pe=lvProbEnd(e);if(!pe)return 0;
+  const f=String(l.from||'').slice(0,10),t=String(l.to||l.from||'').slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(f)||!/^\d{4}-\d{2}-\d{2}$/.test(t)||t<f)return 0;
+  const y0=LEAVE_RULE_YEAR+'-01-01',lo=f>y0?f:y0,last=alAdd(pe,-1),hi=t<last?t:last;if(hi<lo)return 0;
+  return Math.min(1,(lvDayN(lo,hi)+1)/(lvDayN(f,t)+1));
+}
+// leave built up so far in year y (2.5 days per completed month), shown while probation runs into the year or for joiners
+function lvAccrued(e,y,today){
+  y=parseInt(y,10);if(!(y>=LEAVE_RULE_YEAR)||!e||roIsLocal(e))return null;
+  const j=lvJoin(e),pe=lvProbEnd(e),ys=y+'-01-01';if(!j)return null;
+  if(!(j.slice(0,4)===String(y)||(pe&&pe>ys)))return null;
+  const st=j>ys?j:ys,ye=y+'-12-31',end=today<ye?today:ye;let acc=0;
+  if(end>=st){const e1=alAdd(end,1),a=new Date(st+'T00:00:00Z'),b=new Date(e1+'T00:00:00Z');
+    let m=(b.getUTCFullYear()-a.getUTCFullYear())*12+(b.getUTCMonth()-a.getUTCMonth());if(b.getUTCDate()<a.getUTCDate())m--;acc=Math.min(leaveEntFor(e,y),Math.max(0,m)*2.5);}
+  return{acc,pe,inProb:!!pe&&today<pe};
+}
+// plain-language lines for the leave summary (HR) and the employee's own page
+function lvProbMsgs(e,y,used,probUnpaid,you){
+  const out={m:[],r:false},today=localDateStr(new Date()),a=lvAccrued(e,y,today);
+  if(y>=LEAVE_RULE_YEAR&&roIsLocal(e)){out.m.push('Not eligible for annual leave (UAE national).');return out;}
+  if(!a)return out;
+  out.m.push('Built up so far in '+y+': '+lrN(a.acc)+' days (2.5 per month).');
+  if(a.inProb)out.m.push('On probation until '+fmt(a.pe)+': annual leave taken before then is unpaid.');
+  if(probUnpaid>0){out.r=true;out.m.push(lrN(probUnpaid)+' day'+(probUnpaid===1?'':'s')+' of annual leave fell in probation and '+(probUnpaid===1?'is':'are')+' UNPAID (deducted in payroll).');}
+  if(used>a.acc+1e-9){out.r=true;out.m.push(lrN(used-a.acc)+' day'+(used-a.acc===1?'':'s')+' taken beyond what has built up so far. Recovered from final settlement if '+(you?'you leave':'the employee leaves')+'.');}
+  return out;
+}
 function leaveDeductFor(type,days,relation){
   const k=leaveKind(type); days=Number(days)||0;
   if(['annual','half','emergency','hajj','umrah'].includes(k))return days;
@@ -13739,12 +13821,12 @@ function leaveDeductFor(type,days,relation){
 // ══ 23 Nov 2026: one leave balance everywhere: the same calculation as HR's Leave Summary (entitled + adjustments − leave counted this year) ══
 function annualCalc(e,year,idx){if(!e||!e.name)return null;const y=String(year);idx=idx||buildNameIndex();const empName=e.name;
  const recs=Object.values(DB.leave||{}).filter(l=>leaveBelongsTo(l,empName,idx));
- const entitled=parseFloat(e.annualLeaveEnt||30)||30;let alDays=0,slDays=0,wfhDays=0;
- recs.forEach(l=>{if(!leaveCounts(l))return;if(String(l.from||'').slice(0,4)!==y)return;const d=leaveDaysOf(l),k=leaveKind(l.type);alDays+=leaveDeductFor(l.type,d,compRelation(l.relation,l.notes||l.reason));if(k==='sick')slDays+=d;else if(k==='wfh')wfhDays+=d});
+ const entitled=leaveEntFor(e,y);let alDays=0,slDays=0,wfhDays=0,probU=0;
+ recs.forEach(l=>{if(!leaveCounts(l))return;if(String(l.from||'').slice(0,4)!==y)return;const d=leaveDaysOf(l),k=leaveKind(l.type);{const dd=leaveDeductFor(l.type,d,compRelation(l.relation,l.notes||l.reason)),sh=lvProbShare(l,e);alDays+=dd*(1-sh);probU+=dd*sh;}if(k==='sick')slDays+=d;else if(k==='wfh')wfhDays+=d});
  const adjTotal=Object.values(DB.leaveAdjustments||{}).filter(a=>leaveBelongsTo(a,empName,idx)&&String(a.year)===y).reduce((s,a)=>s+parseFloat(a.days||0),0);
  let alS=null;try{alS=alYearSummary(empName,y,null,idx)}catch(err){alS=null}
  const used=alS?alS.used:alDays,bal=alS?alS.balance:entitled+adjTotal-used;
- return {y,ent:Math.round((entitled+adjTotal)*10)/10,used:Math.round(used*10)/10,bal:Math.round(bal*10)/10,sick:Math.round(slDays*10)/10,wfh:Math.round(wfhDays*10)/10}}
+ return {y,probUnpaid:Math.round((alS?alS.probUnpaid||0:probU)*10)/10,ent:Math.round((entitled+adjTotal)*10)/10,used:Math.round(used*10)/10,bal:Math.round(bal*10)/10,sick:Math.round(slDays*10)/10,wfh:Math.round(wfhDays*10)/10}}
 function lvBalCheck(){const el=document.getElementById('lvBalCheck');if(!el||currentRole!=='admin')return;let idx=null;try{idx=buildNameIndex()}catch(err){}const y=String(new Date().getFullYear());
  const td_=localDateStr(new Date());const D=Object.entries(DB.employees||{}).filter(([k,e])=>e&&e.status!=='Inactive'&&e.name&&!(e.exitDate&&e.exitDate<td_)).map(([k,e])=>{const c=annualCalc(e,y,idx);const st=(e.annualLeaveBalance!=null&&e.annualLeaveBalance!=='')?parseFloat(e.annualLeaveBalance):null;return {k,name:e.name,st,c}}).filter(x=>x.c&&(x.st==null||Math.abs(x.st-x.c.bal)>=0.05));
  window._lvBal=D;if(!D.length){el.innerHTML='';return}
@@ -13845,8 +13927,8 @@ function refreshLeaveSummary(empName){
     .filter(l=>leaveBelongsTo(l,empName,lsIdx))
     .sort((a,b)=>a.from>b.from?1:-1);
   const emp=Object.values(DB.employees).find(e=>e.name===empName)||findEmpByName(empName,lsIdx);
-  const entitled=parseFloat(emp?.annualLeaveEnt||30);
   const lsY=String(window._lsYear||Math.max(new Date().getFullYear(),2026));
+  const entitled=leaveEntFor(emp||{},lsY);let probUF=0;
   let alDays=0,slDays=0,wfhDays=0,unpaidSick=0;
   // Sick leave is paid only after 6 months of service from the join date; before that it is unpaid (but never taken from annual leave)
   let probEnd=null;if(emp&&emp.join){const pe=new Date(emp.join);if(!isNaN(pe)){pe.setMonth(pe.getMonth()+PS().probMonths);probEnd=pe;}}
@@ -13860,7 +13942,7 @@ function refreshLeaveSummary(empName){
     if(!leaveCounts(l))return; // rejected, cancelled and pending leave is not taken
     if(String(l.from||'').slice(0,4)!==lsY)return; // only the chosen leave year counts
     const d=leaveDaysOf(l),k=leaveKind(l.type);
-    alDays+=leaveDeductFor(l.type,d,compRelation(l.relation,l.notes||l.reason));
+    {const dd=leaveDeductFor(l.type,d,compRelation(l.relation,l.notes||l.reason)),sh=lvProbShare(l,emp);alDays+=dd*(1-sh);probUF+=dd*sh;}
     if(k==='sick'){slDays+=d;unpaidSick+=sickUnpaidOf(l,d);}
     else if(k==='wfh')wfhDays+=d;
   });
@@ -13870,6 +13952,7 @@ function refreshLeaveSummary(empName){
     if(k==='compassion'){
       const rel=compRelation(l.relation,l.notes||l.reason),free=rel==='spouse'?5:3,ded=leaveDeductFor(l.type,d,rel);
       return '<div style="color:#1A7A6E;font-weight:600;">'+(rel?'':'Relationship not recorded (3 days assumed). ')+(ded>0?ded+' day(s) deducted from annual leave (beyond '+free+')':'Not deducted from annual leave')+'</div>';}
+    {const sh=lvProbShare(l,emp);if(sh>0&&leaveDeductFor(l.type,d,compRelation(l.relation,l.notes||l.reason))>0)return '<div style="color:#c0392b;font-weight:600;">Unpaid (probation)'+(sh<1?': '+(Math.round(d*sh*10)/10)+' of '+d+' days':'')+'</div>';}
     if(k==='business')return '<div style="color:#1A7A6E;font-weight:600;">Official business: not deducted</div>';
     if(k==='maternity'||k==='paternity')return '<div style="color:#1A7A6E;font-weight:600;">Separate entitlement, not deducted</div>';
     return'';};
@@ -13889,6 +13972,7 @@ function refreshLeaveSummary(empName){
       if(alS.uncovered.length){red=true;L.push('Working days not covered by any leave (holiday cancelled): '+alS.uncovered.map(alNice).join(', ')+'.');}
       if(alS.tentative.length)L.push('Tentative: holiday not yet confirmed ('+alS.tentative.map(alNice).join(', ')+').');
     }
+    {const pm=lvProbMsgs(emp||{},parseInt(lsY,10),totalUsed,alS?alS.probUnpaid||0:probUF,false);L.push(...pm.m);red=red||pm.r;}
     nb.innerHTML=L.length?alBox(L.join(' '),red).replace('margin-top:6px;','margin:0 0 12px;'):'';}}
   const pct=entitled>0?Math.min(100,Math.max(0,(balance/(entitled+adjTotal))*100)):0;
   document.getElementById('lsEntitled').textContent=(entitled+adjTotal);
@@ -13987,7 +14071,9 @@ function upCollect(months, idx) {
   const get = name => { const m = matchEmpByName(name, idx); const e = m && m.e ? m.e : null; const key = e ? (e.empId || e.name) : normName(name); return by[key] = by[key] || { name: e ? e.name : name, dept: e ? (e.dept || '') : '', empId: e ? (e.empId || '') : '', inactive: !!(e && e.status === 'Inactive'), m: {}, ap: {}, ext: [] }; };
   Object.values(DB.leave || {}).forEach(l => { if (!l || !leaveStatusOK(l)) return;
     if (leaveKind(l.type) === 'unpaid') upDays(l).forEach(x => { const mo = x.d.slice(0, 7); if (!set.has(mo)) return; const r = get(l.empName); const bag = l.ua === true ? r.m : r.ap; const c = bag[mo] = bag[mo] || { days: 0, dates: [] }; c.days += x.n; c.dates.push(x.n === 0.5 ? x.d + ' (half)' : x.d); });
-    if (l.ext === true) { const mo = String(l.from || '').slice(0, 7); if (set.has(mo)) get(l.empName).ext.push(l); } });
+    if (l.ext === true) { const mo = String(l.from || '').slice(0, 7); if (set.has(mo)) get(l.empName).ext.push(l); }
+    // 29l: annual leave taken during probation (from 2027) is unpaid: listed here so payroll deducts it
+    if (['annual','half','emergency','hajj','umrah'].includes(leaveKind(l.type))) { const mm = matchEmpByName(l.empName, idx), ee = mm && mm.e; if (ee && lvProbEnd(ee)) upDays(l).forEach(x => { if (!lvInProb(x.d, ee)) return; const mo = x.d.slice(0, 7); if (!set.has(mo)) return; const r = get(l.empName); const c = r.ap[mo] = r.ap[mo] || { days: 0, dates: [] }; c.days += x.n; c.dates.push(x.d + ' (probation)'); }); } });
   Object.values(by).forEach(r => { Object.values(r.m).forEach(c => c.dates.sort()); Object.values(r.ap).forEach(c => c.dates.sort()); });
   return Object.values(by);
 }
