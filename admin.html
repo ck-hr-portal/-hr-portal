@@ -108,12 +108,12 @@ tr.click{cursor:pointer}tr.click:hover td{background:#FBF8EF}
 </div>
 <label>Purpose of payment<input id="l_purpose"></label>
 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
-<button class="btn" id="bPrev">👁 Preview</button><button class="btn" id="bWord">⬇ Word</button><button class="btn" id="bPdf">⬇ PDF</button>
+<button class="btn" id="bPrev">👁 Preview</button><button class="btn" id="bWord">⬇ Word</button>
 <button class="btn g" id="bApprove">✓ Approve and give reference</button></div>
 <div id="apMsg" class="muted" style="margin-top:6px"></div>
 </div>
 </div></div>
-<div class="card" id="prevCard" style="display:none"><h3>Letter preview <span class="muted">(how the Word file will look)</span></h3><div id="docPrev"></div></div>
+<div class="card" id="prevCard" style="display:none"><h3>Letter preview</h3><p class="muted" style="margin-top:-4px">Preview of the text only: the logos and addresses in the letterhead may look different here. <b>The Word file is exact</b>: print the Word file for signing (or save it as PDF from Word).</p><div id="docPrev"></div></div>
 </section>
 
 <!-- REGISTER -->
@@ -336,7 +336,7 @@ function extract(page){
   const base0=A.total!=null?A.total:A.due!=null?A.due:A.subTotal;
   if(A.net==null&&base0!=null&&A.vat!=null){const all=(T.match(AMT_RX)||[]).map(toC);const want=base0+A.vat;if(all.some(v=>Math.abs(v-want)<=1))A.net=want;}
   if(A.net==null&&F.isPA&&A.vat==null&&A.due!=null){A.net=A.due;F.paNet=true;}
-  F.vatRate=vatRate;CUR.fields=F;CUR.amounts=A;
+  F.vatRate=vatRate;CUR.fields=F;CUR.amounts=A;CUR.netRead=A.net!=null;CUR.netTyped=false;
   ['trn','inv','invDate','proj','code','contact','work'].forEach(k=>$('f_'+k).value=F[k]||'');
   matchSupplier();renderAmounts();
 }
@@ -346,7 +346,7 @@ function matchSupplier(){const t=($('f_trn').value||'').trim();let s=t?SUP.find(
   CUR.sup=s||null;$('f_sup').value=s?s.name:(t?'NOT FOUND in master':'');}
 const AMT_LABELS=[['contract','Contract value'],['advReceived','Advance received'],['prevTotal','Previous completion'],['curTotal','Current completion'],['workTotal','Total work completion'],['subTotal','Sub total'],['advDeduct','Advance deduction'],['otherDeduct','Other deductions'],['retention','Retention'],['dedTotal','Total deductions'],['beforeInterim','Before interim payment'],['interim','Interim payment received'],['due','Amount due (excl. VAT)'],['total','Total amount (excl. VAT)'],['vat','VAT'],['net','Net payable (incl. VAT)']];
 function renderAmounts(){const A=CUR.amounts;$('amtTbl').innerHTML='<tr><th>Amount</th><th>AED</th></tr>'+AMT_LABELS.filter(([k])=>A[k]!=null||['due','total','vat','net'].includes(k)||(CUR.fields.miss&&k in CUR.fields.miss)).map(([k,l])=>'<tr><td>'+l+(k==='vat'&&CUR.fields.vatRate!=null?' @ '+CUR.fields.vatRate+'%':'')+(k==='net'?' <b>← used for the letter</b>':'')+'</td><td><input data-a="'+k+'" value="'+(A[k]!=null?fmtC(A[k]):'')+'" style="width:130px;text-align:right"></td></tr>').join('');
-  $('amtTbl').querySelectorAll('input').forEach(i=>i.oninput=()=>{CUR.amounts[i.dataset.a]=toC(i.value);fillLetter(true);refreshChecks();});}
+  $('amtTbl').querySelectorAll('input').forEach(i=>i.oninput=()=>{CUR.amounts[i.dataset.a]=toC(i.value);if(i.dataset.a==='net'&&!CUR.netRead){CUR.netTyped=true;delete $('l_amt').dataset.manual;}fillLetter(true);refreshChecks();});}
 // ---------- letter ----------
 function nextRef(){return SET.prefix+String((+SET.last||0)+1).padStart(3,'0');}
 function fillLetter(keepManual){if(!CUR)return;const F=CUR.fields;
@@ -355,7 +355,10 @@ function fillLetter(keepManual){if(!CUR)return;const F=CUR.fields;
   if(!keepManual||!$('l_amt').dataset.manual)$('l_amt').value=CUR.amounts.net!=null?fmtC(CUR.amounts.net):'';
   if(!$('l_tenor').value)$('l_tenor').value=SET.tenor;if(!$('l_fts').value)$('l_fts').value=SET.fts;
   if(!$('l_purpose').dataset.manual)$('l_purpose').value=(F.inv?'PAYMENT AGAINST '+(F.isPA?'PAYMENT APPLICATION ':'INV. ')+F.inv:'')+(F.code?' – '+F.code:'');}
-$('l_amt').oninput=()=>{$('l_amt').dataset.manual=1;refreshChecks();};$('l_purpose').oninput=()=>{$('l_purpose').dataset.manual=1;};
+$('l_amt').oninput=()=>{$('l_amt').dataset.manual=1;
+  // 29q: when the invoice total could not be read, the amount typed here is the net payable
+  if(CUR&&!CUR.netRead){CUR.amounts.net=toC($('l_amt').value);CUR.netTyped=CUR.amounts.net!=null;const ni=$('amtTbl').querySelector('input[data-a=net]');if(ni)ni.value=CUR.amounts.net!=null?fmtC(CUR.amounts.net):'';}
+  refreshChecks();};$('l_purpose').oninput=()=>{$('l_purpose').dataset.manual=1;};
 ['l_date','l_tenor','l_fts'].forEach(id=>$(id).addEventListener('input',refreshChecks));
 // ---------- checks ----------
 // ---------- extra duplicate checks: same work billed again ----------
@@ -387,7 +390,8 @@ function checks(){const R=[];if(!CUR)return R;const A=CUR.amounts,F=CUR.fields,S
   if(F.words!=null){const tgt=A.net!=null?A.net:A.due;if(tgt!=null)add(Math.abs(F.words-tgt)<=1?'green':'red','words',Math.abs(F.words-tgt)<=1?'Amount in words matches '+fmtC(tgt)+'.':'Amount in words ('+fmtC(F.words)+') does not match the figure read ('+fmtC(tgt)+'). Check the number.');}
   if(F.byName)add('amber','byname','No supplier TRN on the document. Supplier matched by name only: '+S.name+'. Check it is the right company.');
   // totals
-  if(A.net==null)add('red','net','Net payable amount not found. Please type it.');
+  if(A.net==null)add('red','net','Net payable amount (incl. VAT) not found on the invoice. Type it in the Amount (AED) box below.');
+  else if(CUR.netTyped)add('amber','nettyped','Net payable typed by hand ('+fmtC(A.net)+'): check it against the invoice total.');
   const chain=[];
   if(A.prevTotal!=null&&A.curTotal!=null&&A.workTotal!=null)chain.push(['Previous + current completion = total work',eq(A.prevTotal+A.curTotal,A.workTotal)]);
   if(A.advDeduct!=null&&A.retention!=null&&A.dedTotal!=null)chain.push(['Advance deduction + retention = total deductions',eq(A.advDeduct+A.retention,A.dedTotal)]);
@@ -449,7 +453,7 @@ function dl(blob,name){const a=document.createElement('a');a.href=URL.createObje
 async function preview(){const blob=makeDocx();$('prevCard').style.display='block';$('docPrev').innerHTML='';await docx.renderAsync(blob,$('docPrev'),null,{inWrapper:true,ignoreWidth:false,renderHeaders:true,renderFooters:true,breakPages:true});return blob;}
 $('bPrev').onclick=async()=>{if(!CUR)return;try{await preview();$('prevCard').scrollIntoView({behavior:'smooth'});}catch(e){alert('Preview failed: '+e.message);}};
 $('bWord').onclick=()=>{if(!CUR)return;try{dl(makeDocx(),fileBase()+'.docx');if(CUR.approved)log('Word downloaded',fileBase());}catch(e){alert('Could not make the Word file: '+e.message);}};
-$('bPdf').onclick=async()=>{if(!CUR)return;try{await preview();const pages=[...$('docPrev').querySelectorAll('section.docx')];const {jsPDF}=window.jspdf;const pdf=new jsPDF({unit:'pt',format:'a4'});
+if($('bPdf'))$('bPdf').onclick=async()=>{if(!CUR)return;try{await preview();const pages=[...$('docPrev').querySelectorAll('section.docx')];const {jsPDF}=window.jspdf;const pdf=new jsPDF({unit:'pt',format:'a4'});
   for(let i=0;i<pages.length;i++){const c=await html2canvas(pages[i],{scale:2,backgroundColor:'#ffffff'});if(i)pdf.addPage();const W=pdf.internal.pageSize.getWidth(),H=pdf.internal.pageSize.getHeight();pdf.addImage(c.toDataURL('image/jpeg',0.92),'JPEG',0,0,W,Math.min(H,c.height*W/c.width));}
   pdf.save(fileBase().replace(/[\\/:*?"<>|]+/g,'-')+'.pdf');if(CUR.approved)log('PDF downloaded',fileBase());}catch(e){alert('Could not make the PDF: '+e.message);}};
 
