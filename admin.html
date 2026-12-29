@@ -113,7 +113,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:#FBF8EF}
 <div id="apMsg" class="muted" style="margin-top:6px"></div>
 </div>
 </div></div>
-<div class="card" id="prevCard" style="display:none"><h3>Letter preview</h3><p class="muted" style="margin-top:-4px">Preview of the text only: the logos and addresses in the letterhead may look different here. <b>The Word file is exact</b>: print the Word file for signing (or save it as PDF from Word).</p><div id="docPrev"></div></div>
+<div class="card" id="prevCard" style="display:none"><h3>Letter preview</h3><p class="muted" style="margin-top:-4px">Preview of the letter text only. The letterhead (logos and addresses) is not shown here because the browser cannot draw it correctly. <b>It is in the Word file</b>: open the Word file to see the full letter and print it for signing.</p><div id="docPrev"></div></div>
 </section>
 
 <!-- REGISTER -->
@@ -454,10 +454,10 @@ function letterData(){const d=new Date(($('l_date').value||localISO())+'T00:00:0
   return{dd:String(dd),suf,monthYear:d.toLocaleDateString('en-GB',{month:'long',year:'numeric'}),ref:final?CUR.approved.ref:'DRAFT ('+nextRef()+')',acct:SET.acct,cur:SET.cur,loanAmt:amt,tenor:$('l_tenor').value,
     valueDate:String(dd).padStart(2,'0')+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+d.getFullYear(),benName:S.name||'[SUPPLIER NOT MATCHED]',benAddr1:S.a1||'',benAddr2:S.a2||'',benPhone:S.ph||'',
     bankName:S.confBy?S.bank:'[BANK DETAILS NOT CONFIRMED]',remitAmt:amt,iban:S.confBy?S.iban:'[NOT CONFIRMED]',swift:S.confBy?S.swift:'[NOT CONFIRMED]',purpose:$('l_purpose').value,fts:$('l_fts').value};}
-function makeDocx(){const zip=new PizZip(b64ToBuf(TPL.b64));const doc=new window.docxtemplater(zip,{paragraphLoop:true,linebreaks:true});doc.render(letterData());return doc.getZip().generate({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});}
+function makeDocx(){const zip=new PizZip(b64ToBuf(TPL.b64));const doc=new window.docxtemplater(zip,{paragraphLoop:true,linebreaks:true});doc.render(letterData());const oz=doc.getZip();Object.keys(oz.files).forEach(n=>{if(oz.files[n].dir)delete oz.files[n];});/* 29t: no folder entries in the Word file: some Word apps and online viewers drop pictures or refuse the file when they are there */return oz.generate({type:'blob',compression:'DEFLATE',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});}
 function fileBase(){const F=CUR.fields;return (CUR.approved?CUR.approved.ref:'DRAFT')+' '+((CUR.sup&&CUR.sup.name)||'SUPPLIER').split(' ').slice(0,2).join(' ')+' '+(F.code||'');}
 function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name.replace(/[\\/:*?"<>|]+/g,'-');document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);}
-async function preview(){const blob=makeDocx();$('prevCard').style.display='block';$('docPrev').innerHTML='';await docx.renderAsync(blob,$('docPrev'),null,{inWrapper:true,ignoreWidth:false,renderHeaders:true,renderFooters:true,breakPages:true});return blob;}
+async function preview(){const blob=makeDocx();$('prevCard').style.display='block';$('docPrev').innerHTML='';await docx.renderAsync(blob,$('docPrev'),null,{inWrapper:true,ignoreWidth:false,renderHeaders:false,renderFooters:false,breakPages:true});$('docPrev').querySelectorAll('section.docx').forEach(sec=>{const t=document.createElement('div');t.textContent='Company letterhead: shown in the Word file';t.style.cssText='border:1px dashed #b9c2d0;color:#6b7686;font:12px Calibri,Arial,sans-serif;text-align:center;padding:6px;margin-bottom:10px';sec.insertBefore(t,sec.firstChild);});return blob;}
 $('bPrev').onclick=async()=>{if(!CUR)return;try{await preview();$('prevCard').scrollIntoView({behavior:'smooth'});}catch(e){alert('Preview failed: '+e.message);}};
 $('bWord').onclick=()=>{if(!CUR)return;try{dl(makeDocx(),fileBase()+'.docx');if(CUR.approved)log('Word downloaded',fileBase());}catch(e){alert('Could not make the Word file: '+e.message);}};
 if($('bPdf'))$('bPdf').onclick=async()=>{if(!CUR)return;try{await preview();const pages=[...$('docPrev').querySelectorAll('section.docx')];const {jsPDF}=window.jspdf;const pdf=new jsPDF({unit:'pt',format:'a4'});
