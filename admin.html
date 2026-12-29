@@ -108,7 +108,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:#FBF8EF}
 </div>
 <label>Purpose of payment<input id="l_purpose"></label>
 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
-<button class="btn" id="bPrev">👁 Preview</button><button class="btn" id="bWord">⬇ Word</button>
+<button class="btn" id="bPrev">👁 Preview</button><button class="btn" id="bWord">⬇ Word</button><button class="btn p hide" id="bSPdf">⬇ Signed PDF</button>
 <button class="btn g" id="bApprove">✓ Approve and give reference</button></div>
 <div id="apMsg" class="muted" style="margin-top:6px"></div>
 </div>
@@ -168,6 +168,9 @@ tr.click{cursor:pointer}tr.click:hover td{background:#FBF8EF}
 <div class="card"><h3>Bank letter layout (Word)</h3><p class="muted" id="tplSt"></p>
 <p class="muted"><b>Uploaded once. Change only if the bank letter format changes. Invoices are never uploaded here</b>: they are read in Process invoice. The layout must not contain a signature image or stamp.</p>
 <input type="file" id="tplFile" accept=".docx" style="width:auto"> <button class="btn" id="tplDl">⬇ Download current template</button></div>
+<div class="card"><h3>Signature and stamp (signed PDF)</h3><p class="muted" id="sgSt"></p>
+<p class="muted">Put on the bank letter <b>only after approval</b>, in the signed PDF. Only the approver and the HR Director can see these three pictures. They are never on GitHub. Each replacement needs a reason and is kept in the history.</p>
+<div class="row" id="sgRow"></div></div>
 <div class="card"><h3>Automatic saving to Google Drive</h3><p class="muted" id="drvSt"></p>
 <p class="muted">Files are saved in the <b>Payables</b> folder of accountspayable@ckarchitecture.com (one folder per month). Paste the web address of the saving script here once.</p>
 <div class="row"><label style="flex:1 1 420px">Saving script web address (ends with /exec)<input id="d_url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off"></label></div>
@@ -194,7 +197,7 @@ import { initializeAuth, browserSessionPersistence, onAuthStateChanged, signInWi
 const FC={apiKey:"AIzaSyA_NToPyXvchX3XrApN937DpDcWOoJ7LTY",authDomain:"ck-hr-project.firebaseapp.com",databaseURL:"https://ck-hr-project-default-rtdb.europe-west1.firebasedatabase.app",projectId:"ck-hr-project",storageBucket:"ck-hr-project.firebasestorage.app",messagingSenderId:"552309455585",appId:"1:552309455585:web:8e8ee62306cece974c15a0"};
 const app=initializeApp(FC),db=getDatabase(app),auth=initializeAuth(app,{persistence:browserSessionPersistence});
 // Safety lock: this page only ever writes inside adm/ (Accounts Payable). HR Portal data is never changed here.
-const guard=p=>{if(typeof p!=='string'||!/^adm(\/|$)/.test(p)||p.includes('..'))throw new Error('Blocked: Accounts Payable only writes to adm/ ('+p+')');if(!CAN.write)throw new Error('View only');};
+const guard=p=>{if(typeof p!=='string'||!/^adm(Sign)?(\/|$)/.test(p)||p.includes('..'))throw new Error('Blocked: Accounts Payable only writes to adm/ ('+p+')');if(!CAN.write)throw new Error('View only');};
 const W={set:(p,v)=>{guard(p);return _set(ref(db,p),v)},update:(p,v)=>{guard(p);Object.keys(v).forEach(k=>guard(p+'/'+k));return _update(ref(db,p),v)}};
 window.__admGuard=guard;
 const $=id=>document.getElementById(id);
@@ -211,7 +214,7 @@ const toHR=()=>{try{if(window.opener&&!window.opener.closed){window.opener.focus
 
 // ---------- who is signed in ----------
 let ME='',MYUID='',ROLE='';const CAN={pay:false,bank:false,set:false,write:false};
-let DRV=null,SET={},TPL=null,SUP=[],REG=[],RAW={sup:{},bank:{},bankConf:{},supHist:{},bankHist:{},reg:{},log:{}};
+let SG={};let DRV=null,SET={},TPL=null,SUP=[],REG=[],RAW={sup:{},bank:{},bankConf:{},supHist:{},bankHist:{},reg:{},log:{}};
 function gate(t,m,b){$('gate').classList.remove('hide');$('app').classList.add('hide');$('gateT').textContent=t;$('gateM').textContent=m;$('gateB').innerHTML=b||''}
 onAuthStateChanged(auth,async u=>{
  if(!u){$('who').textContent='Not signed in';gate('Sign in to Admin / Accounts Payable','Same username and password as the HR Portal.','<div style="display:grid;gap:8px;text-align:left;margin-top:6px"><input id="lgU" placeholder="Username or company email" autocomplete="username"><input id="lgP" type="password" placeholder="Password" autocomplete="current-password"><button class="btn p" id="lgB">Sign in</button><span class="muted" id="lgE" style="color:#a93226"></span></div>');
@@ -242,7 +245,8 @@ function listen(){
  on('adm/tpl',v=>{TPL=v&&v.b64?v:null;$('tplSt').innerHTML=TPL?'Current template: <b>'+esc(TPL.name)+'</b> · uploaded by '+esc(TPL.by)+' · '+dt(TPL.at):'<span style="color:#a93226">No template uploaded yet.</span>';setupWarn();});
  ['sup','bank','bankConf','supHist','bankHist'].forEach(k=>on('adm/'+k,v=>{RAW[k]=v||{};buildSup();}));
  on('adm/reg',v=>{RAW.reg=v||{};REG=Object.values(RAW.reg).sort((a,b)=>(b.n||0)-(a.n||0));renderReg();renderSum();if(RCK)openRC(RCK);if(CUR)refreshChecks();});
- on('adm/log',v=>{RAW.log=v||{};renderLog();});}
+ on('adm/log',v=>{RAW.log=v||{};renderLog();});
+ if(CAN.set)on('admSign',v=>{SG=v||{};renderSg();if(CUR)refreshChecks();});else renderSg();}
 function setupWarn(){const w=[];if(!SET._saved)w.push('Reference numbers and letter defaults are not saved yet (Set-up tab).');if(!TPL)w.push('The Word letter template is not uploaded yet (Set-up tab).');if(SET._saved&&!SET.acct)w.push('Our NBF account number is empty (Set-up tab).');
  $('setupWarn').classList.toggle('hide',!w.length);$('setupWarn').innerHTML='⚠ Before the first letter: '+w.map(esc).join(' ');}
 async function log(act,d){try{await W.set('adm/log/'+kid(),{at:serverTimestamp(),by:ME,act:String(act).slice(0,80),d:String(d||'').slice(0,1500)})}catch(e){console.warn('log',e)}}
@@ -446,6 +450,7 @@ function refreshChecks(){if(!CUR)return;const R=checks();const order={red:0,ambe
   const red=R.filter(r=>r.lvl==='red').length,amb=R.filter(r=>r.lvl==='amber'&&r.id!=='addrw'&&!CUR.acks[r.id]).length;
   CUR.red=red;CUR.amb=amb;
   $('bApprove').disabled=!!CUR.approved||red>0||amb>0||!CAN.pay;
+  $('bSPdf').classList.toggle('hide',!(CUR.approved&&CAN.pay&&sgReady()));
   $('apMsg').innerHTML=CUR.approved?'<span style="color:#1e7e45">✓ Approved as '+esc(CUR.approved.ref)+'. Downloads are final.</span>':red?'<span style="color:#a93226">'+red+' red flag'+(red>1?'s':'')+' open: downloads are marked DRAFT and approval is blocked.</span>':amb?'<span style="color:#8a5a00">Tick the '+amb+' amber check'+(amb>1?'s':'')+' to approve.</span>':(!CAN.pay?'Only the approver can approve.':'All checks done. Ready to approve.');}
 // ---------- document generation ----------
 function b64ToBuf(b){const s=atob(b);const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer;}
@@ -465,10 +470,68 @@ if($('bPdf'))$('bPdf').onclick=async()=>{if(!CUR)return;try{await preview();cons
   pdf.save(fileBase().replace(/[\\/:*?"<>|]+/g,'-')+'.pdf');if(CUR.approved)log('PDF downloaded',fileBase());}catch(e){alert('Could not make the PDF: '+e.message);}};
 
 
+// ---------- 29u: signed PDF (letterhead picture + letter text + MD signature + CK stamp), only after approval ----------
+const SGLAB={lh:'Letterhead (page background)',sig:"Managing Director's signature",stamp:'CK Architecture Interiors stamp'};
+const SGTIP={lh:'CK-letterhead-for-PDF.png',sig:'Cem-signature-high-res.png',stamp:'CK-Architecture-Interiors-stamp.png'};
+function sgReady(){return !!(SG&&SG.lh&&SG.lh.img&&SG.sig&&SG.sig.img&&SG.stamp&&SG.stamp.img);}
+function renderSg(){const box=$('sgRow');if(!box)return;
+  if(!CAN.set){box.innerHTML='<p class="muted">Only the approver can see this.</p>';$('sgSt').textContent='';return}
+  box.innerHTML=Object.keys(SGLAB).map(k=>{const v=SG[k];return '<div style="flex:1 1 200px;border:1px solid #E3E8EF;border-radius:10px;padding:10px"><b style="font-size:13px">'+SGLAB[k]+'</b>'+
+   '<div style="height:120px;display:flex;align-items:center;justify-content:center;background:#fff;border:1px dashed #D6DEE8;border-radius:8px;margin:6px 0">'+(v&&v.img?'<img src="'+v.img+'" style="max-height:112px;max-width:100%">':'<span class="muted">Not uploaded</span>')+'</div>'+
+   '<div class="muted" style="font-size:12px;min-height:30px">'+(v&&v.img?esc(v.name||'')+'<br>by '+esc(v.by||'')+' · '+dt(v.at):'File: '+SGTIP[k])+'</div>'+
+   '<input type="file" accept=".png,.jpg,.jpeg" data-sg="'+k+'" style="width:100%;margin-top:4px"'+(CAN.pay||ROLE==='dev'?'':' disabled')+'></div>';}).join('');
+  box.querySelectorAll('[data-sg]').forEach(i=>i.onchange=e=>sgUp(e.target.dataset.sg,e.target));
+  $('sgSt').innerHTML=sgReady()?'<span style="color:#1e7e45">✓ Ready: approved letters get a signed PDF.</span>':'<span style="color:#8a5a00">Not complete: upload all three pictures. Until then, approved letters are printed and signed by hand.</span>';}
+function fileDataUrl(f){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result));r.onerror=()=>no(new Error('The file could not be read.'));r.readAsDataURL(f);});}
+function imgOf(src){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('This is not a picture the browser can open.'));i.src=src;});}
+async function sgUp(k,inp){const f=inp.files[0];inp.value='';if(!f||!CAN.set)return;
+  if(!/^image\/(png|jpeg)$/.test(f.type)){alert('Please choose a PNG or JPG picture.');return}
+  try{let url=await fileDataUrl(f);const im=await imgOf(url);
+    if(k==='lh'){const r=im.naturalWidth/im.naturalHeight;if(r<0.68||r>0.73){alert('The letterhead must be a full A4 page picture (portrait). Please use '+SGTIP.lh+'.');return}}
+    if(url.length>700000){const max=k==='lh'?2481:k==='sig'?1600:1000;const sc=Math.min(1,max/im.naturalWidth);const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*sc);c.height=Math.round(im.naturalHeight*sc);const x=c.getContext('2d');if(k==='lh'){x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);}x.drawImage(im,0,0,c.width,c.height);url=k==='lh'?c.toDataURL('image/jpeg',0.9):c.toDataURL('image/png');}
+    if(url.length>700000){alert('The picture is too big even after making it smaller. Please use the file '+SGTIP[k]+'.');return}
+    let why='first upload';if(SG[k]){why=askReason('the '+SGLAB[k].toLowerCase());if(why==null)return}
+    await W.set('admSign/'+k,{img:url,name:f.name.slice(0,120),by:ME,at:serverTimestamp()});log('Signed PDF picture '+(SG[k]?'replaced':'uploaded'),SGLAB[k]+' · '+f.name.slice(0,80)+' · '+why);alert('Saved: '+SGLAB[k]+'.');}
+  catch(e){fail('The '+SGLAB[k].toLowerCase(),e)}}
+async function makeSignedPdf(){if(!sgReady())throw new Error('The signature, stamp and letterhead are not all set up (Set-up tab).');
+  const D=letterData();const {jsPDF}=window.jspdf;const pdf=new jsPDF({unit:'pt',format:'a4',compress:true});
+  pdf.setProperties({title:'Loan drawdown request '+D.ref,subject:'NBF loan drawdown',author:'CK Architecture Interiors L.L.C.',creator:'CK HR Portal'});
+  const fmt=u=>/^data:image\/png/.test(u)?'PNG':'JPEG';
+  pdf.addImage(SG.lh.img,fmt(SG.lh.img),0,0,595.28,841.89,'lh','FAST');
+  pdf.setTextColor(0,0,0);pdf.setDrawColor(0,0,0);
+  const font=(b,z)=>{pdf.setFont('helvetica',b?'bold':'normal');pdf.setFontSize(z||10.5);};
+  const T=(t,x,y,b,z)=>{font(b,z);pdf.text(String(t==null?'':t),x,y);};
+  const fit=(t,x,y,w,b)=>{let z=10.5;font(b,z);while(z>7&&pdf.getTextWidth(String(t||''))>w){z-=0.25;font(b,z);}pdf.text(String(t||''),x,y);};
+  const X0=63.8,XM=285.1,X1=559.1,L=69.3,V=289.8,VW=265;
+  // date and reference
+  T('Date:',63.9,185.5);T(D.dd,121.7,185.5);font(false,10.5);let w=pdf.getTextWidth(D.dd);T(D.suf,121.7+w+0.5,181.2,false,6.5);font(false,6.5);const w2=pdf.getTextWidth(D.suf);T(' '+D.monthYear,121.7+w+w2+1,185.5);
+  T('Ref No:',63.9,198.9);T(D.ref,121.7,198.9);
+  T('To',63.9,223.4);T('National Bank of Fujairah',63.9,236.8);T('Bur Dubai Branch',63.9,250.3);T('Attn: Liability Ops',63.9,274.7);
+  const sub='Sub: New Loan drawdown Request \u2013Short Term Loan/Medium Term Loan';T(sub,63.9,295.4);font(false,10.5);pdf.setLineWidth(0.8);pdf.line(63.9,297.4,63.9+pdf.getTextWidth(sub.replace('\u2013','n')),297.4);
+  T('Dear Sir,',63.9,319.9);T('Kindly request you to draw down the loan as per below details.',63.9,333.3);
+  pdf.setLineWidth(0.5);
+  // table 1
+  [345.2,359.2,373.1,387.1,401.0].forEach(y=>pdf.line(X0,y,X1,y));[X0,XM,X1].forEach(x=>pdf.line(x,345.2,x,401.0));
+  [['Current Account No:',D.acct,true],['Currency & Loan Amount',D.cur+' '+D.loanAmt],['Tenor of the Loan (in Days)',D.tenor+' Days'],['Value Date',D.valueDate]].forEach((r,i)=>{const y=355.8+i*13.95;T(r[0],L,y);fit(r[1],V,y,VW,r[2]);});
+  // table 2
+  [415.0,432.6,486.9,510.4,532.2,553.0,574.0,594.7,608.6,636.0].forEach(y=>pdf.line(X0,y,X1,y));pdf.line(X0,415.0,X0,636.0);pdf.line(X1,415.0,X1,636.0);pdf.line(XM,432.6,XM,636.0);
+  T('Remittance Details',L,428.3,true,13.5);
+  T('Beneficiary Name & Address',L,463.3);fit(D.benName,V,443.3,VW,true);fit(D.benAddr1,V,456.5,VW);fit(D.benAddr2,V,469.7,VW);fit('Ph: '+(D.benPhone||''),V,482.9,VW);
+  T('Beneficiary Bank Name & Address',L,502.3);{font(false,10.5);const bl=pdf.splitTextToSize(String(D.bankName||''),VW);if(bl.length<=1)fit(D.bankName,V,502.3,VW);else{font(false,8.5);pdf.splitTextToSize(String(D.bankName),VW).slice(0,2).forEach((t,i)=>pdf.text(t,V,497.2+i*9.6));}}
+  [['Currency & Remittance Amount',D.cur+' '+D.remitAmt,524.9],['IBAN/Account No',D.iban,546.4],['Swift Code',D.swift,567.3],['Purpose of Payment',D.purpose,588.2],['Transaction Code for Remittance (FTS Code)',D.fts,605.3]].forEach(r=>{fit(r[0],L,r[2],210);fit(r[1],V,r[2],VW);});
+  T('Indicates mandatory information to be',L,619.2);T('provided',76.4,632.7);
+  // closing, signature and stamp
+  T('Thanking you,',63.9,652.8);T('Yours Faithfully,',63.9,679.6);
+  const put=async(src,x,y,bw,bh,al)=>{const im=await imgOf(src);const r=Math.min(bw/im.naturalWidth,bh/im.naturalHeight);const w=im.naturalWidth*r,h=im.naturalHeight*r;pdf.addImage(src,fmt(src),x+(al==='c'?(bw-w)/2:0),y+(bh-h)/2,w,h,al==='c'?'stamp':'sig','FAST');};
+  await put(SG.stamp.img,195,640,112,112,'c');await put(SG.sig.img,60,684,110,55,'l');
+  T('Cem Kapancioglu',63.9,747.0);T('Managing Director',63.9,760.4);
+  return pdf.output('blob');}
+$('bSPdf').onclick=async()=>{if(!CUR||!CUR.approved||!CAN.pay)return;$('bSPdf').disabled=true;try{const b=await makeSignedPdf();dl(b,fileBase()+' signed.pdf');log('Signed PDF downloaded',fileBase());}catch(e){alert('Could not make the signed PDF: '+(e.message||e));}finally{$('bSPdf').disabled=false;}};
+
 // ---------- approve: reserve the next number (transaction), then save the register line ----------
 $('bApprove').onclick=async()=>{if(!CUR||CUR.red||CUR.amb||!CAN.pay||CUR.approved)return;
   if(!SET._saved||!TPL){alert('The set-up and the bank letter layout are needed first (Set-up tab).');return}
-  if(!confirm('Approve and give reference '+nextRef()+'?\n\nThis does not pay anything. Print the Word file; the Managing Director signs at the bank.'))return;
+  if(!confirm('Approve and give reference '+nextRef()+'?\n\n'+(sgReady()?'The signed PDF (Managing Director signature and CK stamp) will be made and saved to Google Drive. ':'')+'This does not pay anything: the payment is still approved by the Managing Director on the NBF portal.'))return;
   $('bApprove').disabled=true;let n=null;
   try{const tx=await runTransaction(ref(db,'adm/set/last'),v=>(typeof v==='number'?v:(+SET.last||0))+1);if(!tx.committed)throw new Error('not committed');n=tx.snapshot.val();}
   catch(e){fail('The reference number',e);refreshChecks();return}
@@ -481,7 +544,7 @@ $('bApprove').onclick=async()=>{if(!CUR||CUR.red||CUR.amb||!CAN.pay||CUR.approve
   try{await W.set('adm/reg/'+refNo.replace(/[^-A-Za-z0-9_]/g,'_'),rec);}
   catch(e){log('Approval failed after number '+refNo+' was reserved',String(e&&e.code||e));fail('The register line for '+refNo+' (the number is reserved; tell Dev)',e);return}
   CUR.approved={ref:refNo,n};$('l_ref').value=refNo;log('Letter approved',refNo+' · '+rec.sup+' · '+rec.inv+' · AED '+fmtC(amt));refreshChecks();
-  alert('Approved as '+refNo+'.\n\nNow download the Word (or PDF) for signing.'+(DRV?'\n\nThe proforma and the letter are being saved to Google Drive.':''));
+  alert('Approved as '+refNo+'.\n\n'+(sgReady()?'Download the signed PDF (button ⬇ Signed PDF) and send it to the bank.':'The signature and stamp are not set up yet (Set-up tab): print the Word file for signing.')+(DRV?'\n\nThe proforma and the letter are being saved to Google Drive.':''));
   autoSave(refNo.replace(/[^-A-Za-z0-9_]/g,'_'),rec);};
 
 // ---------- 29o: automatic saving to Google Drive (script in accountspayable@; the portal keeps only the link and the fingerprint) ----------
@@ -499,7 +562,8 @@ async function autoSave(key,rec){if(!DRV||!DRV.url)return;const month=String(rec
   try{const u={};
     u['docs/proforma']=await driveUp(key,'proforma',CUR.file,CUR.file.name||'proforma.pdf',month);u['docs/proformaH']=rec.hash||'';
     const d=makeDocx();u['docs/draftH']=await sha256(await d.arrayBuffer());u['docs/draft']=await driveUp(key,'draft',d,fileBase()+'.docx',month);
-    await W.update('adm/reg/'+key,{...u,...hist('Saved to Google Drive: proforma invoice and bank letter')});log('Saved to Google Drive',rec.ref+' · proforma + letter');$('busy').textContent='✓ Saved to Google Drive (Payables / '+month+').';}
+    if(sgReady()){const sp=await makeSignedPdf();u['docs/letterH']=await sha256(await sp.arrayBuffer());u['docs/letter']=await driveUp(key,'letter',sp,fileBase()+' signed.pdf',month);}
+    await W.update('adm/reg/'+key,{...u,...hist('Saved to Google Drive: proforma invoice and bank letter'+(u['docs/letter']?' (Word and signed PDF)':''))});log('Saved to Google Drive',rec.ref+' · proforma + letter'+(u['docs/letter']?' + signed PDF':''));$('busy').textContent='✓ Saved to Google Drive (Payables / '+month+').';}
   catch(e){$('busy').textContent='';log('Google Drive saving failed',rec.ref+' · '+String(e.message||e).slice(0,200));alert('Approved, but saving to Google Drive did not work:\n'+(e.message||e)+'\n\nYou can upload the files later: Register → open '+rec.ref+' → Documents → Upload.');}}
 async function rcUp(k,x){const r=RAW.reg[k];if(!r||!CAN.pay)return;const D=r.docs||{};
   const inp=document.createElement('input');inp.type='file';inp.accept='.pdf,.jpg,.jpeg,.png'+(x==='draft'?',.docx':'');
