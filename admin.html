@@ -166,6 +166,10 @@ tr.click{cursor:pointer}tr.click:hover td{background:#FBF8EF}
 <div class="card"><h3>Bank letter layout (Word)</h3><p class="muted" id="tplSt"></p>
 <p class="muted"><b>Uploaded once. Change only if the bank letter format changes. Invoices are never uploaded here</b>: they are read in Process invoice. The layout must not contain a signature image or stamp.</p>
 <input type="file" id="tplFile" accept=".docx" style="width:auto"> <button class="btn" id="tplDl">⬇ Download current template</button></div>
+<div class="card"><h3>Automatic saving to Google Drive</h3><p class="muted" id="drvSt"></p>
+<p class="muted">Files are saved in the <b>Payables</b> folder of accountspayable@ckarchitecture.com (one folder per month). Paste the web address of the saving script here once.</p>
+<div class="row"><label style="flex:1 1 420px">Saving script web address (ends with /exec)<input id="d_url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off"></label></div>
+<button class="btn p" id="dSave" style="margin-top:6px">Save</button> <button class="btn" id="dTest" style="margin-top:6px">Test connection</button></div>
 </section>
 
 <!-- LOG -->
@@ -205,7 +209,7 @@ const toHR=()=>{try{if(window.opener&&!window.opener.closed){window.opener.focus
 
 // ---------- who is signed in ----------
 let ME='',MYUID='',ROLE='';const CAN={pay:false,bank:false,set:false,write:false};
-let SET={},TPL=null,SUP=[],REG=[],RAW={sup:{},bank:{},bankConf:{},supHist:{},bankHist:{},reg:{},log:{}};
+let DRV=null,SET={},TPL=null,SUP=[],REG=[],RAW={sup:{},bank:{},bankConf:{},supHist:{},bankHist:{},reg:{},log:{}};
 function gate(t,m,b){$('gate').classList.remove('hide');$('app').classList.add('hide');$('gateT').textContent=t;$('gateM').textContent=m;$('gateB').innerHTML=b||''}
 onAuthStateChanged(auth,async u=>{
  if(!u){$('who').textContent='Not signed in';gate('Sign in to Admin / Accounts Payable','Same username and password as the HR Portal.','<div style="display:grid;gap:8px;text-align:left;margin-top:6px"><input id="lgU" placeholder="Username or company email" autocomplete="username"><input id="lgP" type="password" placeholder="Password" autocomplete="current-password"><button class="btn p" id="lgB">Sign in</button><span class="muted" id="lgE" style="color:#a93226"></span></div>');
@@ -227,11 +231,12 @@ function setupTabs(){const bs=[...document.querySelectorAll('#tabs button')];
  const first=CAN.pay?'work':CAN.bank?'sup':'reg';
  const show=t=>{bs.forEach(x=>x.classList.toggle('on',x.dataset.t===t));document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+t));};
  bs.forEach(b=>b.onclick=()=>show(b.dataset.t));show(first);
- ['c_prefix','c_last','c_acct','c_ourTrn','c_tenor','c_fts','c_cur','cSaveRef','cSaveDef','tplFile'].forEach(id=>{$(id).disabled=!CAN.set});
+ ['c_prefix','c_last','c_acct','c_ourTrn','c_tenor','c_fts','c_cur','cSaveRef','cSaveDef','tplFile','d_url','dSave'].forEach(id=>{$(id).disabled=!CAN.set});
  $('supAdd').classList.toggle('hide',!(CAN.bank||CAN.pay));}
 function listen(){
  const on=(p,f)=>onValue(ref(db,p),s=>f(s.val()),e=>{console.warn(p,e);f(null)});
  on('adm/set',v=>{SET=Object.assign({prefix:'CK-STL-AMP-',last:0,tenor:120,fts:'TTS',cur:'AED',acct:'',ourTrn:'100049753500003'},v||{});SET._saved=!!v;loadSettings();setupWarn();if(CUR&&!CUR.approved)fillLetter(true);if(CUR)refreshChecks();});
+ on('adm/drive',v=>{DRV=v&&v.url?v:null;if(document.activeElement!==$('d_url'))$('d_url').value=DRV?DRV.url:'';$('drvSt').innerHTML=DRV?'Switched on · set by '+esc(DRV.by)+' · '+dt(DRV.at):'<span style="color:#a93226">Not switched on yet. Until then, add Drive links by hand in each record.</span>';if(RCK)openRC(RCK);});
  on('adm/tpl',v=>{TPL=v&&v.b64?v:null;$('tplSt').innerHTML=TPL?'Current template: <b>'+esc(TPL.name)+'</b> · uploaded by '+esc(TPL.by)+' · '+dt(TPL.at):'<span style="color:#a93226">No template uploaded yet.</span>';setupWarn();});
  ['sup','bank','bankConf','supHist','bankHist'].forEach(k=>on('adm/'+k,v=>{RAW[k]=v||{};buildSup();}));
  on('adm/reg',v=>{RAW.reg=v||{};REG=Object.values(RAW.reg).sort((a,b)=>(b.n||0)-(a.n||0));renderReg();renderSum();if(RCK)openRC(RCK);if(CUR)refreshChecks();});
@@ -463,7 +468,41 @@ $('bApprove').onclick=async()=>{if(!CUR||CUR.red||CUR.amb||!CAN.pay||CUR.approve
   try{await W.set('adm/reg/'+refNo.replace(/[^-A-Za-z0-9_]/g,'_'),rec);}
   catch(e){log('Approval failed after number '+refNo+' was reserved',String(e&&e.code||e));fail('The register line for '+refNo+' (the number is reserved; tell Dev)',e);return}
   CUR.approved={ref:refNo,n};$('l_ref').value=refNo;log('Letter approved',refNo+' · '+rec.sup+' · '+rec.inv+' · AED '+fmtC(amt));refreshChecks();
-  alert('Approved as '+refNo+'.\n\nNow download the Word (or PDF) for signing.');};
+  alert('Approved as '+refNo+'.\n\nNow download the Word (or PDF) for signing.'+(DRV?'\n\nThe proforma and the letter are being saved to Google Drive.':''));
+  autoSave(refNo.replace(/[^-A-Za-z0-9_]/g,'_'),rec);};
+
+// ---------- 29o: automatic saving to Google Drive (script in accountspayable@; the portal keeps only the link and the fingerprint) ----------
+const DOCLAB={proforma:'Proforma invoice',draft:'Bank letter (as generated)',letter:'Signed letter (as given to the bank)',bank:'NBF confirmation'};
+function blobB64(b){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=()=>no(new Error('The file could not be read.'));r.readAsDataURL(b);});}
+async function drivePost(body){if(!DRV||!DRV.url)throw new Error('Automatic saving is not switched on yet (Set-up tab).');
+  const token=await auth.currentUser.getIdToken();let res;
+  try{res=await fetch(DRV.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,token,by:ME})});}catch(e){throw new Error('Google Drive could not be reached. Check the internet connection.');}
+  let j;try{j=await res.json();}catch(e){throw new Error('The saving script did not answer properly (check its web address and that access is set to Anyone).');}
+  if(!j||!j.ok)throw new Error((j&&j.err)||'Google Drive did not accept the file.');return j;}
+async function driveUp(key,kind,blob,name,month){if(blob.size>20*1024*1024)throw new Error('The file is bigger than 20 MB.');
+  const j=await drivePost({kind,key,name:String(name||'file').slice(0,120),mime:blob.type||'application/pdf',month,data:await blobB64(blob)});return j.url;}
+// right after approval: proforma + the generated letter go to Drive by themselves
+async function autoSave(key,rec){if(!DRV||!DRV.url)return;const month=String(rec.date||'').slice(0,7);$('busy').textContent='⏳ Saving the proforma and the letter to Google Drive …';
+  try{const u={};
+    u['docs/proforma']=await driveUp(key,'proforma',CUR.file,CUR.file.name||'proforma.pdf',month);u['docs/proformaH']=rec.hash||'';
+    const d=makeDocx();u['docs/draftH']=await sha256(await d.arrayBuffer());u['docs/draft']=await driveUp(key,'draft',d,fileBase()+'.docx',month);
+    await W.update('adm/reg/'+key,{...u,...hist('Saved to Google Drive: proforma invoice and bank letter')});log('Saved to Google Drive',rec.ref+' · proforma + letter');$('busy').textContent='✓ Saved to Google Drive (Payables / '+month+').';}
+  catch(e){$('busy').textContent='';log('Google Drive saving failed',rec.ref+' · '+String(e.message||e).slice(0,200));alert('Approved, but saving to Google Drive did not work:\n'+(e.message||e)+'\n\nYou can upload the files later: Register → open '+rec.ref+' → Documents → Upload.');}}
+async function rcUp(k,x){const r=RAW.reg[k];if(!r||!CAN.pay)return;const D=r.docs||{};
+  const inp=document.createElement('input');inp.type='file';inp.accept='.pdf,.jpg,.jpeg,.png'+(x==='draft'?',.docx':'');
+  inp.onchange=async()=>{const f=inp.files[0];if(!f)return;if(f.size>20*1024*1024){alert('The file is bigger than 20 MB.');return}
+    let why='';if(D[x]){why=askReason('the '+DOCLAB[x].toLowerCase()+' of '+r.ref);if(why==null)return}
+    $('rcSt').textContent=' ⏳ Saving to Google Drive …';
+    try{const h=await sha256(await f.arrayBuffer());const url=await driveUp(k,x,f,f.name,String(r.date||'').slice(0,7));
+      await W.update('adm/reg/'+k,{['docs/'+x]:url,['docs/'+x+'H']:h,...hist((D[x]?'Replaced in Google Drive: ':'Saved to Google Drive: ')+DOCLAB[x]+' ('+f.name.slice(0,60)+')'+(why?' · '+why:''))});
+      log(D[x]?'Document replaced in Drive':'Document saved to Drive',r.ref+' · '+DOCLAB[x]+(why?' · '+why:''));$('rcSt').textContent=' ✓ Saved';}
+    catch(e){$('rcSt').textContent='';alert('Saving to Google Drive did not work:\n'+(e.message||e));}};
+  inp.click();}
+$('dSave').onclick=async()=>{if(!CAN.set)return;const u=$('d_url').value.trim();
+  if(!/^https:\/\/script\.google\.com\/macros\/s\/[-A-Za-z0-9_]{20,140}\/exec$/.test(u)){alert('Paste the full web address of the saving script. It starts with https://script.google.com/macros/s/ and ends with /exec');return}
+  if(DRV&&DRV.url===u){alert('Nothing has changed.');return}let why='first set-up';if(DRV){why=askReason('the Drive saving address');if(why==null)return}
+  try{await W.set('adm/drive',{url:u,by:ME,at:serverTimestamp()});log('Drive saving '+(DRV?'changed':'switched on'),why);alert('Saved. Now press Test connection.');}catch(e){fail('The Drive saving address',e)}};
+$('dTest').onclick=async()=>{$('dTest').disabled=true;try{const j=await drivePost({kind:'ping'});alert('✓ Connected.\n\nFolder: '+j.folder+'\nOwner: '+j.owner);}catch(e){alert('Not connected yet:\n'+(e.message||e));}finally{$('dTest').disabled=false;}};
 
 // ---------- register ----------
 const STS=['Approved','Submitted to bank','Disbursed','Repaid','Cancelled'];
@@ -502,13 +541,14 @@ function openRC(k){const r=RAW.reg[k];if(!r){$('rcX').onclick();return}RCK=k;$('
   h+='<div class="sec">Bank account used in the letter (copy kept at approval)</div>'+kv([['Bank',esc(B.bank)],['IBAN',CAN.pay||CAN.bank?esc(B.iban):esc(mask(B.iban))],['SWIFT',esc(B.swift)],['Entered by',esc(B.by)],['Confirmed by',esc(B.confBy)+(B.confAt?'<span class="sub">'+dt(B.confAt)+'</span>':'')]]);
   const ak=Object.keys(ALAB).filter(x=>A[x]!=null);
   h+='<div class="sec">Amounts read from the invoice</div>'+(ak.length?'<table>'+ak.map(x=>'<tr><td>'+ALAB[x]+'</td><td class="r">'+fmtC(A[x])+'</td></tr>').join('')+'</table>':'<p class="muted">Not stored for this letter.</p>');
-  h+='<div class="sec">Documents (Google Drive links)</div><table>'+[['proforma','Proforma invoice'],['letter','Signed letter (as given to the bank)'],['bank','NBF confirmation']].map(([x,l])=>'<tr><td>'+l+'</td><td>'+(D[x]?'<a href="'+esc(D[x])+'" target="_blank" rel="noopener">Open ↗</a>':'<span class="muted">not linked</span>')+'</td><td class="r">'+(can?'<a href="#" data-doc="'+x+'">'+(D[x]?'change':'+ add link')+'</a>':'')+'</td></tr>').join('')+'</table>';
+  h+='<div class="sec">Documents (Google Drive)</div>'+(can&&!DRV?'<p class="muted">Automatic saving is not switched on yet (Set-up tab): add links by hand for now.</p>':'')+'<table>'+['proforma','draft','letter','bank'].map(x=>'<tr><td>'+DOCLAB[x]+'</td><td>'+(D[x]?'<a href="'+esc(D[x])+'" target="_blank" rel="noopener">Open ↗</a>'+(D[x+'H']?'<span class="sub">fingerprint '+esc(String(D[x+'H']).slice(0,12))+'…</span>':''):'<span class="muted">not saved</span>')+'</td><td class="r" style="white-space:nowrap">'+(can?(DRV?'<a href="#" data-up="'+x+'">'+(D[x]?'⬆ replace':'⬆ upload')+'</a> · ':'')+'<a href="#" data-doc="'+x+'">'+(D[x]?'change link':'+ add link')+'</a>':'')+'</td></tr>').join('')+'</table>';
   h+='<div class="sec">Checks at approval</div><div class="muted" style="white-space:pre-wrap">'+esc(String(r.flags||'No open flags.').split(' | ').join('\n'))+'</div>';
   const H=Object.values(r.h||{}).sort((x,y)=>x.at-y.at);
   h+='<div class="sec">History</div><table><tr><td>'+dt(r.at)+'</td><td>'+esc(r.by)+'</td><td>Approved and reference given</td></tr>'+H.map(x=>'<tr><td style="white-space:nowrap">'+dt(x.at)+'</td><td>'+esc(x.by)+'</td><td>'+esc(x.act)+'</td></tr>').join('')+'</table>';
   $('rcB').innerHTML=h;
   $('rcB').querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>rcAct(k,b.dataset.act));
-  $('rcB').querySelectorAll('[data-doc]').forEach(a=>a.onclick=e=>{e.preventDefault();rcDoc(k,a.dataset.doc);});}
+  $('rcB').querySelectorAll('[data-doc]').forEach(a=>a.onclick=e=>{e.preventDefault();rcDoc(k,a.dataset.doc);});
+  $('rcB').querySelectorAll('[data-up]').forEach(a=>a.onclick=e=>{e.preventDefault();rcUp(k,a.dataset.up);});}
 const hist=act=>({['h/'+kid()]:{at:serverTimestamp(),by:ME,act:String(act).slice(0,200)}});
 const askDate=(q,def)=>{const v=prompt(q+' (YYYY-MM-DD):',def||localISO());if(v==null)return null;if(!/^\d{4}-\d{2}-\d{2}$/.test(v.trim())){alert('Please type the date as YYYY-MM-DD, for example '+localISO()+'.');return null}return v.trim();};
 async function rcAct(k,act){const r=RAW.reg[k];if(!r||!CAN.pay)return;let u={},msg='';
@@ -521,7 +561,7 @@ async function rcAct(k,act){const r=RAW.reg[k];if(!r||!CAN.pay)return;let u={},m
   if(act==='can'){if(r.status==='Disbursed'&&!confirm('NBF has already released this loan. Cancel the letter anyway?'))return;const why=askReason('cancelling '+r.ref);if(why==null)return;
     u={status:'Cancelled',...hist('Cancelled ('+r.status+' before) · '+why)};msg='Cancelled';}
   try{await W.update('adm/reg/'+k,u);log(msg,r.ref);}catch(e){fail(msg,e)}}
-async function rcDoc(k,x){const r=RAW.reg[k];const D=r.docs||{};const lab={proforma:'proforma invoice',letter:'signed letter',bank:'NBF confirmation'}[x];
+async function rcDoc(k,x){const r=RAW.reg[k];const D=r.docs||{};const lab={proforma:'proforma invoice',draft:'bank letter (as generated)',letter:'signed letter',bank:'NBF confirmation'}[x];
   const u=prompt('Paste the Google Drive link of the '+lab+' (starts with https://):',D[x]||'');if(u==null)return;const v=u.trim();
   if(v&&!/^https:\/\/\S+$/.test(v)){alert('The link must start with https:// and have no spaces.');return}if(v===(D[x]||''))return;
   let why='';if(D[x]){why=askReason('the '+lab+' link of '+r.ref);if(why==null)return}
@@ -542,9 +582,9 @@ function renderSum(){const L=REG.filter(live);const grp=(f)=>{const m={};L.forEa
 $('regXls').onclick=()=>{if(!window.XLSX||!XLSX.utils){alert('The Excel tool did not load. Check the internet connection and refresh.');return}
   const rows=regRows();const ak=Object.keys(ALAB);const full=CAN.pay||CAN.bank;
   const L=[['CK / CKC · NBF LOAN DRAWDOWN LETTERS · register as at '+new Date().toLocaleString('en-GB')+' · '+rows.length+' letters'],[],
-    ['Reference','Letter / value date','Supplier','Supplier TRN','Invoice','Invoice date','Project code','Project','Purpose','Currency','Amount','Tenor (days)','Repayment due','Status','Disbursed on','NBF reference','Repaid on','Repayment ref','Approved by','Approved at','Bank used','IBAN used','SWIFT used','Bank entered by','Bank confirmed by','Proforma link','Signed letter link','NBF confirmation link','Checks at approval','Ticked by',...ak.map(x=>'Invoice: '+ALAB[x])]];
+    ['Reference','Letter / value date','Supplier','Supplier TRN','Invoice','Invoice date','Project code','Project','Purpose','Currency','Amount','Tenor (days)','Repayment due','Status','Disbursed on','NBF reference','Repaid on','Repayment ref','Approved by','Approved at','Bank used','IBAN used','SWIFT used','Bank entered by','Bank confirmed by','Proforma link','Bank letter (as generated) link','Signed letter link','NBF confirmation link','Checks at approval','Ticked by',...ak.map(x=>'Invoice: '+ALAB[x])]];
   rows.slice().sort((a,b)=>(a.n||0)-(b.n||0)).forEach(r=>{const B=r.bankUsed||{},D=r.docs||{},A=r.amts||{};
-    L.push([r.ref,r.date,r.sup,r.trn,r.inv,r.invDate,r.code,r.proj,r.purpose,r.cur||'AED',(r.amt||0)/100,r.tenor,r.due||'',r.status,r.disb?r.disb.date:'',r.disb?r.disb.ref:'',r.repay?r.repay.date:'',r.repay?r.repay.ref||'':'',r.by,r.at?new Date(r.at).toLocaleString('en-GB'):'',B.bank||'',full?B.iban||'':mask(B.iban),B.swift||'',B.by||'',B.confBy||'',D.proforma||'',D.letter||'',D.bank||'',r.flags||'',r.acks||'',...ak.map(x=>A[x]!=null?A[x]/100:'')]);});
+    L.push([r.ref,r.date,r.sup,r.trn,r.inv,r.invDate,r.code,r.proj,r.purpose,r.cur||'AED',(r.amt||0)/100,r.tenor,r.due||'',r.status,r.disb?r.disb.date:'',r.disb?r.disb.ref:'',r.repay?r.repay.date:'',r.repay?r.repay.ref||'':'',r.by,r.at?new Date(r.at).toLocaleString('en-GB'):'',B.bank||'',full?B.iban||'':mask(B.iban),B.swift||'',B.by||'',B.confBy||'',D.proforma||'',D.draft||'',D.letter||'',D.bank||'',r.flags||'',r.acks||'',...ak.map(x=>A[x]!=null?A[x]/100:'')]);});
   const H=[['History of the letters'],[],['Reference','Date and time','By','What']];rows.forEach(r=>{H.push([r.ref,r.at?new Date(r.at).toLocaleString('en-GB'):'',r.by,'Approved and reference given']);Object.values(r.h||{}).sort((a,b)=>a.at-b.at).forEach(x=>H.push([r.ref,new Date(x.at).toLocaleString('en-GB'),x.by,x.act]));});
   const SP=[['Suppliers'],[],['Name','TRN','Address','Phone','In use','Bank','IBAN','SWIFT','Bank entered by','Entered at','Confirmed by','Confirmed at']];SUP.forEach(x=>SP.push([x.name,x.trn,x.a1+' '+x.a2,x.ph,x.off?'No':'Yes',x.bank,full?x.iban:mask(x.iban),x.swift,x.bankBy,x.bankAt?new Date(x.bankAt).toLocaleString('en-GB'):'',x.confBy||'NOT CONFIRMED',x.confAt?new Date(x.confAt).toLocaleString('en-GB'):'']));
   const SH=[['Supplier changes'],[],['Supplier','Part','Date and time','By','What','Reason','Changes']];SUP.forEach(x=>{[...Object.values(RAW.supHist[x.id]||{}).map(h=>['Company',h]),...Object.values(RAW.bankHist[x.id]||{}).map(h=>['Bank',h])].sort((a,b)=>a[1].at-b[1].at).forEach(([p,h])=>SH.push([x.name,p,new Date(h.at).toLocaleString('en-GB'),h.by,h.act,h.reason||'',full?h.ch||'':String(h.ch||'').replace(/[A-Z]{2}\d{2}[A-Z0-9]{10,30}/g,m=>mask(m))]));});
