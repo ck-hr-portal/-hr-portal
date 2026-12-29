@@ -138,7 +138,9 @@ tr.click{cursor:pointer}tr.click:hover td{background:#FBF8EF}
 <div class="card"><h3>Suppliers and subcontractors</h3>
 <p class="muted" style="margin-top:-4px">Company details: bank-details staff or the approver. Bank details: entered by bank-details staff, confirmed by the approver (never the same person). Once saved, every change asks for a reason and is kept in the history.</p>
 <div class="row" style="margin-bottom:8px"><label>Search<input id="supQ" placeholder="Name or TRN"></label><label>Show<select id="supShow"><option value="">In use</option><option value="all">All, incl. not in use</option><option value="unconf">Bank not confirmed</option></select></label></div>
-<div class="tw"><table id="supTbl"></table></div><button class="btn" id="supAdd" style="margin-top:8px">+ Add supplier</button></div>
+<div class="tw"><table id="supTbl"></table></div><button class="btn" id="supAdd" style="margin-top:8px">+ Add supplier</button> <button class="btn" id="supImp" style="margin-top:8px">⬆ Import supplier list (Excel)</button><input type="file" id="supImpF" accept=".xlsx,.xls" style="display:none"></div>
+<div class="card" id="impCard" style="display:none"><h3>Import supplier list: check before importing</h3><div id="impSum" class="muted"></div><div class="tw" style="max-height:420px;overflow:auto;margin-top:8px"><table id="impTbl"></table></div>
+<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn p" id="impGo">Import</button><button class="btn" id="impX">Cancel</button></div></div>
 <div class="card" id="supEdit" style="display:none"><h3 id="seTitle">Supplier</h3>
 <div class="row"><label>Registered name<input id="s_name"></label><label>TRN (15 digits)<input id="s_trn"></label><label>Address line 1 (e.g. P.O. Box)<input id="s_a1"></label><label>Address line 2<input id="s_a2"></label><label>Phone<input id="s_ph"></label>
 <label style="display:flex;gap:6px;align-items:center;margin-top:18px"><input type="checkbox" id="s_off" style="width:auto"> Not in use</label></div>
@@ -232,7 +234,7 @@ function setupTabs(){const bs=[...document.querySelectorAll('#tabs button')];
  const show=t=>{bs.forEach(x=>x.classList.toggle('on',x.dataset.t===t));document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+t));};
  bs.forEach(b=>b.onclick=()=>show(b.dataset.t));show(first);
  ['c_prefix','c_last','c_acct','c_ourTrn','c_tenor','c_fts','c_cur','cSaveRef','cSaveDef','tplFile','d_url','dSave'].forEach(id=>{$(id).disabled=!CAN.set});
- $('supAdd').classList.toggle('hide',!(CAN.bank||CAN.pay));}
+ $('supAdd').classList.toggle('hide',!(CAN.bank||CAN.pay));$('supImp').classList.toggle('hide',!(CAN.bank||CAN.pay));}
 function listen(){
  const on=(p,f)=>onValue(ref(db,p),s=>f(s.val()),e=>{console.warn(p,e);f(null)});
  on('adm/set',v=>{SET=Object.assign({prefix:'CK-STL-AMP-',last:0,tenor:120,fts:'TTS',cur:'AED',acct:'',ourTrn:'100049753500003'},v||{});SET._saved=!!v;loadSettings();setupWarn();if(CUR&&!CUR.approved)fillLetter(true);if(CUR)refreshChecks();});
@@ -614,6 +616,42 @@ function renderSupEdit(){if(EDIT==null){$('supEdit').style.display='none';return
   $('bConfirm').classList.toggle('hide',!CAN.pay);$('bConfirm').disabled=!s.iban||!!s.confBy||s.bankUid===MYUID;$('bConfirm').title=s.bankUid===MYUID?'You entered these bank details, so another person must confirm them.':'';
   const H=[...Object.values(RAW.supHist[s.id]||{}).map(h=>Object.assign({k:'Company'},h)),...Object.values(RAW.bankHist[s.id]||{}).map(h=>Object.assign({k:'Bank'},h))].sort((a,b)=>b.at-a.at);
   $('supHistTbl').innerHTML='<tr><th>When</th><th>Who</th><th>Part</th><th>What</th><th>Reason</th><th>Changes</th></tr>'+(H.map(h=>'<tr><td>'+dt(h.at)+'</td><td>'+esc(h.by)+'</td><td>'+h.k+'</td><td>'+esc(h.act)+'</td><td>'+esc(h.reason||'')+'</td><td>'+esc(h.ch||'')+'</td></tr>').join('')||'<tr><td colspan="6" class="muted">No history yet.</td></tr>');}
+// ---------- 29p: import the supplier list Excel (company details only; bank details are never imported) ----------
+const supNorm=n=>String(n||'').toLowerCase().replace(/&/g,' and ').replace(/\bl\.?\s?l\.?\s?c\.?\b/g,' llc ').replace(/[^a-z0-9 ]+/g,' ').replace(/\b(llc|est|establishment|co|company|fze|fzco|fz)\b/g,' ').replace(/\s+/g,'');
+let IMP=null;
+$('supImp').onclick=()=>{if(!(CAN.bank||CAN.pay))return;if(!window.XLSX||!XLSX.read){alert('The Excel tool did not load. Check the internet connection and refresh.');return}$('supImpF').click();};
+$('supImpF').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  let rows;try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const ws=wb.Sheets['Suppliers']||wb.Sheets[wb.SheetNames[0]];rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false});}catch(err){alert('This file could not be read as Excel.');return}
+  const hi=rows.findIndex(r=>r.some(c=>/^\s*registered name/i.test(String(c))));if(hi<0){alert('This is not the supplier list layout: the column "Registered name" was not found.');return}
+  const H=rows[hi].map(c=>String(c).toLowerCase());const col=re=>H.findIndex(h=>re.test(h));
+  const C={proj:col(/name in projects/),name:col(/registered name/),trn:col(/^trn/),a1:col(/address line 1/),a2:col(/address line 2/),ph:col(/^phone/),work:col(/still working/)};
+  const seenN=new Map(),seenT=new Map(),out=[];
+  rows.slice(hi+1).forEach((r,i)=>{const g=k=>C[k]>=0?String(r[C[k]]||'').trim().replace(/\s+/g,' '):'';
+    const name=g('name')||'',proj=g('proj');if(!name&&!proj)return;
+    const x={row:hi+i+2,proj,name:name.slice(0,150),trn:g('trn').replace(/[\s-]/g,''),a1:g('a1').slice(0,150),a2:g('a2').slice(0,150),ph:g('ph').slice(0,60),off:/^no/i.test(g('work')),st:'add',why:''};
+    const nn=supNorm(x.name);
+    if(x.name.length<2){x.st='bad';x.why='Registered name is empty: fill it from the trade licence';}
+    else if(x.trn&&!/^\d{15}$/.test(x.trn)){x.st='bad';x.why='TRN must be 15 digits ('+x.trn+')';}
+    else{const ex=SUP.find(s=>supNorm(s.name)===nn||(x.trn&&s.trn===x.trn));
+      if(ex){x.st='skip';x.why='Already in the list as "'+ex.name+'" (not changed)';}
+      else if(seenN.has(nn)||(x.trn&&seenT.has(x.trn))){x.st='bad';x.why='Listed twice in the Excel (row '+(seenN.get(nn)||seenT.get(x.trn))+')';}}
+    if(x.st==='add'){seenN.set(nn,x.row);if(x.trn)seenT.set(x.trn,x.row);}
+    out.push(x);});
+  if(!out.length){alert('No companies found in the file.');return}
+  IMP=out;const n=k=>out.filter(x=>x.st===k).length;
+  $('impSum').innerHTML='<b>'+n('add')+'</b> will be added · '+n('skip')+' already in the list (not changed) · <span style="color:#a93226">'+n('bad')+' with a problem (not imported: fix the Excel and import again)</span>.<br>Only company details are imported: registered name, TRN, address, phone, in use. Bank details are never imported: they are entered from each bank letter and confirmed.';
+  const lab={add:'<span class="pill pg">will be added</span>',skip:'<span class="pill pgy">already in list</span>',bad:'<span class="pill pr">problem</span>'};
+  $('impTbl').innerHTML='<tr><th>Row</th><th>Registered name</th><th>TRN</th><th>Address</th><th>Phone</th><th>In use</th><th>Result</th></tr>'+out.map(x=>'<tr><td>'+x.row+'</td><td><b>'+esc(x.name||x.proj)+'</b></td><td>'+esc(x.trn||'—')+'</td><td>'+esc(x.a1)+'<br>'+esc(x.a2)+'</td><td>'+esc(x.ph)+'</td><td>'+(x.off?'No':'Yes')+'</td><td>'+lab[x.st]+(x.why?'<span class="sub">'+esc(x.why)+'</span>':'')+'</td></tr>').join('');
+  $('impGo').textContent='Import '+n('add')+' companies';$('impGo').disabled=!n('add');$('impCard').style.display='block';$('impCard').scrollIntoView({behavior:'smooth'});};
+$('impX').onclick=()=>{IMP=null;$('impCard').style.display='none';};
+$('impGo').onclick=async()=>{if(!IMP||!(CAN.bank||CAN.pay))return;const A=IMP.filter(x=>x.st==='add');if(!A.length)return;
+  if(!confirm('Add '+A.length+' companies to the supplier list?\n\nOnly company details. Bank details are entered separately from each bank letter.'))return;
+  const u={};A.forEach(x=>{const id='s'+kid()+Math.random().toString(36).slice(2,5),rec={name:x.name,trn:x.trn,a1:x.a1,a2:x.a2,ph:x.ph,by:ME,at:serverTimestamp(),reason:''};if(x.off)rec.off=true;
+    const ch=[['Name',x.name],['TRN',x.trn],['Address 1',x.a1],['Address 2',x.a2],['Phone',x.ph],['Not in use',x.off?'yes':'']].filter(v=>v[1]).map(v=>v[0]+': '+v[1]).join('; ');
+    u['sup/'+id]=rec;u['supHist/'+id+'/'+kid()]={at:serverTimestamp(),by:ME,act:'created',reason:'Imported from the supplier list (Excel)',ch:ch.slice(0,2000)};});
+  $('impGo').disabled=true;
+  try{await W.update('adm',u);log('Supplier list imported',A.length+' companies added from Excel');alert(A.length+' companies added.\n\nNext: bank-details staff enter each bank account from the bank letter; the approver confirms.');IMP=null;$('impCard').style.display='none';}
+  catch(err){$('impGo').disabled=false;fail('The supplier import',err)}};
 $('supAdd').onclick=()=>{EDIT='new';renderSupEdit();$('supEdit').scrollIntoView({behavior:'smooth'});};
 $('sClose').onclick=()=>{EDIT=null;renderSupEdit();};
 $('sSave').onclick=async()=>{if(!(CAN.bank||CAN.pay))return;const isNew=EDIT==='new';const s=isNew?{}:SUP.find(x=>x.id===EDIT);
