@@ -306,7 +306,10 @@ const AMT_RX=/\d{1,3}(?:,\d{3})*\.\d{2}/g;
 const LBL=[['contract',/contract\s*value/i],['advReceived',/advance\s*received/i],['prevTotal',/total\s*previous\s*completion/i],['curTotal',/total\s*current\s*completion/i],['workTotal',/total\s*work\s*completion/i],
  ['advDeduct',/adv[ae]nce\s*deduction|less\s*:?.*adv[ae]nce/i],['otherDeduct',/less\s*:?.*(deliver|material|payment\s*upon)/i],['retention',/retention/i],['dedTotal',/total\s*deductions/i],['beforeInterim',/before\s*interim/i],['interim',/interim\s*payment\s*received|previous\s*payments?\s*received/i],
  ['due',/receivable\s*amount\s*due|amount\s*due\b/i],['vat',/\bvat\b\s*@?\s*\d+(\.\d+)?\s*%|\bvat\s*total\b|\btotal\s*vat\b/i],['net',/net\s*total|grand\s*total|total\s*payable|total\s*incl|balance\s*due/i],['subTotal',/\bsub\s*-?\s*total\b/i],['total',/^total\s*amount\b/i]];
+// 29r: scans sometimes read 81,797.63 as 81.797.63, 81,797,63 or 81 797.63: put such figures back in the normal form before reading
+function fixNums(t){return String(t).replace(/(\d)\s(?=\d{3}[.,]\d{2}\b)/g,'$1,').replace(/\b(\d{1,3}(?:[.,]\d{3})+)[.,](\d{2})\b/g,(m,a,b)=>a.replace(/[.,]/g,',')+'.'+b);}
 function extract(page){
+  page={...page,lines:page.lines.map(l=>({...l,text:fixNums(l.text)}))};
   const L=page.lines.map(l=>l.text),T=L.join('\n');const F={};
   const trns=[...T.matchAll(/TRN\s*:?\s*(\d{15})/gi)].map(m=>m[1]);
   F.trn=trns.find(t=>t!==SET.ourTrn)||'';F.custTrn=trns.find(t=>t===SET.ourTrn)||'';
@@ -319,8 +322,8 @@ function extract(page){
     if(b>12&&a<=12){F.dateNote='The date is written month first ('+F.invDate+'). Read as '+b+' '+MN[a-1]+' '+y+'.';F.invDate=b+' '+MN[a-1]+' '+y;}
     else if(a>12&&b<=12){F.invDate=a+' '+MN[b-1]+' '+y;}
     else if(a<=12&&b<=12&&a!==b){F.dateNote='Date '+m[0]+' could be day-first or month-first. Read as '+a+' '+MN[b-1]+' '+y+'. Check.';F.invDate=a+' '+MN[b-1]+' '+y;}}}
-  const pj=T.match(/Project\s*(?:Name)?\s*(?:\/\s*Title)?\s*:\s*([^\n]+)/i);F.proj=pj?pj[1].replace(/\s{2,}.*$/,'').trim():'';
-  const code=(T.match(/VILLA\s*(?:NO\.?|#)?\s*([A-Z]{1,2}\s?-?\d{1,4})\b/i)||F.proj.match(/\b([A-Z]{1,2}\d{1,4})\b/))||[];
+  const pj=T.match(/Project\s*(?:Name)?\s*(?:\/\s*Title)?\s*:\s*([^\n]+)/i);F.proj=pj?pj[1].replace(/\s{2,}.*$/,'').replace(/\s+(?:Site|Terms|Due\s*Date|Reference|Invoice\s*(?:No|Date))\b.*$/i,'').trim():'';
+  const code=(T.match(/VILLA\s*(?:NO\.?|#)?\s*([A-Z]{1,2}\s?-?\d{1,4})\b/i)||F.proj.match(/\b([A-Z]{1,2}\d{1,4}[A-Z]?)\b/))||[];
   if(!F.proj){const v=T.match(/(Villa\s*(?:NO\.?|#)?\s*[A-Z]{1,2}\s?-?\d{1,4}[^\n]*)/i);if(v)F.proj=v[1].trim();}F.code=(code[1]||'').replace(/[\s-]/g,'').toUpperCase();
   const ct=T.match(/Contact\s*Name\s*:?\s*([^\n]+?)(?:\s+Work\s*:|\n|$)/i);F.contact=ct?ct[1].trim():'';
   const wk=T.match(/Work\s*:\s*([A-Z][A-Z &\/-]+)/i);F.work=wk?wk[1].trim():'';
@@ -336,6 +339,9 @@ function extract(page){
   const base0=A.total!=null?A.total:A.due!=null?A.due:A.subTotal;
   if(A.net==null&&base0!=null&&A.vat!=null){const all=(T.match(AMT_RX)||[]).map(toC);const want=base0+A.vat;if(all.some(v=>Math.abs(v-want)<=1))A.net=want;}
   if(A.net==null&&F.isPA&&A.vat==null&&A.due!=null){A.net=A.due;F.paNet=true;}
+  // 29r: no total line read: use the table figures where amount + VAT = gross (VAT 4.5 to 5.5%); the largest such gross, to be checked by hand
+  if(A.net==null){let best=null;page.lines.forEach(l=>{const c=(l.text.match(AMT_RX)||[]).map(toC);for(let i=0;i<c.length;i++)for(let j=0;j<c.length;j++)for(let k=0;k<c.length;k++){if(i===j||j===k||i===k)continue;const a=c[i],v=c[j],g=c[k];if(a>0&&Math.abs(a+v-g)<=2&&v>=a*0.045&&v<=a*0.055&&(!best||g>best.g))best={a,v,g};}});
+    if(best){A.net=best.g;if(A.vat==null)A.vat=best.v;if(A.total==null&&A.due==null)A.total=best.a;if(vatRate==null)vatRate=Math.round(best.v/best.a*1000)/10;F.netFromTable=true;}}
   F.vatRate=vatRate;CUR.fields=F;CUR.amounts=A;CUR.netRead=A.net!=null;CUR.netTyped=false;
   ['trn','inv','invDate','proj','code','contact','work'].forEach(k=>$('f_'+k).value=F[k]||'');
   matchSupplier();renderAmounts();
@@ -391,6 +397,7 @@ function checks(){const R=[];if(!CUR)return R;const A=CUR.amounts,F=CUR.fields,S
   if(F.byName)add('amber','byname','No supplier TRN on the document. Supplier matched by name only: '+S.name+'. Check it is the right company.');
   // totals
   if(A.net==null)add('red','net','Net payable amount (incl. VAT) not found on the invoice. Type it in the Amount (AED) box below.');
+  else if(F.netFromTable&&!CUR.netTyped)add('amber','nettable','Net payable taken from the table figures ('+fmtC(A.net)+' = amount + VAT): check it against the invoice total.');
   else if(CUR.netTyped)add('amber','nettyped','Net payable typed by hand ('+fmtC(A.net)+'): check it against the invoice total.');
   const chain=[];
   if(A.prevTotal!=null&&A.curTotal!=null&&A.workTotal!=null)chain.push(['Previous + current completion = total work',eq(A.prevTotal+A.curTotal,A.workTotal)]);
