@@ -1632,7 +1632,7 @@ tr:hover td{background:#fafbfc;}
             </table>
           </div>
         </div>
-        <div class="page-header" style="margin-top:24px;"><h2 style="font-size:16px;">🤝 Handover Confirmation</h2><p>Every approved leave of more than <span class="psHoOver">3</span> days (any type) needs a handover, <span class="psHoBefore">1 week</span> before the leave starts, so someone covers the employee's duties. After all approvals the employee sees <strong style="color:#a35a00;">Approved, handover pending</strong> (amber). When Dev or Darleendy confirms it, it turns green. If it is still unconfirmed <span class="psHoBefore">1 week</span> before the leave starts, it turns <strong style="color:#c0392b;">Unauthorised / Incomplete</strong> (red), with a warning that HR may reject the leave or mark it as unpaid.</p></div>
+        <div class="page-header" style="margin-top:24px;"><h2 style="font-size:16px;">🤝 Handover Confirmation</h2><p>Every approved leave of more than <span class="psHoOver">3</span> days (any type) needs a handover, <span class="psHoBefore">1 week</span> before the leave starts, so someone covers the employee's duties. After all approvals the employee sees <strong style="color:#a35a00;">Approved, handover pending</strong> (amber). When Dev or Darleendy confirms it, it turns green. If it is still unconfirmed <span class="psHoBefore">1 week</span> before the leave starts, it turns <strong style="color:#c0392b;">Unauthorised / Incomplete</strong> (red), with a warning that HR may reject the leave or mark it as unpaid. <strong>Labour category staff: handover not required</strong> (shown as "Handover not required (Labour)" in Full History).</p></div>
         <div class="card" id="handoverCard">
           <div class="table-wrap" style="max-height:420px;overflow-y:auto;">
             <table>
@@ -4477,14 +4477,14 @@ window.renderHRReviewQueue=function(){
         return grp+`<tr style="background:#fbf7fd;"><td>${lhMode==='emp'?'<span style="color:#999;font-size:11px;">'+lhNo+'.</span> ':''}${esc(r.empName||'')}</td><td><span class="lt-comp" style="font-size:11px;">${esc(r.leaveType)}</span><div style="font-size:11px;color:#6c3483;">${esc(crUnit(r.unit)[1])}</div></td><td>${fmt(r.date)}</td><td><span class="badge ${cst.c}">${esc(cst.l)}</span></td><td style="font-size:11px;">${esc(r.reason||'—')}</td><td style="font-size:11px;">${esc(r.lmComment||'—')}</td><td style="font-size:11px;">—</td><td style="font-size:11px;color:#888;">see Compensatory Leave</td></tr>`;}
       if(r._reg){const rk=r._regKey,ho=regHandoverApplies(r);const st2=ho?st:(r.status==='Approved'?{label:'Approved',cls:'badge-approved'}:{label:r.status||'—',cls:r.status==='Cancelled'?'badge-inactive':'badge-pending'});
         return grp+`<tr style="background:#fafbfc;"><td>${lhMode==='emp'?'<span style="color:#999;font-size:11px;">'+lhNo+'.</span> ':''}${esc(r.empName)}</td><td>${esc(r.leaveType)}<div><span style="font-size:10.5px;color:#666;background:#eef0f3;border-radius:4px;padding:1px 6px;">Entered by HR (Leave Register)</span></div></td><td>${fmt(r.startDate)} – ${fmt(r.endDate)}<div style="font-size:11px;color:#888;">${esc(r._days)} day${r._days==1?'':'s'}</div></td>
-        <td><span class="badge ${st2.cls}">${esc(st2.label)}</span>${ho?(handoverState(r)==='done'?`<div style="font-size:11px;color:#1A7A6E;margin-top:4px;">✓ Handover confirmed by ${esc(r.handoverBy||'HR')}, ${fmt(r.handoverApprovedAt)}${canAct?` <button class="btn btn-sm" style="padding:1px 7px;font-size:10.5px;" onclick="undoRegHandover('${rk}')">Undo</button>`:''}</div>`:handoverState(r)==='unpaid'?`<div style="font-size:11px;color:#c0392b;margin-top:4px;">Marked as unpaid leave (handover not completed) by ${esc(r.unpaidBy||'HR')}, ${fmt(r.unpaidAt)}${r.originalLeaveType?' · was '+esc(r.originalLeaveType):''}</div>`:`<div style="font-size:11px;color:#a35a00;margin-top:4px;">Handover pending</div>`):''}</td>
+        <td><span class="badge ${st2.cls}">${esc(st2.label)}</span>${ho?(handoverState(r)==='done'?`<div style="font-size:11px;color:#1A7A6E;margin-top:4px;">✓ Handover confirmed by ${esc(r.handoverBy||'HR')}, ${fmt(r.handoverApprovedAt)}${canAct?` <button class="btn btn-sm" style="padding:1px 7px;font-size:10.5px;" onclick="undoRegHandover('${rk}')">Undo</button>`:''}</div>`:handoverState(r)==='unpaid'?`<div style="font-size:11px;color:#c0392b;margin-top:4px;">Marked as unpaid leave (handover not completed) by ${esc(r.unpaidBy||'HR')}, ${fmt(r.unpaidAt)}${r.originalLeaveType?' · was '+esc(r.originalLeaveType):''}</div>`:`<div style="font-size:11px;color:#a35a00;margin-top:4px;">Handover pending</div>`):(r._reg&&!/sick/i.test(String(r.leaveType||''))&&String(r.endDate||'')>=HO_REG_FROM&&hoNotReq(r)?HO_NR_HTML:'')}</td>
         <td style="font-size:11px;">${esc(r.hrComments||'—')}</td>
         <td style="font-size:11px;">${r.regApprovedBy?'Approved by '+esc(r.regApprovedBy):'—'}</td>
         <td style="font-size:11px;">—</td>
         <td style="font-size:11px;color:#888;">change in Leave Register</td></tr>`;}
       const canAdjust=canAct&&r.stage==='Completed'&&r.status==='Approved'&&r.status!=='Cancelled';
       return grp+`<tr><td>${lhMode==='emp'?'<span style="color:#999;font-size:11px;">'+lhNo+'.</span> ':''}${esc(r.empName)}</td><td>${esc(r.leaveType+(r.half?' · half day ('+(r.half==='first'?'first half':'second half')+')':''))}</td><td>${fmt(r.startDate)} – ${fmt(r.endDate)}</td>
-        <td><span class="badge ${st.cls}">${esc(st.label)}</span>${handoverApplies(r)?(handoverState(r)==='done'?`<div style="font-size:11px;color:#1A7A6E;margin-top:4px;">✓ Handover confirmed by ${esc(r.handoverBy||'HR')}, ${fmt(r.handoverApprovedAt)}${canAct?` <button class="btn btn-sm" style="padding:1px 7px;font-size:10.5px;" onclick="undoLeaveHandover('${k}')">Undo</button>`:''}</div>`:handoverState(r)==='unpaid'?`<div style="font-size:11px;color:#c0392b;margin-top:4px;">Marked as unpaid leave (handover not completed) by ${esc(r.unpaidBy||'HR')}, ${fmt(r.unpaidAt)}${r.originalLeaveType?' · was '+esc(r.originalLeaveType):''}</div>`:`<div style="font-size:11px;color:#a35a00;margin-top:4px;">Handover pending</div>`):''}</td>
+        <td><span class="badge ${st.cls}">${esc(st.label)}</span>${handoverApplies(r)?(handoverState(r)==='done'?`<div style="font-size:11px;color:#1A7A6E;margin-top:4px;">✓ Handover confirmed by ${esc(r.handoverBy||'HR')}, ${fmt(r.handoverApprovedAt)}${canAct?` <button class="btn btn-sm" style="padding:1px 7px;font-size:10.5px;" onclick="undoLeaveHandover('${k}')">Undo</button>`:''}</div>`:handoverState(r)==='unpaid'?`<div style="font-size:11px;color:#c0392b;margin-top:4px;">Marked as unpaid leave (handover not completed) by ${esc(r.unpaidBy||'HR')}, ${fmt(r.unpaidAt)}${r.originalLeaveType?' · was '+esc(r.originalLeaveType):''}</div>`:`<div style="font-size:11px;color:#a35a00;margin-top:4px;">Handover pending</div>`):(hoNotReq(r)?HO_NR_HTML:'')}</td>
         <td style="font-size:11px;">${esc(r.hrComments||'—')}</td>
         <td style="font-size:11px;">${esc(r.lmComments||'—')}</td>
         <td style="font-size:11px;">${esc(r.addlComments||'—')}</td>
@@ -4607,7 +4607,7 @@ function buildLeaveStageBreakdown(r){
     if(hs==='unpaid')lines.push({label:'Handover',status:'Not completed. HR marked this leave as UNPAID',ok:false});
     else if(hs==='done')lines.push({label:'Handover',status:'Confirmed by '+(r.handoverBy||'HR')+' on '+fmt(r.handoverApprovedAt),comment:r.handoverNote,ok:true});
     else lines.push({label:'Handover',status:'Waiting for HR to confirm'+(hd?' (due by '+fmt(hd)+')':''),ok:handoverLevel(r)==='overdue'?false:null});
-  }
+  }else if(hoNotReq(r))lines.push({label:'Handover',status:'Not required (Labour)',ok:true});
   // Overall
   let overall;
   if(r.status==='Cancelled')overall={label:'Overall',status:'Cancelled & Closed',ok:false};
@@ -5028,7 +5028,13 @@ function hrNoticeFlag(r){
   return'';
 }
 // ----- Handover helpers -----
-function handoverApplies(r){return !!r&&r.stage==='Completed'&&r.status==='Approved'&&reqDays(r)>PS().hoOver&&String(r.endDate||'')>=LEAVE_RULE_FROM;}
+function handoverAppliesBase(r){return !!r&&r.stage==='Completed'&&r.status==='Approved'&&reqDays(r)>PS().hoOver&&String(r.endDate||'')>=LEAVE_RULE_FROM;}
+// 29w: Labour category staff do not need a handover
+let _hoIdx=null,_hoIdxAt=0;
+function hoLabour(r){try{if(!r||!DB.employees)return false;let e=r.empKey?DB.employees[r.empKey]:null;if(!e&&r.empName){if(!_hoIdx||Date.now()-_hoIdxAt>5000){_hoIdx=buildNameIndex();_hoIdxAt=Date.now();}e=findEmpByName(r.empName,_hoIdx);}const g=String((e&&e.grade)||'').toLowerCase();return g.includes('labour')||g.includes('blue');}catch(x){return false;}}
+function hoNotReq(r){return handoverAppliesBase(r)&&hoLabour(r);}
+const HO_NR_HTML='<div style="font-size:11px;color:#666;margin-top:4px;">Handover not required (Labour)</div>';
+function handoverApplies(r){return handoverAppliesBase(r)&&!hoLabour(r);}
 function handoverState(r){return r.markedUnpaid?'unpaid':(r.handoverApprovedAt?'done':'pending');}
 // pending splits into 'waiting' (amber, before the due date) and 'overdue' (red, from 1 week before the leave starts)
 function handoverLevel(r){const st=handoverState(r);if(st!=='pending')return st;const d=handoverDue(r);return(d&&d<=lnToday())?'overdue':'waiting';}
