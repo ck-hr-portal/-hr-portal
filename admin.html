@@ -63,20 +63,54 @@ tr.click{cursor:pointer}tr.click:hover td{background:#FBF8EF}
 .sec{font-size:12px;font-weight:700;color:var(--navy);text-transform:none;margin:14px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--line)}
 .steps{display:flex;gap:0;margin:4px 0 14px;flex-wrap:wrap}.steps div{flex:1;min-width:120px;text-align:center;font-size:11.5px;color:var(--muted);padding-top:10px;border-top:3px solid var(--line)}.steps div.done{border-color:var(--gold);color:var(--navy);font-weight:700}.steps div.x{border-color:#C0392B;color:#9E2F24;font-weight:700}
 .due-r{color:#9E2F24;font-weight:700}.due-a{color:#8a5a00;font-weight:700}
+:root{--teal:#0F3B40;--teal2:#1A5A61;--tealLine:#1E5258;--tealTx:#C4D6D7;--tealLb:#7FA2A5}
+/* 30b: professional look, deep teal side menu (Admin / Accounts Payable) */
+body{background:#F5F7FA}
+.top{box-shadow:0 1px 0 var(--line)}.bar{max-width:none;padding:10px 24px}.goldline{height:2px}
+.shell{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:calc(100vh - 62px)}
+.side{background:var(--teal);color:var(--tealTx);position:sticky;top:62px;height:calc(100vh - 62px);overflow:auto;padding:16px 0 18px;display:flex;flex-direction:column}
+.side .brand{padding:0 20px 14px;border-bottom:1px solid var(--tealLine)}.side .brand small{display:block;font-size:10.5px;letter-spacing:1.6px;color:var(--gold);font-weight:700}.side .brand b{display:block;color:#fff;font-size:15.5px;font-weight:600;margin-top:2px}
+.side .sgrp{padding:16px 20px 6px;font-size:10.5px;letter-spacing:1.2px;color:var(--tealLb);font-weight:700;text-transform:uppercase}
+.side button{display:block;width:calc(100% - 20px);margin:1px 10px;text-align:left;border:0;background:none;color:var(--tealTx);padding:8px 12px;border-radius:6px;font:500 13.5px 'Segoe UI',system-ui,Arial,sans-serif;cursor:pointer;border-left:3px solid transparent}
+.side button:hover{background:rgba(255,255,255,.06);color:#fff}
+.side button.on,.side.pcon #pcTabs button.p{background:var(--teal2);color:#fff;font-weight:600;border-left-color:var(--gold)}
+.side #pcTabs button.p{background:none;color:var(--tealTx);font-weight:500;border-left-color:transparent}
+.side .foot{margin-top:auto;padding:14px 20px 0;border-top:1px solid var(--tealLine);font-size:11.5px;color:var(--tealLb)}
+.shell main{max-width:1500px;margin:0;padding:18px 28px 40px;width:100%}
+.crumb{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);margin:0 0 14px}.crumb b{color:#13263F;font-size:16px;font-weight:600}.crumb i{font-style:normal;color:#A3ACB9}
+.tile{border-radius:10px;padding:13px 16px}.tile:before{display:none}
+.tile .k{font-size:10.5px;letter-spacing:.7px;text-transform:uppercase;color:var(--muted)}.tile .v{font-size:22px}.tile.r .v{color:#B42318}
+.side nav#tabs,.side nav#tabs2,.side nav#pcTabs{display:block;background:none;border:0;padding:0;margin:0;border-radius:0}
+.side nav#tabs button,.side nav#tabs2 button{color:var(--tealTx);padding:8px 12px;border-radius:6px;font:500 13.5px 'Segoe UI',system-ui,Arial,sans-serif;box-shadow:none}
+.side nav#tabs button.on,.side nav#tabs2 button.on{background:var(--teal2);color:#fff;font-weight:600;border-left-color:var(--gold);box-shadow:none}
+.shell main a{color:#1A5A61}
+.card{border-radius:10px;box-shadow:0 1px 2px rgba(16,24,40,.04)}.card h3{font-size:15px;color:#13263F}
+.btn{border-radius:7px}
+th{text-transform:uppercase;letter-spacing:.5px;font-size:10.5px;background:#F8FAFC}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}.seg button{flex:1;border:0;background:#fff;padding:8px;font:600 13px 'Segoe UI',system-ui,Arial,sans-serif;color:var(--muted);cursor:pointer}.seg button.on{background:#13263F;color:#fff}.seg button.on.w{background:#FDF6E7;color:#8A5A00}
+.grid2{display:grid;grid-template-columns:420px minmax(0,1fr);gap:14px}
+@media(max-width:1100px){.grid2{grid-template-columns:1fr}}
+@media(max-width:900px){.shell{grid-template-columns:1fr}.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;padding:8px}.side .brand,.side .sgrp,.side .foot{display:none}.side button{width:auto;margin:2px}.side nav{display:contents}}
 </style>
 </head>
 <body>
 <div class="top"><div class="bar">
 <div class="logos"><img src="ck_logo.png" alt="CK Architecture Interiors" onerror="this.style.display='none'"><img src="ckc_logo.png" alt="CKC Building Contracting" onerror="this.style.display='none'"></div>
-<div class="ttl"><b>Admin / Accounts Payable</b><span>Suppliers · NBF loan drawdown letters</span></div>
+<div class="ttl"><b>Admin / Accounts Payable</b><span>Suppliers · NBF loan drawdown letters · Petty cash</span></div>
 <div class="me"><div class="chip" id="who"><div class="av">…</div><div><b>Loading…</b></div></div><button class="btn" id="toHR">← HR Portal</button></div>
 </div><div class="goldline"></div></div>
 
 <section id="gate"><div class="card"><h3 id="gateT">Loading…</h3><p class="muted" id="gateM"></p><div id="gateB"></div></div></section>
 
-<div id="app" class="hide">
+<div id="app" class="hide"><div class="shell">
+<aside class="side" id="side"><div class="brand"><small>CK · CKC</small><b>Accounts Payable</b></div>
+<nav id="tabs"><div class="sgrp">Payables</div><button data-t="work" id="tabWork">Process invoice</button><button data-t="reg">Register</button><button data-t="sum">Totals</button><button data-t="sup">Suppliers</button><button data-t="pc" id="tabPc" class="hide">Petty cash</button></nav>
+<div class="sgrp">Petty cash</div>
+<nav id="pcTabs"><button data-p="pay">To pay</button><button data-p="bills">Bills to check</button><button data-p="adv">Open advances</button><button data-p="book">Cash book</button><button data-p="box" id="pcBoxBtn">Paid from the box</button><button data-p="month">Month-end</button><button data-p="cem">Waiting for approval</button><button data-p="pset">Set-up</button></nav>
+<nav id="tabs2"><div class="sgrp">Set-up</div><button data-t="set">Set-up (one-time)</button><button data-t="log">History</button></nav>
+<div class="foot" id="sideFoot"></div></aside>
 <main>
-<nav id="tabs"><button data-t="work" id="tabWork">Process invoice</button><button data-t="reg">Register</button><button data-t="sum">Totals</button><button data-t="sup">Suppliers</button><button data-t="pc" id="tabPc">Petty cash</button><button data-t="set">Set-up (one-time)</button><button data-t="log">History</button></nav>
+<div class="crumb" id="crumb"></div>
 <!-- WORK -->
 <section class="tab" id="t-work">
 <div class="banner hide" id="setupWarn"></div>
@@ -179,25 +213,41 @@ tr.click{cursor:pointer}tr.click:hover td{background:#FBF8EF}
 
 <!-- PETTY CASH (29y) -->
 <section class="tab" id="t-pc">
+<div id="pcWarn"></div>
 <div class="tiles" id="pcTiles"></div>
-<nav id="pcTabs" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px"><button class="btn" data-p="pay">To pay</button><button class="btn" data-p="bills">Bills to check</button><button class="btn" data-p="adv">Open advances</button><button class="btn" data-p="book">Cash book</button><button class="btn" data-p="month">Month-end</button><button class="btn" data-p="cem">Waiting for approval</button><button class="btn" data-p="pset">Set-up</button></nav>
 <div class="pcv" id="pc-pay"><div class="grid"><div class="card"><h3>Approved, to pay</h3><div id="pcPayList"></div></div><div class="card" id="pcPayForm"><p class="muted">Choose a request on the left.</p></div></div></div>
 <div class="pcv" id="pc-bills"><div class="card"><div class="ch"><div><h3>Bills to check</h3><p>Open each bill: ✓ accept, or send it back with a reason. Bills typed by hand (not read by the portal) are marked.</p></div></div><div class="tw"><table id="pcBillTbl"></table></div></div></div>
 <div class="pcv" id="pc-adv"><div class="card"><div class="ch"><div><h3>Open advances</h3><p>Amber from day 1, red from day 30. Close an advance when its bills are checked and any unused cash is returned.</p></div></div><div class="tw"><table id="pcAdvTbl"></table></div></div></div>
 <div class="pcv" id="pc-book"><div class="card"><div class="ch"><div><h3>Cash book</h3><p>Only cash moves the balance. Bank transfers are listed below it.</p></div><div class="tools"><button class="btn" id="pcOpen">+ Opening balance</button><button class="btn p" id="pcTop">+ Top-up</button><button class="btn" id="pcAdj">+ Correction</button><button class="btn" id="pcXls">⬇ Excel for auditors</button></div></div><div class="tw"><table id="pcBookTbl"></table></div></div>
 <div class="card"><h3>Bank transfers</h3><div class="tw"><table id="pcXferTbl"></table></div></div></div>
+<div class="pcv" id="pc-box"><div class="grid2"><div class="card" id="bxForm"><h3>New entry · paid from the box</h3><p class="muted" style="margin-top:-4px">Small office or site items paid by the cash holder from the box. No request or claim needed.</p>
+<label>Receipt</label><div class="seg" style="margin-bottom:10px"><button id="bxModeR" class="on">Upload receipt</button><button id="bxModeN">Not available</button></div>
+<div id="bxRBox"><input type="file" id="bxFile" accept="image/*,application/pdf"><div id="bxRead" style="font-size:12.5px;margin:6px 0"></div></div>
+<div id="bxNBox" class="hide" style="background:#FDF6E7;border:1px solid #F0D9A8;border-radius:8px;padding:10px 12px;margin-bottom:8px"><label style="color:#8A5A00">Why no receipt (required)</label><textarea id="bxWhy" rows="2" placeholder="e.g. urgent payment on site, invoice to follow"></textarea><div style="font-size:12px;color:#8A5A00;margin-top:4px">The portal will ask for the receipt, or Mr. Cem's approval screenshot, every day for 7 days. After that the entry shows red at month-end.</div></div>
+<div class="row"><label>Date paid<input id="bxDate" type="date"></label><label>Amount incl. VAT (AED)<input id="bxAmt" inputmode="decimal"></label></div>
+<div class="row" style="margin-top:8px"><label>VAT (AED, if shown)<input id="bxVat" inputmode="decimal"></label><label>Supplier TRN (if shown)<input id="bxTrn" inputmode="numeric" maxlength="15"></label></div>
+<div class="row" style="margin-top:8px"><label>Reason<select id="bxCat"><option value="">Choose…</option><option value="site">Site items</option><option value="gov">Government fees</option><option value="office">Office consumables</option><option value="vehicle">Vehicle</option><option value="other">Other (explain)</option></select></label><label>Supplier / shop<input id="bxSup" maxlength="120"></label></div>
+<label id="bxOthW" class="hide" style="margin-top:8px">Other: what kind of expense<input id="bxOth" maxlength="120"></label>
+<label style="margin-top:8px">What was paid, and why<input id="bxItem" maxlength="300" placeholder="e.g. Printer toner for reception"></label>
+<div class="row" style="margin-top:8px"><label>Project<input id="bxProj" maxlength="80" placeholder="e.g. Head office or J36"></label><label>Department<input id="bxDept" maxlength="80" placeholder="e.g. Admin"></label></div>
+<div id="bxCeoW" class="hide" style="margin-top:8px;background:#EEF2F7;border-radius:8px;padding:10px 12px"><label>Mr. Cem's approval (email or WhatsApp screenshot) · required for AED 10,000 or more</label><input type="file" id="bxCeo" accept="image/*,application/pdf"></div>
+<div style="margin-top:12px"><button class="btn p" id="bxSave">Save entry</button> <span id="bxMsg" style="font-size:12.5px"></span></div>
+<p class="muted" style="margin-top:10px">Entries cannot be edited or deleted. A mistake is fixed with a Correction in the Cash book, with a reason. Another Accounts person checks each receipt.</p></div>
+<div class="card"><div class="ch"><div><h3>Register · paid from the box</h3><p>Who recorded each entry, and when, is always shown.</p></div><div class="tools"><input id="bxM" type="month"><button class="btn" id="bxXls">⬇ Excel</button></div></div><div class="tw"><table id="bxTbl"></table></div></div></div></div>
 <div class="pcv" id="pc-month"><div class="grid"><div class="card"><h3>Cash count</h3><div class="row"><label>Month<input id="pcM" type="month"></label><label>Cash in the box (book)<input id="pcMBook" readonly></label><label>Cash counted<input id="pcMCount" inputmode="decimal" placeholder="0.00"></label></div><div id="pcMDiff" style="margin:8px 0"></div><label>Reason for any difference<textarea id="pcMWhy" rows="2"></textarea></label><div id="pcMSign" style="margin-top:8px"></div></div>
 <div class="card"><div class="ch"><div><h3>Exceptions this month (for Management)</h3><p>Urgent claims (money spent without an advance) and requests with an "Other" reason.</p></div></div><div class="tw"><table id="pcExTbl"></table></div></div>
+<div class="card"><div class="ch"><div><h3>Paid from the box this month (for Management)</h3><p>Items the cash holder paid straight from the box, with who recorded them and the support on file.</p></div></div><div class="tw"><table id="pcMBoxTbl"></table></div></div>
 <div class="card"><div class="ch"><div><h3>Monthly statement</h3><p>Checked bills of the month, by project and department.</p></div><div class="tools"><button class="btn" id="pcMXls">⬇ Excel</button></div></div><div class="tw"><table id="pcMTbl"></table></div></div></div></div>
 <div class="pcv" id="pc-cem"><div class="card"><h3>Waiting for the line manager</h3><p class="muted">Requests not yet approved. Where the line manager is Mr. Cem, he approves here.</p><div class="tw"><table id="pcCemTbl"></table></div></div></div>
 <div class="pcv" id="pc-pset"><div class="card"><h3>Petty cash set-up</h3><p class="muted" id="pcCfgSt"></p><div class="row"><label>Maximum per advance (AED)<input id="pcMax" inputmode="decimal"></label><label>Maximum per urgent claim (AED)<input id="pcCMax" inputmode="decimal"></label><label>Urgent claims per person per month<input id="pcCN" inputmode="numeric"></label></div><button class="btn p" id="pcCfgSave" style="margin-top:6px">Save</button>
-<p class="muted" style="margin-top:10px">Bills, transfer proofs and signed cash receipts are saved by the same Google Drive script as the bank letters, in <b>Payables / Petty cash / month</b>. The script must be <b>version 2</b> (Set-up guide). The web address is copied here automatically from the Accounts Payable set-up.</p></div></div>
+<p class="muted" style="margin-top:10px">Bills, transfer proofs and signed cash receipts are saved by the same Google Drive script as the bank letters, in <b>Payables / Petty cash / month</b>. The script must be <b>version 3</b> (Set-up guide). The web address is copied here automatically from the Accounts Payable set-up.</p></div>
+<div class="card"><h3>Backup cash holder</h3><p class="muted" style="margin-top:-4px">Lets one Accounts person use "Paid from the box" when the cash holder is away. HR switches it on, the cash holder confirms. Every change is kept in the History.</p><div id="pcBk"></div></div></div>
 </section>
 
 <!-- LOG -->
 <section class="tab" id="t-log"><div class="card"><h3>History</h3><div class="tw"><table id="logTbl"></table></div></div></section>
 </main>
-</div>
+</div></div>
 <div class="modal hide" id="rc"><div class="box"><div class="mh"><b id="rcT"></b><span id="rcSt"></span><button class="btn" id="rcX" style="margin-left:auto">Close</button></div><div class="mb" id="rcB"></div></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
@@ -249,14 +299,15 @@ onAuthStateChanged(auth,async u=>{
  {const role=ROLE==='ceo'?'View only':ROLE==='dev'?'HR · view and settings':[CAN.pay?'Approver':'',CAN.bank?'Bank details':''].filter(Boolean).join(' + ');const ini=String(ME).split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();
   $('who').innerHTML='<div class="av">'+esc(ini||'?')+'</div><div><b>'+esc(ME)+'</b><small>'+esc(role)+'</small></div>';}
  $('gate').classList.add('hide');$('app').classList.remove('hide');setupTabs();listen();});
-function setupTabs(){const bs=[...document.querySelectorAll('#tabs button')];
+function setupTabs(){const bs=[...document.querySelectorAll('#side button[data-t]')];
  if(!CAN.pay&&ROLE!=='dev')$('tabWork').classList.add('hide');
  if(ROLE==='dev'){$('setupWarn').insertAdjacentHTML('beforebegin','<div class="banner" style="background:#EEF2F7;border-color:#D6DEE8">Try mode: you can read an invoice, see the checks and download the draft letter. Approving is for the approver only, so nothing is saved here.</div>');}
  const first=CAN.pay?'work':CAN.bank?'sup':'reg';
- const show=t=>{bs.forEach(x=>x.classList.toggle('on',x.dataset.t===t));document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+t));};
- bs.forEach(b=>b.onclick=()=>show(b.dataset.t));show(first);
+ const show=t=>{bs.forEach(x=>x.classList.toggle('on',x.dataset.t===t));document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+t));$('side').classList.toggle('pcon',t==='pc');crumbUpd();};
+ bs.forEach(b=>b.onclick=()=>show(b.dataset.t));show(first);$('pcTabs').addEventListener('click',e=>{if(e.target.closest('button[data-p]'))show('pc');});$('sideFoot').innerHTML='<b style="color:#fff">'+esc(ME)+'</b><br>'+esc(ROLE==='ceo'?'View only':ROLE==='dev'?'HR · view and settings':[CAN.pay?'Cash holder · approver':'',CAN.bank?'Finance · bank details':''].filter(Boolean).join(' · '));
  ['c_prefix','c_last','c_acct','c_ourTrn','c_tenor','c_fts','c_cur','cSaveRef','cSaveDef','tplFile','d_url','dSave'].forEach(id=>{$(id).disabled=!CAN.set});
  $('supAdd').classList.toggle('hide',!(CAN.bank||CAN.pay));$('supImp').classList.toggle('hide',!(CAN.bank||CAN.pay));}
+function crumbUpd(){const m=document.querySelector('#side button[data-t].on');if(!m||!$('crumb'))return;let t=m.dataset.t==='pc'?'Petty cash':m.textContent,grp=m.closest('#tabs2')?'Set-up':'Payables';if(m.dataset.t==='pc'){const p=document.querySelector('#pcTabs button.p');grp='Petty cash';t=p?p.textContent:'Petty cash';}$('crumb').innerHTML='<span>'+esc(grp)+'</span><i>/</i><b>'+esc(t)+'</b>';}
 function listen(){
  const on=(p,f)=>onValue(ref(db,p),s=>f(s.val()),e=>{console.warn(p,e);f(null)});
  on('adm/set',v=>{SET=Object.assign({prefix:'CK-STL-AMP-',last:0,tenor:120,fts:'TTS',cur:'AED',acct:'',ourTrn:'100049753500003'},v||{});SET._saved=!!v;loadSettings();setupWarn();if(CUR&&!CUR.approved)fillLetter(true);if(CUR)refreshChecks();});
@@ -859,7 +910,7 @@ function renderLog(){const L=Object.values(RAW.log).sort((a,b)=>b.at-a.at).slice
 
 // ================= PETTY CASH (29y) =================
 // Amounts are kept in fils (AED x 100, whole numbers). Files go to Google Drive (Payables / Petty cash / month); Firebase keeps the record and the link.
-const PC={req:{},bill:{},book:{},month:{},cfg:{}};
+const PC={req:{},bill:{},book:{},month:{},cfg:{},spend:{}};
 const PCCAT={site:'Site items',gov:'Government fees',office:'Office consumables',vehicle:'Vehicle',other:'Other'};
 const pcWhat=r=>(PCCAT[r.cat]||'')+(r.catOther?': '+r.catOther:'')+(r.kind==='claim'?' · URGENT CLAIM (exception)':'');let PCSEL=null,PCV='pay';
 const pcAED=c=>'AED '+fmtC(c||0);
@@ -872,13 +923,15 @@ function pcRcv(r){if(!r.pay)return null;if(!(r.pay.cash>0))return{c:'pn',t:'Tran
   if(r.pay.rcpt||r.rcpt2)return{c:'pg',t:'Signed receipt photo'};const d=pcDay(r.pay.at);return d>=3?{c:'pr',t:'⚠ No receipt yet (day '+d+')'}:{c:'pa',t:'Waiting for receipt (day '+d+')'};}
 function pcCash(){let bal=0;const rows=[];Object.entries(PC.book).forEach(([k,e])=>{if(!e)return;const a=e.amt||0;rows.push({at:e.at,w:({open:'Opening balance',topup:'Top-up',return:'Cash returned',adj:'Correction'})[e.type]+(e.note?' · '+e.note:'')+(e.reqKey&&PC.req[e.reqKey]?' · '+PC.req[e.reqKey].empName:''),i:a>0?a:0,o:a<0?-a:0,t:e.type,by:e.by});});
   Object.entries(PC.req).forEach(([k,r])=>{if(r&&r.pay&&r.pay.cash>0)rows.push({at:r.pay.at,w:(r.kind==='adv'?'Advance':'Claim paid')+' · '+r.empName+' · '+(r.proj||'')+' / '+(r.dept||''),i:0,o:r.pay.cash,t:'pay',k,r,by:r.pay.by});});
+  Object.values(PC.spend).forEach(x=>{if(x)rows.push({at:x.at,w:'Paid from the box · '+x.item+' · '+(x.proj||'')+' / '+(x.dept||'')+(x.noRcpt&&!x.late?' · RECEIPT PENDING':''),i:0,o:x.amt,t:'spend',by:x.by});});
   rows.sort((a,b)=>(a.at||0)-(b.at||0));rows.forEach(x=>{bal+=x.i-x.o;x.b=bal;});return{rows,bal};}
 function pcLast(empKey){return Object.entries(PC.req).filter(([k,r])=>r&&r.empKey===empKey&&r.kind==='adv'&&r.pay).sort((a,b)=>b[1].pay.at-a[1].pay.at)[0]||null;}
 function pc90(empKey){const L=pcLast(empKey);if(!L||L[1].status==='closed')return{ok:true,t:'No open advance'};const s=pcAdvStat(L[0],L[1]);return s.upPct>=90?{ok:true,t:'Bills for '+s.upPct+'% of the last advance uploaded'}:{ok:false,t:'Bills for only '+s.upPct+'% of the last advance ('+pcAED(L[1].amt)+') uploaded'};}
 function pcRender(){if(!$('t-pc'))return;const c=pcCash();const R=Object.entries(PC.req).filter(([k,r])=>r);
   const toPay=R.filter(([k,r])=>r.status==='approved'),open=R.filter(([k,r])=>r.status==='paid'&&r.kind==='adv'),bills=Object.entries(PC.bill).filter(([b,x])=>x&&!x.chk);
   const red=open.filter(([k,r])=>pcAdvStat(k,r).days>=30).length,noRc=R.filter(([k,r])=>{const s=pcRcv(r);return s&&s.c==='pr';}).length;
-  $('pcTiles').innerHTML='<div class="tile g"><div class="k">Cash in the box (book)</div><div class="v">'+pcAED(c.bal)+'</div><div class="n">CK and CKC, one box</div></div><div class="tile"><div class="k">To pay</div><div class="v">'+toPay.length+'</div><div class="n">'+pcAED(toPay.reduce((t,[k,r])=>t+r.amt,0))+'</div></div><div class="tile a"><div class="k">Bills to check</div><div class="v">'+bills.length+'</div><div class="n">'+pcAED(bills.reduce((t,[b,x])=>t+x.amt,0))+'</div></div><div class="tile '+(red||noRc?'r':'a')+'"><div class="k">Open advances</div><div class="v">'+open.length+'</div><div class="n">'+red+' red (30 days or more) · '+noRc+' receipt problems</div></div>';
+  bxWarn();
+  $('pcTiles').innerHTML='<div class="tile g"><div class="k">Cash in the box (book)</div><div class="v">'+pcAED(c.bal)+'</div><div class="n">CK and CKC, one box</div></div><div class="tile"><div class="k">To pay</div><div class="v">'+toPay.length+'</div><div class="n">'+pcAED(toPay.reduce((t,[k,r])=>t+r.amt,0))+'</div></div><div class="tile a"><div class="k">Bills to check</div><div class="v">'+bills.length+'</div><div class="n">'+pcAED(bills.reduce((t,[b,x])=>t+x.amt,0))+(bxToChk().length?' · + '+bxToChk().length+' paid from the box':'')+'</div></div><div class="tile '+(red||noRc?'r':'a')+'"><div class="k">Open advances</div><div class="v">'+open.length+'</div><div class="n">'+red+' red (30 days or more) · '+noRc+' receipt problems</div></div>';
   // to pay
   $('pcPayList').innerHTML=toPay.length?toPay.sort((a,b)=>a[1].dAt-b[1].dAt).map(([k,r])=>'<div class="card" style="cursor:pointer;margin-bottom:8px;'+(PCSEL===k?'border:2px solid var(--navy)':'')+'" data-pk="'+k+'"><b>'+esc(r.empName)+'</b> <span style="float:right"><b>'+pcAED(r.amt)+'</b></span><div class="muted">'+(r.kind==='adv'?'Advance':'Urgent claim')+' · '+esc(r.proj)+' · '+esc(r.dept)+' · approved by '+esc(r.dBy||'')+' '+dt(r.dAt)+'</div><div class="muted">'+esc(pcWhat(r))+' · '+esc(r.purpose)+'</div>'+(r.kind==='claim'||r.cat==='other'?'<span class="pill pa">Exception: check before paying</span>':'')+'</div>').join(''):'<p class="muted">Nothing waiting to be paid.</p>';
   $('pcPayList').querySelectorAll('[data-pk]').forEach(d=>d.onclick=()=>{PCSEL=d.dataset.pk;pcRender();});
@@ -898,6 +951,7 @@ function pcRender(){if(!$('t-pc'))return;const c=pcCash();const R=Object.entries
   $('pcXferTbl').innerHTML='<tr><th>Transfer date</th><th>To</th><th>Bank reference</th><th class="r">Amount</th><th>Proof</th></tr>'+(xf.length?xf.map(([k,r])=>'<tr><td>'+esc(r.pay.xDate)+'</td><td>'+esc(r.empName)+'<span class="sub">'+(r.kind==='adv'?'Advance':'Claim')+' · '+esc(r.proj)+'</span></td><td>'+esc(r.pay.xRef)+'</td><td class="r">'+fmtC(r.pay.xfer)+'</td><td><a href="'+esc(r.pay.proof)+'" target="_blank" rel="noopener">Open ↗</a></td></tr>').join(''):'<tr><td colspan="5" class="muted">No bank transfers yet.</td></tr>');
   $('pcOpen').classList.toggle('hide',ROLE!=='staff'||Object.values(PC.book).some(e=>e&&e.type==='open'));['pcTop','pcAdj'].forEach(id=>$(id).classList.toggle('hide',ROLE!=='staff'));
   pcMonth();pcCem();
+  bxRender();pcBkRender();
   $('pcCfgSt').textContent=PC.cfg.drive?'Drive saving for petty cash: switched on.':'Drive saving for petty cash: not switched on yet (the Accounts Payable Drive script must be set up first).';if(document.activeElement!==$('pcMax'))$('pcMax').value=fmtC(PC.cfg.max||1000000);if(document.activeElement!==$('pcCMax'))$('pcCMax').value=fmtC(PC.cfg.claimMax||100000);if(document.activeElement!==$('pcCN'))$('pcCN').value=PC.cfg.claimN||2;}
 function pcPayForm(bal){const box=$('pcPayForm');const r=PCSEL&&PC.req[PCSEL];if(!r||r.status!=='approved'){box.innerHTML='<p class="muted">Choose a request on the left.</p>';return}
   const g=pc90(r.empKey);
@@ -929,7 +983,7 @@ async function pcFileBlob(f){if(!f)return null;if(/^image\//.test(f.type)){const
   if(f.type!=='application/pdf')throw new Error('Please choose a photo or a PDF.');return f;}
 async function pcUp(key,kind,f,month){const b=await pcFileBlob(f);if(b.size>10*1024*1024)throw new Error('The file is bigger than 10 MB.');
   const token=await auth.currentUser.getIdToken();let res;try{res=await fetch(PC.cfg.drive,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({kind,key,name:String(f.name||'file').slice(0,100),mime:b.type||'image/jpeg',month,data:await blobB64(b),token,by:ME})});}catch(e){throw new Error('Google Drive could not be reached.');}
-  let j;try{j=await res.json();}catch(e){throw new Error('The saving script did not answer properly.');}if(!j||!j.ok)throw new Error((j&&j.err)||'Google Drive did not accept the file.'+(/Unknown document type/.test(j&&j.err||'')?' The Drive script must be updated to version 2.':''));return j.url;}
+  let j;try{j=await res.json();}catch(e){throw new Error('The saving script did not answer properly.');}if(!j||!j.ok)throw new Error((j&&j.err)||'Google Drive did not accept the file.'+(/Unknown document type/.test(j&&j.err||'')?' The Drive script must be updated to the latest version (version 3).':''));return j.url;}
 async function pcChk(b,ok){const x=PC.bill[b];if(!x)return;let note='';if(!ok){note=prompt('Reason for sending this bill back (the staff member sees it):','');if(note==null)return;if(note.trim().length<3){alert('Please write a short reason.');return}}
   try{await W.set('pc/bill/'+b+'/chk',{ok,note:note.trim().slice(0,300),by:ME,at:serverTimestamp()});log(ok?'Petty cash bill accepted':'Petty cash bill sent back',x.empName+' · '+fmtC(x.amt)+(note?' · '+note:''));}catch(e){fail('The bill check',e);}}
 async function pcReturn(k){const r=PC.req[k];if(!r)return;const v=prompt('Unused cash handed back by '+r.empName+' (AED):','');if(v==null)return;const a=toC(v);if(!(a>0)){alert('Please type the amount.');return}const tot=(r.ret||0)+a;if(tot>r.amt){alert('More than the advance ('+fmtC(r.amt)+').');return}
@@ -948,7 +1002,8 @@ function pcMonth(){if(!$('pcM').value)$('pcM').value=localISO().slice(0,7);const
   $('pcMSign').querySelectorAll('[data-msign]').forEach(b=>b.onclick=()=>pcSign(b.dataset.msign));
   ['pcMCount','pcMWhy'].forEach(id=>{$(id).disabled=!!locked||ROLE!=='staff';});
   // statement
-  const S={};let tc=0,tv=0,tt=0;Object.values(PC.bill).forEach(x=>{if(!x||!x.chk||!x.chk.ok||String(x.date).slice(0,7)!==ym)return;const k=(x.proj||'—')+'|'+(x.dept||'—');S[k]=S[k]||{n:0,v:0,t:0};S[k].n++;S[k].v+=x.vat||0;S[k].t+=x.amt;tc++;tv+=x.vat||0;tt+=x.amt;});
+  const S={};let tc=0,tv=0,tt=0;Object.values(PC.bill).concat(Object.values(PC.spend)).forEach(x=>{if(!x||!x.chk||!x.chk.ok||String(x.date).slice(0,7)!==ym)return;const k=(x.proj||'—')+'|'+(x.dept||'—');S[k]=S[k]||{n:0,v:0,t:0};S[k].n++;S[k].v+=x.vat||0;S[k].t+=x.amt;tc++;tv+=x.vat||0;tt+=x.amt;});
+  const BXM=Object.values(PC.spend).filter(x=>x&&String(x.date).slice(0,7)===ym).sort((a,b)=>a.at-b.at);$('pcMBoxTbl').innerHTML='<tr><th>Date paid</th><th>What · project</th><th class="r">Amount</th><th>Support</th><th>Recorded by</th></tr>'+(BXM.length?BXM.map(x=>{const st=bxSt(x);return '<tr><td>'+esc(fmtDate(x.date))+'</td><td>'+esc(x.item)+'<span class="sub">'+esc(x.proj)+' · '+esc(x.dept)+(x.amt>=1000000?' · AED 10,000+: CEO proof on file':'')+'</span></td><td class="r">'+fmtC(x.amt)+'</td><td>'+pcPill(st.c,st.t)+(x.noRcpt?'<span class="sub">No receipt at the time: '+esc(x.noRcpt)+'</span>':'')+'</td><td>'+esc(x.by)+'<span class="sub">'+dt(x.at)+'</span></td></tr>';}).join('')+'<tr><td colspan="2"><b>Total</b></td><td class="r"><b>'+fmtC(BXM.reduce((t,x)=>t+x.amt,0))+'</b></td><td colspan="2"></td></tr>':'<tr><td colspan="5" class="muted">Nothing paid from the box this month.</td></tr>');
   const EX=Object.values(PC.req).filter(r=>r&&(r.kind==='claim'||r.cat==='other')&&new Date(r.at||0).toISOString().slice(0,7)===ym);
   $('pcExTbl').innerHTML='<tr><th>Date</th><th>Who</th><th>Type</th><th class="r">Amount</th><th>Reason · why no advance</th><th>Decision</th></tr>'+(EX.length?EX.sort((a,b)=>a.at-b.at).map(r=>'<tr><td>'+dt(r.at).slice(0,11)+'</td><td>'+esc(r.empName)+'</td><td>'+(r.kind==='claim'?'Urgent claim':'Advance')+'</td><td class="r">'+fmtC(r.amt)+'</td><td>'+esc(pcWhat(r))+'<span class="sub">'+esc(r.purpose)+(r.why?' · '+esc(r.why):'')+'</span></td><td>'+esc(r.status)+(r.dBy?'<span class="sub">by '+esc(r.dBy)+'</span>':'')+'</td></tr>').join(''):'<tr><td colspan="6" class="muted">No exceptions this month.</td></tr>');
   $('pcMTbl').innerHTML='<tr><th>Project</th><th>Department</th><th class="r">Bills</th><th class="r">VAT</th><th class="r">Total</th></tr>'+Object.entries(S).sort().map(([k,v])=>'<tr><td>'+esc(k.split('|')[0])+'</td><td>'+esc(k.split('|')[1])+'</td><td class="r">'+v.n+'</td><td class="r">'+fmtC(v.v)+'</td><td class="r">'+fmtC(v.t)+'</td></tr>').join('')+'<tr><td colspan="2"><b>Total</b></td><td class="r"><b>'+tc+'</b></td><td class="r"><b>'+fmtC(tv)+'</b></td><td class="r"><b>'+fmtC(tt)+'</b></td></tr>';}
@@ -960,15 +1015,104 @@ function pcCem(){const P=Object.entries(PC.req).filter(([k,r])=>r&&r.status==='p
 async function pcCemDo(k,d){const r=PC.req[k];if(!r)return;let note='';if(d==='rejected'){note=prompt('Reason for rejecting:','');if(note==null||note.trim().length<3)return;}else if(!confirm('Approve '+pcAED(r.amt)+' for '+r.empName+'?'))return;
   try{await W.set('pc/req/'+k,Object.assign({},r,{status:d,dBy:ME,dAt:serverTimestamp(),dNote:note.trim().slice(0,300)}));}catch(e){fail('The decision',e);}}
 function pcXls(rows,name){if(!window.XLSX||!XLSX.utils){alert('The Excel tool did not load. Refresh and try again.');return}const ws=XLSX.utils.aoa_to_sheet(rows);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Petty cash');XLSX.writeFile(wb,name);}
-function pcInit(){if(!$('t-pc'))return;const bs=[...document.querySelectorAll('#pcTabs button')];const show=v=>{PCV=v;bs.forEach(b=>b.classList.toggle('p',b.dataset.p===v));document.querySelectorAll('.pcv').forEach(s=>s.classList.toggle('hide',s.id!=='pc-'+v));};bs.forEach(b=>b.onclick=()=>show(b.dataset.p));show(CAN.pay||CAN.bank?'pay':'book');
+function pcInit(){if(!$('t-pc'))return;const bs=[...document.querySelectorAll('#pcTabs button')];const show=v=>{PCV=v;bs.forEach(b=>b.classList.toggle('p',b.dataset.p===v));document.querySelectorAll('.pcv').forEach(s=>s.classList.toggle('hide',s.id!=='pc-'+v));crumbUpd();};bs.forEach(b=>b.onclick=()=>show(b.dataset.p));show(CAN.pay||CAN.bank?'pay':'book');
   $('pcOpen').onclick=()=>pcBookAdd('open');$('pcTop').onclick=()=>pcBookAdd('topup');$('pcAdj').onclick=()=>pcBookAdd('adj');
   $('pcM').onchange=pcMonth;$('pcMCount').oninput=pcMonth;
   $('pcXls').onclick=()=>{const c=pcCash();pcXls([['Date','What','By','In (AED)','Out (AED)','Balance (AED)','Receipt']].concat(c.rows.map(x=>[dt(x.at),x.w,x.by||'',x.i/100,x.o/100,x.b/100,x.r?(pcRcv(x.r)||{}).t||'':''])),'Petty cash book.xlsx');};
-  $('pcMXls').onclick=()=>{const ym=$('pcM').value;pcXls([['Date','Who','Bill','TRN','Project','Department','VAT (AED)','Total (AED)','Checked by','Link']].concat(Object.values(PC.bill).filter(x=>x&&x.chk&&x.chk.ok&&String(x.date).slice(0,7)===ym).map(x=>[x.date,x.empName,x.item,x.trn||'',x.proj,x.dept,(x.vat||0)/100,x.amt/100,x.chk.by,x.file])),'Petty cash statement '+ym+'.xlsx');};
-  $('pcCfgSave').disabled=!CAN.set;$('pcCfgSave').onclick=async()=>{const m=toC($('pcMax').value),cm=toC($('pcCMax').value),cn=parseInt($('pcCN').value,10);if(!(m>=10000&&m<=1000000)){alert('Maximum per advance between AED 100 and AED 10,000.');return}if(!(cm>=10000&&cm<=100000)){alert('Maximum per urgent claim between AED 100 and AED 1,000.');return}if(!(cn>=1&&cn<=10)){alert('Urgent claims per month between 1 and 10.');return}
+  $('pcMXls').onclick=()=>{const ym=$('pcM').value;pcXls([['Date','Source','Who','Bill','TRN','Project','Department','VAT (AED)','Total (AED)','Checked by','Link']].concat(Object.values(PC.bill).filter(x=>x&&x.chk&&x.chk.ok&&String(x.date).slice(0,7)===ym).map(x=>[x.date,'Staff bill',x.empName,x.item,x.trn||'',x.proj,x.dept,(x.vat||0)/100,x.amt/100,x.chk.by,x.file])).concat(Object.values(PC.spend).filter(x=>x&&x.chk&&x.chk.ok&&String(x.date).slice(0,7)===ym).map(x=>[x.date,'Paid from the box',x.by,x.item,x.trn||'',x.proj,x.dept,(x.vat||0)/100,x.amt/100,x.chk.by,x.file||(x.late&&x.late.url)||''])),'Petty cash statement '+ym+'.xlsx');};
+  $('pcCfgSave').disabled=!CAN.set;$('pcCfgSave').onclick=async()=>{const m=toC($('pcMax').value),cm=toC($('pcCMax').value),cn=parseInt($('pcCN').value,10);if(!(m>=10000&&m<=1000000)){alert('Maximum per advance between AED 100 and AED 10,000.');return}if(!(cm>=10000&&cm<=500000)){alert('Maximum per urgent claim between AED 100 and AED 5,000.');return}if(!(cn>=1&&cn<=10)){alert('Urgent claims per month between 1 and 10.');return}
   try{await W.update('pc/cfg',{max:m,claimMax:cm,claimN:cn});alert('Saved.');}catch(e){fail('The petty cash set-up',e);}};
   const on=(p,f)=>onValue(ref(db,p),s=>f(s.val()),e=>{console.warn(p,e);f(null)});
-  ['req','bill','book','month','cfg'].forEach(k=>on('pc/'+k,v=>{PC[k]=v||{};pcRender();pcSyncDrive();}));}
+  ['req','bill','book','month','cfg','spend'].forEach(k=>on('pc/'+k,v=>{PC[k]=v||{};pcRender();pcSyncDrive();}));bxInit();}
+
+// ================= 30b: PAID FROM THE BOX (cash holder) and BACKUP CASH HOLDER =================
+// The cash holder (approver) records items paid straight from the box. Backup: an Accounts person HR switches on and the cash holder confirms.
+async function bxLib(src,test){if(test())return;await new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('A reading tool did not load. Check the internet connection.'));document.head.appendChild(s);});}
+async function bxReadText(file){if(file.type==='application/pdf'){await bxLib('https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js',()=>window.pdfjsLib);pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+    const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;let t='';for(let p=1;p<=Math.min(2,pdf.numPages);p++){const pg=await pdf.getPage(p);const tc=await pg.getTextContent();const rows={};tc.items.forEach(i=>{const y=Math.round(i.transform[5]/3);(rows[y]=rows[y]||[]).push(i);});t+=Object.keys(rows).sort((a,b)=>b-a).map(y=>rows[y].sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(' ')).join('\n')+'\n';
+      if(!t.trim()){const vp=pg.getViewport({scale:2.5});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;t+=await bxOcr(c);}}return t;}
+  return await bxOcr(file);}
+async function bxOcr(img){await bxLib('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js',()=>window.Tesseract);const w=await Tesseract.createWorker('eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5',langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1/4.0.0_best_int'});try{const {data}=await w.recognize(img);return data.text||'';}finally{try{await w.terminate();}catch(e){}}}
+function bxParse(T){T=String(T||'').replace(/(\d)\s(?=\d{3}[.,]\d{2}\b)/g,'$1,').replace(/\b(\d{1,3}(?:[.,]\d{3})+)[.,](\d{2})\b/g,(m,a,b)=>a.replace(/[.,]/g,',')+'.'+b);const L=T.split('\n');const AM=/\d{1,3}(?:,\d{3})*\.\d{2}(?!\d)/g,c=x=>Math.round(parseFloat(x.replace(/,/g,''))*100);const o={};
+  const pick=rx=>{for(const l of L){if(rx.test(l)){const n=l.match(AM);if(n)return c(n[n.length-1]);}}return null;};
+  o.amt=pick(/grand\s*total|total\s*(amount\s*)?incl|net\s*amount|total\s*amt|amount\s*payable|total\s*due|net\s*total/i);if(o.amt==null)o.amt=pick(/^\s*total\b|\btotal\s*(aed|dhs?)?\s*[:\-]?\s*[\d]/i);
+  o.vat=pick(/\bvat\b|\btax\b/i);if(o.vat!=null&&o.amt!=null&&o.vat>=o.amt)o.vat=null;
+  const t=T.match(/\b(1\d{14})\b/g);if(t){const s=t.find(x=>x!=='100049753500003');if(s)o.trn=s;}
+  const MN={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};let m=T.match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})\b/);
+  if(m){const y=m[3].length===2?'20'+m[3]:m[3];if(+m[2]<=12&&+m[1]<=31)o.date=y+'-'+String(m[2]).padStart(2,'0')+'-'+String(m[1]).padStart(2,'0');}
+  else if((m=T.match(/\b(\d{1,2})[\s\-]([A-Za-z]{3})[A-Za-z]*[\s\-,]+(\d{4})\b/))&&MN[m[2].toLowerCase()])o.date=m[3]+'-'+String(MN[m[2].toLowerCase()]).padStart(2,'0')+'-'+String(m[1]).padStart(2,'0');
+  return o;}
+const BX={mode:'rcpt',file:null,read:'typed',h:null};let BKC=null;
+function pcHolder(){if(ROLE!=='staff')return false;if(CAN.pay)return true;const b=PC.cfg.backup||{};return b.uid===MYUID&&b.on===true&&!!b.ok;}
+function bxSt(x){if(x.noRcpt&&!x.late){const d=pcDay(x.at);return d>=7?{c:'pr',t:'⚠ Receipt overdue · day '+d}:{c:'pa',t:'Receipt pending · day '+d+' of 7'};}
+  const sup=x.late?(x.late.kind==='ceo'?'CEO approval proof':'Receipt added later'):'Receipt';
+  if(x.chk)return x.chk.ok?{c:'pg',t:sup+' ✓ '+x.chk.by}:{c:'pr',t:'Queried by '+x.chk.by+': '+(x.chk.note||'')};return{c:'pn',t:sup+' · to check'};}
+function bxPending(){return Object.entries(PC.spend).filter(([k,x])=>x&&x.noRcpt&&!x.late);}
+function bxToChk(){return Object.entries(PC.spend).filter(([k,x])=>x&&!x.chk&&(x.file||x.late));}
+function bxWarn(){const P=bxPending();const box=$('pcWarn');if(!box)return;if(!P.length||ROLE==='ceo'){box.innerHTML='';return}
+  const old=Math.max.apply(null,P.map(([k,x])=>pcDay(x.at)));const red=P.filter(([k,x])=>pcDay(x.at)>=7).length;
+  box.innerHTML='<div class="flag '+(red?'red':'amber')+'" style="margin-bottom:12px"><span><b>'+P.length+' item'+(P.length>1?'s':'')+' paid from the box still need'+(P.length>1?'':'s')+' a receipt or Mr. Cem\'s approval screenshot.</b> Oldest: day '+old+' of 7'+(red?' · '+red+' overdue (shown at month-end)':'')+'.</span>'+(pcHolder()?'<button class="btn" id="bxGo">Open</button>':'')+'</div>';
+  if($('bxGo'))$('bxGo').onclick=()=>{document.querySelector('#pcTabs button[data-p="box"]').click();};
+  if(pcHolder()){try{const k='ckPcRem_'+MYUID,t=localISO();if(localStorage.getItem(k)!==t){localStorage.setItem(k,t);setTimeout(()=>alert('Reminder: '+P.length+' item'+(P.length>1?'s':'')+' paid from the box still need'+(P.length>1?'':'s')+' a receipt or Mr. Cem\'s approval screenshot (oldest: day '+old+' of 7).\n\nOpen Petty cash > Paid from the box to upload it.'),300);}}catch(e){}}}
+function bxMode(m){BX.mode=m;$('bxModeR').classList.toggle('on',m==='rcpt');$('bxModeN').classList.toggle('on',m==='none');$('bxModeN').classList.toggle('w',m==='none');$('bxRBox').classList.toggle('hide',m!=='rcpt');$('bxNBox').classList.toggle('hide',m!=='none');}
+function bxCeoShow(){const a=toC($('bxAmt').value);$('bxCeoW').classList.toggle('hide',!(a>=1000000));}
+function bxInit(){if(bxInit.done)return;bxInit.done=1;$('bxModeR').onclick=()=>bxMode('rcpt');$('bxModeN').onclick=()=>bxMode('none');$('bxAmt').oninput=bxCeoShow;$('bxCat').onchange=()=>$('bxOthW').classList.toggle('hide',$('bxCat').value!=='other');
+  $('bxDate').value=localISO();$('bxDate').max=localISO();$('bxM').value=localISO().slice(0,7);$('bxM').onchange=bxRender;$('bxFile').onchange=bxRead;$('bxSave').onclick=bxSave;
+  $('bxXls').onclick=()=>{const ym=$('bxM').value;pcXls([['Date paid','What','Supplier','Reason','Project','Department','VAT (AED)','Amount (AED)','Receipt','No receipt: why','Added later','CEO approval proof','Checked','Recorded by','Recorded at']].concat(Object.values(PC.spend).filter(x=>x&&String(x.date).slice(0,7)===ym).sort((a,b)=>a.at-b.at).map(x=>[x.date,x.item,x.sup||'',(PCCAT[x.cat]||'')+(x.catOther?': '+x.catOther:''),x.proj,x.dept,(x.vat||0)/100,x.amt/100,x.file||'',x.noRcpt||'',x.late?x.late.url+' ('+(x.late.kind==='ceo'?'CEO approval':'receipt')+', '+dt(x.late.at)+')':'',x.ceo||'',x.chk?(x.chk.ok?'OK':'Queried: '+(x.chk.note||''))+' · '+x.chk.by:'',x.by,dt(x.at)])),'Petty cash paid from the box '+ym+'.xlsx');};}
+async function bxRead(){const f=$('bxFile').files[0];const box=$('bxRead');BX.file=null;BX.h=null;BX.read='typed';if(!f){box.innerHTML='';return}
+  if(!/^image\//.test(f.type)&&f.type!=='application/pdf'){box.innerHTML='<span style="color:#a93226">Please choose a photo or a PDF.</span>';return}
+  BX.file=f;try{BX.h=await sha256(await f.arrayBuffer());}catch(e){}
+  const dup=BX.h&&(Object.values(PC.spend).some(x=>x&&(x.h===BX.h||(x.late&&x.late.h===BX.h)))||Object.values(PC.bill).some(x=>x&&x.h===BX.h));
+  if(dup){box.innerHTML='<div class="flag red">This exact file is already in petty cash (a staff bill or an earlier entry). The same bill cannot be used twice.</div>';BX.file=null;return}
+  box.innerHTML='⏳ Reading the bill … (the first time can take up to a minute)';
+  try{const o=bxParse(await bxReadText(f));const set1=(id,v)=>{if(v!=null&&v!==''&&!$(id).value)$(id).value=v;};if(o.amt!=null)$('bxAmt').value=fmtC(o.amt);set1('bxVat',o.vat!=null?fmtC(o.vat):null);set1('bxTrn',o.trn);if(o.date&&o.date<=localISO())$('bxDate').value=o.date;bxCeoShow();
+    if(o.amt!=null){BX.read='auto';box.innerHTML='<div class="flag green">✓ Read from the bill: AED '+fmtC(o.amt)+(o.date?', date '+esc(o.date):'')+(o.trn?', TRN '+esc(o.trn):'')+'. Please check them against the bill.</div>';}
+    else box.innerHTML='<div class="flag amber">⚠ The portal could not read this bill (handwritten, faint or unclear). This is not a fault: please type the amount, date and supplier yourself. The file is still saved.</div>';}
+  catch(e){box.innerHTML='<div class="flag amber">⚠ The portal could not read this bill ('+esc(e.message||e)+'). Please type the details yourself. The file is still saved.</div>';}}
+async function bxSave(){const msg=$('bxMsg');const say=(t,ok)=>{msg.textContent=t;msg.style.color=ok?'#1D6B4F':'#a93226';};if(!pcHolder())return say('Only the cash holder can record this.');
+  const g=id=>String($(id).value||'').trim();const amt=toC(g('bxAmt')),vat=toC(g('bxVat')),date=g('bxDate'),cat=g('bxCat'),oth=g('bxOth'),item=g('bxItem'),proj=g('bxProj'),dept=g('bxDept'),sup=g('bxSup'),trn=g('bxTrn').replace(/\D/g,''),why=g('bxWhy');
+  if(BX.mode==='rcpt'&&!BX.file)return say('Choose the photo or PDF of the receipt, or switch to "Not available".');
+  if(BX.mode==='none'&&why.length<5)return say('Write why there is no receipt.');
+  if(!(amt>=100))return say('Type the amount.');if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return say('Choose the date paid.');if(date>localISO())return say('The date cannot be in the future.');if(daysTo(date)<-10)return say('The date is more than 10 days ago. Record it as a Correction in the Cash book with a reason instead.');
+  if(!cat)return say('Choose the reason.');if(cat==='other'&&oth.length<3)return say('Explain the "Other" reason.');if(item.length<3)return say('Write what was paid, and why.');if(!proj||!dept)return say('Fill in the project and the department.');
+  if(trn&&trn.length!==15)return say('The TRN has 15 digits (leave it empty if not shown).');if(vat!=null&&vat>=amt)return say('VAT must be less than the amount.');
+  const cf=$('bxCeo').files[0];if(amt>=1000000&&!cf)return say('AED 10,000 or more: attach Mr. Cem\'s approval (email or WhatsApp screenshot).');
+  const c=pcCash();if(amt>c.bal&&!confirm('The book shows only '+pcAED(c.bal)+' in the box. Save anyway? (Check the cash book.)'))return;
+  if(!confirm('Save: '+pcAED(amt)+' paid from the box for "'+item+'"?\n\nEntries cannot be edited or deleted afterwards.'))return;
+  $('bxSave').disabled=true;say('⏳ Saving the files to Google Drive …',true);
+  try{const ym=date.slice(0,7);const rec={amt,date,cat,item:item.slice(0,300),proj:proj.slice(0,80),dept:dept.slice(0,80),by:ME,uid:MYUID,at:serverTimestamp()};
+    if(cat==='other')rec.catOther=oth.slice(0,120);if(sup)rec.sup=sup.slice(0,120);if(vat!=null)rec.vat=vat;if(trn)rec.trn=trn;
+    if(BX.mode==='rcpt'){rec.file=await pcUp('box','pcspend',BX.file,ym);if(BX.h)rec.h=BX.h;rec.read=BX.read;}else rec.noRcpt=why.slice(0,300);
+    if(cf)rec.ceo=await pcUp('box','pcceo',cf,ym);
+    await W.set('pc/spend/'+kid(),rec);log('Petty cash paid from the box',fmtC(amt)+' · '+item+' · '+proj+' / '+dept+(rec.noRcpt?' · no receipt: '+rec.noRcpt:''));
+    ['bxAmt','bxVat','bxTrn','bxItem','bxSup','bxOth','bxWhy'].forEach(id=>$(id).value='');$('bxFile').value='';$('bxCeo').value='';$('bxRead').innerHTML='';BX.file=null;BX.h=null;bxCeoShow();say('✓ Saved.',true);}
+  catch(e){say('Not saved: '+(e.message||e.code||e));}finally{$('bxSave').disabled=false;}}
+function bxLate(k){const x=PC.spend[k];if(!x)return;const kind=confirm('What are you uploading?\n\nOK = the receipt\nCancel = Mr. Cem\'s approval screenshot')?'rcpt':'ceo';const i=document.createElement('input');i.type='file';i.accept='image/*,application/pdf';
+  i.onchange=async()=>{const f=i.files[0];if(!f)return;try{let h=null;try{h=await sha256(await f.arrayBuffer());}catch(e){}
+    if(h&&(Object.values(PC.spend).some(y=>y&&(y.h===h||(y.late&&y.late.h===h)))||Object.values(PC.bill).some(y=>y&&y.h===h))){alert('This exact file is already in petty cash. The same file cannot be used twice.');return}
+    const url=await pcUp('box',kind==='ceo'?'pcceo':'pcspend',f,String(x.date).slice(0,7));const v={url,kind,by:ME,at:serverTimestamp()};if(h)v.h=h;await W.set('pc/spend/'+k+'/late',v);log('Paid from the box: '+(kind==='ceo'?'CEO approval added':'receipt added'),fmtC(x.amt)+' · '+x.item);}catch(e){fail('The file',e);}};i.click();}
+async function bxChk(k,ok){const x=PC.spend[k];if(!x)return;let note='';if(!ok){note=prompt('What is the problem with this entry? (kept in the history)','');if(note==null)return;if(note.trim().length<3){alert('Please write a short reason.');return}}else if(!confirm('Mark as checked: '+pcAED(x.amt)+' · '+x.item+'?'))return;
+  try{await W.set('pc/spend/'+k+'/chk',{ok,note:note.trim().slice(0,300),by:ME,at:serverTimestamp()});log(ok?'Paid from the box: checked':'Paid from the box: queried',x.by+' · '+fmtC(x.amt)+' · '+x.item+(note?' · '+note:''));}catch(e){fail('The check',e);}}
+function bxRender(){if(!$('bxTbl'))return;const hold=pcHolder();$('bxForm').classList.toggle('hide',!hold);
+  $('pcBoxBtn').classList.toggle('hide',!(hold||ROLE==='dev'||ROLE==='ceo'||CAN.bank||CAN.pay));
+  const ym=$('bxM').value||localISO().slice(0,7);const L=Object.entries(PC.spend).filter(([k,x])=>x&&(String(x.date).slice(0,7)===ym||(x.noRcpt&&!x.late)||(!x.chk&&(x.file||x.late)))).sort((a,b)=>b[1].at-a[1].at);
+  $('bxTbl').innerHTML='<tr><th>Date paid</th><th>What · project</th><th class="r">Amount</th><th>Support</th><th>Recorded by</th><th></th></tr>'+(L.length?L.map(([k,x])=>{const st=bxSt(x);const links=[];if(x.file)links.push('<a href="'+esc(x.file)+'" target="_blank" rel="noopener">Receipt ↗</a>');if(x.late)links.push('<a href="'+esc(x.late.url)+'" target="_blank" rel="noopener">'+(x.late.kind==='ceo'?'CEO approval':'Receipt')+' ↗</a>');if(x.ceo)links.push('<a href="'+esc(x.ceo)+'" target="_blank" rel="noopener">CEO approval ↗</a>');
+    const act=[];if(x.noRcpt&&!x.late&&hold)act.push('<button class="btn g" data-bxl="'+k+'">⬆ Add receipt / approval</button>');if(ROLE==='staff'&&!x.chk&&(x.file||x.late)&&x.uid!==MYUID)act.push('<button class="btn p" data-bxy="'+k+'">✓ Checked</button> <button class="btn r" data-bxn="'+k+'">Query</button>');
+    return '<tr><td style="white-space:nowrap">'+esc(fmtDate(x.date))+'</td><td>'+esc(x.item)+'<span class="sub">'+esc((PCCAT[x.cat]||'')+(x.catOther?': '+x.catOther:''))+(x.sup?' · '+esc(x.sup):'')+' · '+esc(x.proj)+' / '+esc(x.dept)+(x.read==='typed'&&x.file?' · typed by hand':'')+'</span>'+(links.length?'<span class="sub">'+links.join(' · ')+'</span>':'')+'</td><td class="r"><b>'+fmtC(x.amt)+'</b>'+(x.vat?'<span class="sub">VAT '+fmtC(x.vat)+'</span>':'')+'</td><td>'+pcPill(st.c,st.t)+(x.noRcpt?'<span class="sub">Why: '+esc(x.noRcpt)+'</span>':'')+'</td><td style="white-space:nowrap">'+esc(x.by)+'<span class="sub">'+dt(x.at)+'</span></td><td style="white-space:nowrap">'+act.join(' ')+'</td></tr>';}).join(''):'<tr><td colspan="6" class="muted">Nothing paid from the box this month.</td></tr>');
+  $('bxTbl').querySelectorAll('[data-bxl]').forEach(b=>b.onclick=()=>bxLate(b.dataset.bxl));$('bxTbl').querySelectorAll('[data-bxy]').forEach(b=>b.onclick=()=>bxChk(b.dataset.bxy,true));$('bxTbl').querySelectorAll('[data-bxn]').forEach(b=>b.onclick=()=>bxChk(b.dataset.bxn,false));}
+async function pcBkLoad(){if(ROLE!=='dev'||BKC)return;BKC=[];try{const m=(await get(ref(db,'staffMap'))).val()||{};for(const[uid,v]of Object.entries(m)){if(v&&v.enabled===true&&v.admBank===true&&v.admPay!==true){let n=uid;try{n=((await get(ref(db,'staffView/'+v.empKey))).val()||{}).name||uid;}catch(e){}BKC.push({uid,name:n});}}}catch(e){console.warn('backup list',e);}pcBkRender();}
+function pcBkRender(){const box=$('pcBk');if(!box)return;const b=PC.cfg.backup||null;let st;
+  if(!b||!b.uid)st='<span class="pill pgy">Not set</span>';else if(b.on===false)st='<span class="pill pgy">Switched off</span> '+esc(b.name)+(b.offBy?' · by '+esc(b.offBy.by)+' · '+dt(b.offBy.at):' · by '+esc(b.by)+' · '+dt(b.at));
+  else if(!b.ok)st='<span class="pill pa">Waiting for the cash holder to confirm</span> '+esc(b.name)+' · switched on by '+esc(b.by)+' · '+dt(b.at);
+  else st='<span class="pill pg">Active</span> <b>'+esc(b.name)+'</b> can use Paid from the box · switched on by '+esc(b.by)+' · '+dt(b.at)+' · confirmed by '+esc(b.ok.by)+' · '+dt(b.ok.at);
+  let h='<p style="margin:0 0 10px">'+st+'</p>';
+  if(ROLE==='dev'){if(!BKC){h+='<p class="muted">Loading Accounts staff …</p>';pcBkLoad();}else h+='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select id="bkSel" style="width:auto;min-width:220px"><option value="">Choose an Accounts person…</option>'+BKC.map(p=>'<option value="'+esc(p.uid)+'"'+(b&&b.uid===p.uid?' selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select><button class="btn p" id="bkOn">Switch on</button>'+(b&&b.on?'<button class="btn r" id="bkOff">Switch off</button>':'')+'</div>'+(BKC.length?'':'<p class="muted">No one has "Accounts Payable bank details" access yet (Portal Access in the HR Portal).</p>');}
+  if(ROLE==='staff'&&CAN.pay&&b&&b.uid){h+='<div style="display:flex;gap:8px;flex-wrap:wrap">'+(b.on&&!b.ok?'<button class="btn p" id="bkOk">Confirm '+esc(b.name)+' as backup</button>':'')+(b.on?'<button class="btn r" id="bkOff2">Switch off</button>':'')+'</div>';}
+  box.innerHTML=h;
+  if($('bkOn'))$('bkOn').onclick=async()=>{const uid=$('bkSel').value;const p=(BKC||[]).find(x=>x.uid===uid);if(!p){alert('Choose the person first.');return}if(!confirm('Switch on '+p.name+' as backup cash holder? The cash holder must confirm before it works.'))return;try{await W.set('pc/cfg/backup',{uid,name:p.name,on:true,by:ME,at:serverTimestamp()});log('Backup cash holder switched on',p.name+' (waiting for the cash holder to confirm)');}catch(e){fail('The backup cash holder',e);}};
+  if($('bkOff'))$('bkOff').onclick=async()=>{if(!confirm('Switch off the backup cash holder?'))return;try{await W.set('pc/cfg/backup',{uid:b.uid,name:b.name,on:false,by:ME,at:serverTimestamp()});log('Backup cash holder switched off',b.name);}catch(e){fail('The backup cash holder',e);}};
+  if($('bkOk'))$('bkOk').onclick=async()=>{if(!confirm('Confirm '+b.name+' as backup cash holder? They can then record items paid from the box.'))return;try{await W.set('pc/cfg/backup/ok',{by:ME,at:serverTimestamp()});log('Backup cash holder confirmed',b.name);}catch(e){fail('The confirmation',e);}};
+  if($('bkOff2'))$('bkOff2').onclick=async()=>{if(!confirm('Switch off '+b.name+' as backup cash holder?'))return;try{await W.update('pc/cfg/backup',{on:false,offBy:{by:ME,at:serverTimestamp()}});log('Backup cash holder switched off',b.name);}catch(e){fail('Switching off',e);}};}
 // the Drive script address for petty cash is copied from the Accounts Payable set-up (staff cannot read that part)
 async function pcSyncDrive(){if(!CAN.set||!DRV||!DRV.url||PC.cfg.drive===DRV.url||pcSyncDrive.busy)return;pcSyncDrive.busy=1;try{await W.set('pc/cfg/drive',DRV.url);}catch(e){console.warn('pc drive',e);}pcSyncDrive.busy=0;}
 
