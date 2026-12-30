@@ -289,6 +289,15 @@ tr:hover td{background:#fafbfc;}
       </div>
     </div>
 
+    <div class="card" id="empPcCard" style="display:none;">
+      <div class="card-title">💵 Petty cash</div>
+      <p style="font-size:12px;color:#888;margin-bottom:10px;">Petty cash is for <b>work expenses only</b>: site items, government fees, office consumables and vehicle costs. Ask for an advance <b>before</b> you spend. Your line manager approves, Accounts pays. Upload every bill: no receipt, no payment.</p>
+      <div id="empPcBody"></div>
+    </div>
+    <div class="card" id="empPcTeamCard" style="display:none;">
+      <div class="card-title">💵 Petty cash requests from your team</div>
+      <div id="empPcTeam"></div>
+    </div>
     <div id="empMyBday"></div>
     <div id="empMyAnni"></div>
     <div id="empLeaveAllCard"></div>
@@ -2265,7 +2274,7 @@ tr:hover td{background:#fafbfc;}
 
 <script type="module">
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getDatabase, ref, set as _fbSet, push, get, remove as _fbRemove, onValue, query, orderByChild, equalTo, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { getDatabase, ref, set as _fbSet, push, get, remove as _fbRemove, onValue, query, orderByChild, equalTo, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { getAuth, signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword, sendPasswordResetEmail, setPersistence, browserSessionPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
 const FC = {
@@ -2308,7 +2317,7 @@ function set(...args){
   }
   if(currentRole==='employee'){
     const path=args[0]?.toString()||'';
-    if(!path.includes('leaveRequests')&&!path.includes('letterRequests')&&!path.includes('compRequests')&&!path.includes('payrollState')&&!/(^|\/)(lic|licFiles|licHist)\//.test(path)&&!/(^|\/)proj\/time\//.test(path)&&!/(^|\/)payrollSign\/\d{4}-\d{2}\/(CK|CKC)\/fin$/.test(path)&&!/(^|\/)payrollSigAssets\/[^\/]+\/(ck|ckc)$/.test(path)){ // + own licences and cards, own weekly timesheet, own Finance review signature and pictures (rules check it is their own)
+    if(!path.includes('leaveRequests')&&!path.includes('letterRequests')&&!path.includes('compRequests')&&!path.includes('payrollState')&&!/(^|\/)(lic|licFiles|licHist)\//.test(path)&&!/(^|\/)proj\/time\//.test(path)&&!/(^|\/)payrollSign\/\d{4}-\d{2}\/(CK|CKC)\/fin$/.test(path)&&!/(^|\/)payrollSigAssets\/[^\/]+\/(ck|ckc)$/.test(path)&&!/(^|\/)pc\/(req|bill)\//.test(path)){ // + petty cash (own requests, bills, receipt, team decisions: rules check it) + own licences and cards, own weekly timesheet, own Finance review signature and pictures (rules check it is their own)
       return Promise.reject(new Error('employee-restricted-write'));
     }
   }
@@ -4172,6 +4181,7 @@ function initEmployeeListeners(empKey,uid){
   lookup('additionalApproverKey','addl');
   optional(query(ref(db,'compRequests'),orderByChild('empKey'),equalTo(empKey)),s=>{DB.compReqOwn=s.val()||{};try{renderCompApply()}catch(e){}});
   optional(query(ref(db,'compRequests'),orderByChild('lineManagerKey'),equalTo(empKey)),s=>{DB.compReqLM=s.val()||{};try{renderCompTeam()}catch(e){}});
+  try{pcStaffInit(empKey,optional);}catch(e){console.error('petty cash',e);}
   try{lqEmpInit(empKey);}catch(e){console.error(e);}
   // Company-wide content and low-sensitivity shared lists
   optional(ref(db,'holidays'),snap=>{DB.holidays=snap.val()||{};});
@@ -4290,6 +4300,129 @@ function renderCompTeam(){const card=document.getElementById('empCompTeamCard');
   ${r.status==='Pending'?`<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><input id="crc_${r.id}" placeholder="Comment (optional)" style="flex:1;min-width:160px;padding:6px 8px;border:1.5px solid #e0e0e0;border-radius:7px"><button class="btn btn-sm btn-primary" onclick="compReqDecide('${r.id}','Approved')">Approve</button><button class="btn btn-sm" style="background:#fbe7e5;color:#9e2f24" onclick="compReqDecide('${r.id}','Rejected')">Reject</button></div>`:''}</div>`).join('')}
 window.compReqDecide=async function(id,st){const r=(DB.compReqLM||{})[id];if(!r)return;const c=(document.getElementById('crc_'+id)||{}).value||'';if(st==='Rejected'&&c.trim().length<3){alert('Please write a short reason for rejecting.');return}
  try{await set(ref(db,'compRequests/'+id),Object.assign({},r,{status:st,lmComment:c.trim().slice(0,300),lmBy:adminName,lmAt:Date.now()}))}catch(err){alert('Could not save: '+((err&&err.code)||err.message))}};
+
+// ================= PETTY CASH: staff side (29y) =================
+// Amounts in fils (AED x 100). Bills and receipts go to Google Drive through the Accounts Payable script; Firebase keeps the record and the link.
+const PCS={own:{},lm:{},bill:{},cfg:{}};
+const pcF=c=>(Number(c||0)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const pcC=s=>{if(s==null||s==='')return null;const n=String(s).replace(/[^0-9.]/g,'');if(!n)return null;const x=Math.round(parseFloat(n)*100);return isFinite(x)?x:null;};
+const pcDays=t=>t?Math.floor((Date.now()-t)/86400000):0;
+const pcISO=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function pcMyBills(k){return Object.entries(PCS.bill).filter(([b,x])=>x&&x.reqKey===k);}
+function pcStat(k,r){const bs=pcMyBills(k);const up=bs.filter(([b,x])=>!x.chk||x.chk.ok).reduce((t,[b,x])=>t+(x.amt||0),0);const ok=bs.filter(([b,x])=>x.chk&&x.chk.ok).reduce((t,[b,x])=>t+(x.amt||0),0);const ret=r.ret||0;return{up,ok,ret,upPct:r.amt?Math.round((up+ret)*100/r.amt):0,okPct:r.amt?Math.round((ok+ret)*100/r.amt):0,days:r.pay?pcDays(r.pay.at):0};}
+function pcBlock(){const L=Object.entries(PCS.own).filter(([k,r])=>r&&r.kind==='adv'&&r.pay).sort((a,b)=>b[1].pay.at-a[1].pay.at)[0];if(!L||L[1].status==='closed')return null;const s=pcStat(L[0],L[1]);if(s.upPct>=90)return null;
+  const need=Math.max(0,Math.ceil(L[1].amt*0.9)-s.up-s.ret);return 'Request blocked: bills for 90% of your last advance are needed first. Last advance AED '+pcF(L[1].amt)+' · bills uploaded AED '+pcF(s.up)+' ('+s.upPct+'%). Upload bills for at least AED '+pcF(need)+' more, or return the unused cash to Accounts.';}
+const PC_CAT={site:'Site items / materials',gov:'Government / authority fees',office:'Office consumables',vehicle:'Vehicle (fuel, wash, repair)',other:'Other (explain: reviewed by your manager and Accounts)'};
+const PC_ST={pending:['Waiting for your line manager','badge-pending'],approved:['Approved · waiting for payment','badge-pending'],rejected:['Rejected','badge-rejected'],cancelled:['Cancelled','badge-inactive'],paid:['Paid','badge-approved'],closed:['Closed (settled)','badge-approved']};
+function renderPcStaff(){const card=document.getElementById('empPcCard');if(!card||currentRole!=='employee')return;card.style.display='block';
+  const me=(DB.employees||{})[currentEmpKey]||{};const R=Object.entries(PCS.own).filter(([k,r])=>r).sort((a,b)=>(b[1].at||0)-(a[1].at||0));
+  // 1. cash to confirm
+  const conf=R.filter(([k,r])=>r.pay&&r.pay.cash>0&&!r.rcv);
+  let h=conf.map(([k,r])=>'<div style="border:1px solid #EBCB8B;background:#FFF9EC;border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:13px"><b>Please confirm:</b> Accounts recorded <b>AED '+pcF(r.pay.cash)+' cash</b> to you on '+fmt(new Date(r.pay.at).toISOString().slice(0,10))+(r.pay.xfer>0?' (and AED '+pcF(r.pay.xfer)+' by bank transfer)':'')+'.<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn btn-sm" style="background:#1E7B4F;color:#fff" onclick="pcRcv(\''+k+'\',true)">✓ Received</button><button class="btn btn-sm" style="background:#fbe7e5;color:#9e2f24" onclick="pcRcv(\''+k+'\',false)">✗ Not received / wrong amount</button></div></div>').join('');
+  // 2. open advances / claims needing bills
+  const open=R.filter(([k,r])=>(r.kind==='adv'&&r.status==='paid')||(r.kind==='claim'&&/^(pending|approved)$/.test(r.status)));
+  h+=open.map(([k,r])=>{const s=pcStat(k,r);const red=r.kind==='adv'&&s.days>=30;return '<div style="border:1px solid #e3e8ee;border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:13px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>'+(r.kind==='adv'?'Open advance':'Claim')+' · AED '+pcF(r.amt)+'</b>'+(r.kind==='adv'?'<span class="badge '+(red?'badge-rejected':'badge-pending')+'">Day '+s.days+(red?' · overdue: upload your bills':' · upload your bills')+'</span>':'<span class="badge badge-pending">'+esc(PC_ST[r.status][0])+'</span>')+'</div><div style="color:#666;margin:3px 0">'+esc(r.proj)+' · '+esc(r.dept)+' · '+esc(r.purpose)+'</div>'+
+    '<div>Bills uploaded: AED '+pcF(s.up)+' ('+s.upPct+'%)'+(s.ret?' · cash returned AED '+pcF(s.ret):'')+' · checked by Accounts: AED '+pcF(s.ok)+'</div><div style="height:8px;background:#E8ECF1;border-radius:4px;overflow:hidden;margin:4px 0"><div style="width:'+Math.min(100,s.upPct)+'%;height:100%;background:#C9A84C"></div></div><button class="btn btn-sm btn-primary" onclick="pcBillOpen(\''+k+'\')">⬆ '+(r.kind==='claim'&&!r.billFile?'Attach the bill (needed for approval)':'Upload a bill')+'</button></div>';}).join('');
+  // 3. request form
+  const blk=pcBlock(),max=PCS.cfg.max||1000000;
+  h+='<details style="margin:6px 0 10px"'+(R.length?'':' open')+'><summary style="cursor:pointer;font-weight:700;color:#1C3557">+ Request petty cash</summary><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:8px">'+
+   '<div><label style="font-size:12px;font-weight:600">Type</label><select id="pcK"><option value="adv">Cash advance for work expenses</option><option value="claim">Urgent purchase already made (exception)</option></select></div>'+
+   '<div><label style="font-size:12px;font-weight:600">Reason</label><select id="pcCat"><option value="">Choose …</option>'+Object.entries(PC_CAT).map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select></div>'+
+   '<div><label style="font-size:12px;font-weight:600">Amount (AED, max '+pcF(max)+')</label><input id="pcA" inputmode="decimal" placeholder="0.00"></div>'+
+   '<div><label style="font-size:12px;font-weight:600">Project</label><input id="pcP" placeholder="e.g. J36 or Head office"></div>'+
+   '<div><label style="font-size:12px;font-weight:600">Department</label><input id="pcD" value="'+esc(me.dept||'')+'"></div></div>'+
+   '<div id="pcOthW" style="display:none;margin-top:8px"><label style="font-size:12px;font-weight:600">Explain the other reason</label><input id="pcOth" maxlength="120"></div>'+
+   '<label style="font-size:12px;font-weight:600;display:block;margin-top:8px">What exactly is it for?</label><textarea id="pcPur" rows="2" style="width:100%"></textarea>'+
+   '<div id="pcClW" style="display:none;margin-top:8px;background:#fff4d6;border-radius:8px;padding:8px 10px;font-size:12.5px;color:#8a5a00"><b>Exception only.</b> Petty cash must be asked for <b>before</b> spending. An urgent purchase can be claimed only if: the bill is attached now, it is not older than 10 days, it is at most AED '+pcF(PCS.cfg.claimMax||100000)+', and you have not made '+(PCS.cfg.claimN||2)+' urgent claims this month. Your manager and Accounts see it as an exception, and it is listed in a monthly report for Management.<label style="font-size:12px;font-weight:600;display:block;margin-top:6px;color:#333">Why was no advance asked for first?</label><textarea id="pcWhy" rows="2" style="width:100%"></textarea></div>'+
+   (blk?'<div style="background:#fdecea;color:#a93226;border-radius:8px;padding:8px 10px;font-size:12.5px;margin-top:6px" id="pcBlk">'+esc(blk)+'</div>':'')+
+   (!me.lineManagerKey?'<div style="background:#fdecea;color:#a93226;border-radius:8px;padding:8px 10px;font-size:12.5px;margin-top:6px">No line manager is set for you in the HR Portal. Please contact HR before requesting.</div>':'<div style="font-size:12px;color:#888;margin-top:4px">Goes to '+esc(me.lineManagerName||'your line manager')+' for approval, then to Accounts for payment.</div>')+
+   '<button class="btn btn-primary" id="pcSend" style="margin-top:8px" onclick="pcSubmit()">Send request</button> <span id="pcMsg" style="font-size:12.5px"></span></details>';
+  // 4. my requests and bills
+  h+='<div class="table-wrap" style="max-height:220px;overflow-y:auto"><table><thead><tr><th>Sent</th><th>Type</th><th>Amount</th><th>Status</th><th></th></tr></thead><tbody>'+(R.length?R.slice(0,15).map(([k,r])=>{const st=PC_ST[r.status]||[r.status,''];const pay=r.pay?(r.pay.cash>0&&r.pay.xfer>0?'cash + transfer':r.pay.cash>0?'cash':'bank transfer'):'';
+    return '<tr><td>'+fmt(new Date(r.at||0).toISOString().slice(0,10))+'</td><td>'+(r.kind==='adv'?'Advance':'Claim')+'<div style="font-size:11px;color:#888">'+esc(r.proj)+'</div></td><td>'+pcF(r.amt)+'</td><td><span class="badge '+st[1]+'">'+esc(st[0]+(pay?' ('+pay+')':''))+'</span>'+(r.dNote?'<div style="font-size:11px;color:#888">'+esc(r.dNote)+'</div>':'')+(r.rcv?'<div style="font-size:11px;color:'+(r.rcv.ok?'#1D6B4F':'#c0392b')+'">'+(r.rcv.ok?'✓ You confirmed receipt':'✗ You reported a problem')+'</div>':'')+'</td><td>'+(r.status==='pending'?'<button class="btn btn-sm" onclick="pcCancel(\''+k+'\')">Cancel</button>':'')+'</td></tr>';}).join(''):'<tr><td colspan="5" style="color:#888">No petty cash yet.</td></tr>')+'</tbody></table></div>';
+  const B=Object.entries(PCS.bill).filter(([b,x])=>x).sort((a,b)=>b[1].at-a[1].at).slice(0,15);
+  if(B.length)h+='<div style="font-weight:700;color:#1C3557;margin:10px 0 4px;font-size:13px">My bills</div><div class="table-wrap" style="max-height:200px;overflow-y:auto"><table><thead><tr><th>Date</th><th>Bill</th><th>Amount</th><th>Status</th></tr></thead><tbody>'+B.map(([b,x])=>'<tr><td>'+fmt(x.date)+'</td><td>'+esc(x.item)+'<div style="font-size:11px;color:#888">'+esc(x.proj)+' · '+esc(x.dept)+'</div></td><td>'+pcF(x.amt)+'</td><td>'+(x.chk?(x.chk.ok?'<span class="badge badge-approved">Checked</span>':'<span class="badge badge-rejected">Sent back</span><div style="font-size:11px;color:#c0392b">'+esc(x.chk.note||'')+'</div>'):'<span class="badge badge-pending">To check</span>')+'</td></tr>').join('')+'</tbody></table></div>';
+  document.getElementById('empPcBody').innerHTML=h;
+  const sb=document.getElementById('pcSend');if(sb&&(!me.lineManagerKey))sb.disabled=true;
+  const kk=document.getElementById('pcK');if(kk)kk.onchange=()=>{const b=document.getElementById('pcBlk');if(b)b.style.display=kk.value==='adv'?'block':'none';document.getElementById('pcClW').style.display=kk.value==='claim'?'block':'none';};
+  const cc=document.getElementById('pcCat');if(cc)cc.onchange=()=>{document.getElementById('pcOthW').style.display=cc.value==='other'?'block':'none';};}
+function pcClaimsThisMonth(){const ym=pcISO().slice(0,7);return Object.values(PCS.own).filter(r=>r&&r.kind==='claim'&&!/^(cancelled|rejected)$/.test(r.status)&&new Date(r.at||0).toISOString().slice(0,7)===ym).length;}
+window.pcSubmit=async function(){const me=(DB.employees||{})[currentEmpKey]||{};const msg=document.getElementById('pcMsg');const say=(t,ok)=>{msg.textContent=t;msg.style.color=ok?'#1D6B4F':'#c0392b';};
+  const kind=document.getElementById('pcK').value,amt=pcC(document.getElementById('pcA').value),proj=document.getElementById('pcP').value.trim(),dept=document.getElementById('pcD').value.trim(),pur=document.getElementById('pcPur').value.trim();const max=kind==='claim'?(PCS.cfg.claimMax||100000):(PCS.cfg.max||1000000);
+  const cat=document.getElementById('pcCat').value,oth=(document.getElementById('pcOth').value||'').trim(),why=(document.getElementById('pcWhy').value||'').trim();
+  if(!cat)return say('Choose the reason (site items, fees, office, vehicle or other).');if(cat==='other'&&oth.length<3)return say('Explain the other reason.');
+  if(kind==='claim'){if(why.length<5)return say('Write why no advance was asked for first.');if(pcClaimsThisMonth()>=(PCS.cfg.claimN||2))return say('You already made '+(PCS.cfg.claimN||2)+' urgent claims this month. Ask for an advance before spending.');}
+  if(!me.lineManagerKey)return say('No line manager set. Please contact HR.');if(!(amt>=100))return say('Type the amount.');if(amt>max)return say(kind==='claim'?'An urgent claim can be at most AED '+pcF(max)+'. For more, ask for an advance first.':'The maximum per request is AED '+pcF(max)+'.');if(!proj)return say('Type the project (or Head office).');if(!dept)return say('Type the department.');if(pur.length<3)return say('Write what it is for.');
+  if(kind==='adv'&&pcBlock())return say('Blocked by the 90% rule (see above).');
+  const rec={empKey:currentEmpKey,empName:me.name||adminName,lmKey:me.lineManagerKey,lmName:me.lineManagerName||'',kind,amt,proj:proj.slice(0,80),dept:dept.slice(0,80),purpose:pur.slice(0,300),cat,status:'pending',at:serverTimestamp()};if(cat==='other')rec.catOther=oth.slice(0,120);if(kind==='claim')rec.why=why.slice(0,300);
+  document.getElementById('pcSend').disabled=true;try{const r=push(ref(db,'pc/req'));await set(r,rec);say(kind==='claim'?'Saved. Attach the bill now: your manager cannot approve without it.':'Sent to '+(me.lineManagerName||'your line manager')+'.',true);if(kind==='claim'){PCS.own[r.key]=Object.assign({},rec,{at:Date.now()});setTimeout(()=>pcBillOpen(r.key),300);}['pcA','pcP','pcPur'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});}
+  catch(err){say('Could not send: '+((err&&err.code)||err.message));}finally{const b=document.getElementById('pcSend');if(b)b.disabled=false;}};
+window.pcCancel=async function(k){const r=PCS.own[k];if(!r||!confirm('Cancel this petty cash request?'))return;try{await set(ref(db,'pc/req/'+k),Object.assign({},r,{status:'cancelled'}));}catch(err){alert('Could not cancel: '+((err&&err.code)||err.message));}};
+window.pcRcv=async function(k,ok){const r=PCS.own[k];if(!r)return;let note='';if(!ok){note=prompt('What is wrong? (e.g. not received, received AED 1,500 only)','');if(note==null)return;if(note.trim().length<3){alert('Please write what is wrong.');return}}else if(!confirm('Confirm you received AED '+pcF(r.pay.cash)+' in cash?'))return;
+  try{await set(ref(db,'pc/req/'+k+'/rcv'),{ok,note:note.trim().slice(0,300),at:serverTimestamp()});}catch(err){alert('Could not save: '+((err&&err.code)||err.message));}};
+// ---- team approvals (line manager) ----
+function renderPcTeam(){const card=document.getElementById('empPcTeamCard');if(!card)return;const L=Object.entries(PCS.lm).filter(([k,r])=>r&&r.empKey!==currentEmpKey).sort((a,b)=>(a[1].status==='pending'?0:1)-(b[1].status==='pending'?0:1)||(b[1].at||0)-(a[1].at||0)).slice(0,30);
+  if(!L.length){card.style.display='none';return}card.style.display='block';
+  document.getElementById('empPcTeam').innerHTML=L.map(([k,r])=>{const st=PC_ST[r.status]||[r.status,''];return '<div style="padding:9px 0;border-bottom:1px solid #f0f0f0;font-size:13px"><strong>'+esc(r.empName)+'</strong> · '+(r.kind==='adv'?'cash advance':'claim')+' <b>AED '+pcF(r.amt)+'</b> · '+esc(r.proj)+' · '+esc(r.dept)+' <span class="badge '+st[1]+'">'+esc(st[0])+'</span><div style="margin-top:3px"><b>Reason:</b> '+esc(PC_CAT[r.cat]?PC_CAT[r.cat].replace(/ \(explain.*$/,''):'')+(r.catOther?': '+esc(r.catOther):'')+' · <b>For:</b> '+esc(r.purpose)+'</div>'+(r.cat==='other'?'<div style="color:#8a5a00;font-size:12px">⚠ Other reason: check it is a valid work expense.</div>':'')+
+    (r.kind==='claim'?'<div style="background:#fdecea;color:#a93226;border-radius:7px;padding:6px 8px;margin-top:4px;font-size:12px">⚠ Urgent purchase already made (exception). Why no advance: '+esc(r.why||'')+(r.billFile?' · <a href="'+esc(r.billFile)+'" target="_blank" rel="noopener">Open the bill ↗</a>':' · <b>Bill not attached yet</b>: you can approve once it is attached.')+'</div>':'')+
+    (r.status==='pending'?'<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><input id="pcn_'+k+'" placeholder="Note (required when rejecting)" style="flex:1;min-width:160px;padding:6px 8px;border:1.5px solid #e0e0e0;border-radius:7px"><button class="btn btn-sm btn-primary" onclick="pcDecide(\''+k+'\',\'approved\')"'+(r.kind==='claim'&&!r.billFile?' disabled':'')+'>Approve</button><button class="btn btn-sm" style="background:#fbe7e5;color:#9e2f24" onclick="pcDecide(\''+k+'\',\'rejected\')">Reject</button></div>':(r.dNote?'<div style="color:#888">Your note: '+esc(r.dNote)+'</div>':''))+'</div>';}).join('');}
+window.pcDecide=async function(k,d){const r=PCS.lm[k];if(!r)return;const n=((document.getElementById('pcn_'+k)||{}).value||'').trim();if(d==='rejected'&&n.length<3){alert('Please write a short reason for rejecting.');return}
+  try{await set(ref(db,'pc/req/'+k),Object.assign({},r,{status:d,dBy:adminName,dAt:serverTimestamp(),dNote:n.slice(0,300)}));}catch(err){alert('Could not save: '+((err&&err.code)||err.message));}};
+// ---- bill upload with automatic reading ----
+let PCB=null;
+async function pcLib(src,test){if(test())return;await new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('A reading tool did not load. Check the internet connection.'));document.head.appendChild(s);});}
+async function pcReadText(file){if(file.type==='application/pdf'){await pcLib('https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js',()=>window.pdfjsLib);pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+    const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;let t='';for(let p=1;p<=Math.min(2,pdf.numPages);p++){const pg=await pdf.getPage(p);const tc=await pg.getTextContent();const rows={};tc.items.forEach(i=>{const y=Math.round(i.transform[5]/3);(rows[y]=rows[y]||[]).push(i);});t+=Object.keys(rows).sort((a,b)=>b-a).map(y=>rows[y].sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(' ')).join('\n')+'\n';
+      if(!t.trim()){const vp=pg.getViewport({scale:2.5});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;t+=await pcOcr(c);}}return t;}
+  return await pcOcr(file);}
+async function pcOcr(img){await pcLib('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js',()=>window.Tesseract);const w=await Tesseract.createWorker('eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5',langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1/4.0.0_best_int'});try{const {data}=await w.recognize(img);return data.text||'';}finally{try{await w.terminate();}catch(e){}}}
+function pcParse(T){T=String(T||'').replace(/(\d)\s(?=\d{3}[.,]\d{2}\b)/g,'$1,').replace(/\b(\d{1,3}(?:[.,]\d{3})+)[.,](\d{2})\b/g,(m,a,b)=>a.replace(/[.,]/g,',')+'.'+b);const L=T.split('\n');const AM=/\d{1,3}(?:,\d{3})*\.\d{2}(?!\d)/g,c=x=>Math.round(parseFloat(x.replace(/,/g,''))*100);const o={};
+  const pick=rx=>{for(const l of L){if(rx.test(l)){const n=l.match(AM);if(n)return c(n[n.length-1]);}}return null;};
+  o.amt=pick(/grand\s*total|total\s*(amount\s*)?incl|net\s*amount|total\s*amt|amount\s*payable|total\s*due|net\s*total/i);if(o.amt==null)o.amt=pick(/^\s*total\b|\btotal\s*(aed|dhs?)?\s*[:\-]?\s*[\d]/i);
+  o.vat=pick(/\bvat\b|\btax\b/i);if(o.vat!=null&&o.amt!=null&&o.vat>=o.amt)o.vat=null;
+  const t=T.match(/\b(1\d{14})\b/g);if(t){const s=t.find(x=>x!=='100049753500003');if(s)o.trn=s;}
+  const MN={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};let m=T.match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})\b/);
+  if(m){const y=m[3].length===2?'20'+m[3]:m[3];if(+m[2]<=12&&+m[1]<=31)o.date=y+'-'+String(m[2]).padStart(2,'0')+'-'+String(m[1]).padStart(2,'0');}
+  else if((m=T.match(/\b(\d{1,2})[\s\-]([A-Za-z]{3})[A-Za-z]*[\s\-,]+(\d{4})\b/))&&MN[m[2].toLowerCase()])o.date=m[3]+'-'+String(MN[m[2].toLowerCase()]).padStart(2,'0')+'-'+String(m[1]).padStart(2,'0');
+  return o;}
+window.pcBillOpen=function(k){const r=PCS.own[k];if(!r)return;PCB={k,r,file:null,read:'typed'};let m=document.getElementById('pcBillModal');if(!m){m=document.createElement('div');m.id='pcBillModal';m.className='modal-overlay';document.body.appendChild(m);}
+  m.innerHTML='<div class="modal" style="max-width:560px"><div class="modal-header"><h3>⬆ Upload a bill · '+(r.kind==='adv'?'advance':'claim')+' AED '+pcF(r.amt)+'</h3><button class="modal-close" onclick="document.getElementById(\'pcBillModal\').classList.remove(\'open\')">✕</button></div>'+
+   '<p style="font-size:12.5px;color:#666">Photo or PDF of the receipt. The portal tries to read the amount, date and TRN; check them, or type them if it cannot read the bill. Handwritten bills: type the figures yourself.</p>'+
+   '<input type="file" id="pcbF" accept="image/*,application/pdf" capture="environment"><div id="pcbRead" style="font-size:12.5px;margin:6px 0"></div>'+
+   '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label style="font-size:12px;font-weight:600">Bill date</label><input id="pcbD" type="date"></div><div><label style="font-size:12px;font-weight:600">Amount incl. VAT (AED)</label><input id="pcbA" inputmode="decimal"></div>'+
+   '<div><label style="font-size:12px;font-weight:600">VAT (AED, if shown)</label><input id="pcbV" inputmode="decimal"></div><div><label style="font-size:12px;font-weight:600">Shop TRN (if shown)</label><input id="pcbT" inputmode="numeric" maxlength="15"></div></div>'+
+   '<label style="font-size:12px;font-weight:600;display:block;margin-top:6px">Shop and what was bought</label><input id="pcbI" placeholder="e.g. Al Quoz hardware · fixings and sealant">'+
+   '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px"><div><label style="font-size:12px;font-weight:600">Project</label><input id="pcbP" value="'+esc(r.proj)+'"></div><div><label style="font-size:12px;font-weight:600">Department</label><input id="pcbDe" value="'+esc(r.dept)+'"></div></div>'+
+   '<div style="margin-top:10px"><button class="btn btn-primary" id="pcbGo" onclick="pcBillSave()">Save bill</button> <span id="pcbMsg" style="font-size:12.5px"></span></div></div>';
+  m.classList.add('open');document.getElementById('pcbF').onchange=pcBillRead;};
+async function pcBillRead(){const f=document.getElementById('pcbF').files[0];const box=document.getElementById('pcbRead');if(!f)return;PCB.file=f;PCB.read='typed';
+  if(!/^image\//.test(f.type)&&f.type!=='application/pdf'){box.innerHTML='<span style="color:#c0392b">Please choose a photo or a PDF.</span>';PCB.file=null;return}
+  box.innerHTML='⏳ Reading the bill … (the first time can take up to a minute)';
+  try{const o=pcParse(await pcReadText(f));const set1=(id,v)=>{const e=document.getElementById(id);if(e&&v!=null&&v!=='')e.value=v;};
+    set1('pcbA',o.amt!=null?pcF(o.amt):null);set1('pcbV',o.vat!=null?pcF(o.vat):null);set1('pcbT',o.trn);set1('pcbD',o.date);
+    if(o.amt!=null){PCB.read='auto';box.innerHTML='<div style="background:#e6f4ea;color:#1e7e45;border-radius:8px;padding:8px 10px">✓ Read from the bill: amount AED '+pcF(o.amt)+(o.date?', date '+o.date:'')+(o.trn?', TRN '+o.trn:'')+'. Please check them against the bill.</div>';}
+    else box.innerHTML='<div style="background:#fff4d6;color:#8a5a00;border-radius:8px;padding:8px 10px">⚠ The portal could not read this bill (handwritten, faint or unclear photo). This is not a fault: please type the amount, date and shop yourself. The photo is still saved for Accounts.</div>';}
+  catch(e){box.innerHTML='<div style="background:#fff4d6;color:#8a5a00;border-radius:8px;padding:8px 10px">⚠ The portal could not read this bill ('+esc(e.message||e)+'). Please type the amount, date and shop yourself. The photo is still saved.</div>';}}
+async function pcBlob(f){if(/^image\//.test(f.type)){const url=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result));r.onerror=()=>no(new Error('The photo could not be read.'));r.readAsDataURL(f);});const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('This photo cannot be opened.'));i.src=url;});
+    const sc=Math.min(1,1800/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*sc);c.height=Math.round(im.naturalHeight*sc);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return await new Promise(ok=>c.toBlob(ok,'image/jpeg',0.85));}return f;}
+window.pcBillSave=async function(){const msg=document.getElementById('pcbMsg');const say=(t,ok)=>{msg.textContent=t;msg.style.color=ok?'#1D6B4F':'#c0392b';};const me=(DB.employees||{})[currentEmpKey]||{};
+  const g=id=>document.getElementById(id).value.trim();const amt=pcC(g('pcbA')),vat=pcC(g('pcbV')),date=g('pcbD'),item=g('pcbI'),trn=g('pcbT').replace(/\D/g,''),proj=g('pcbP'),dept=g('pcbDe');
+  if(!PCB||!PCB.file)return say('Choose the photo or PDF of the bill.');if(!(amt>0))return say('Type the amount.');if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return say('Choose the bill date.');if(item.length<2)return say('Type the shop and what was bought.');if(trn&&trn.length!==15)return say('The TRN has 15 digits (leave it empty if not shown).');if(vat!=null&&vat>=amt)return say('VAT must be less than the amount.');
+  if(PCB.r.kind==='claim'){const age=Math.floor((new Date(pcISO())-new Date(date))/86400000);if(age>10)return say('An urgent claim needs a bill from the last 10 days. This bill is '+age+' days old.');if(age<0)return say('The bill date is in the future.');}
+  if(!PCS.cfg.drive)return say('Saving bills is not switched on yet. Please tell Accounts.');
+  document.getElementById('pcbGo').disabled=true;say('⏳ Saving the bill …',true);
+  try{const b=await pcBlob(PCB.file);if(b.size>10*1024*1024)throw new Error('The file is bigger than 10 MB.');const buf=await b.arrayBuffer();const h=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buf))).map(x=>x.toString(16).padStart(2,'0')).join('');
+    const b64=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=()=>no(new Error('The file could not be read.'));r.readAsDataURL(b);});
+    const token=await auth.currentUser.getIdToken();let res;try{res=await fetch(PCS.cfg.drive,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({kind:'pcbill',key:PCB.k,name:String(PCB.file.name||'bill').slice(0,100),mime:b.type||'image/jpeg',month:date.slice(0,7),data:b64,token,by:adminName})});}catch(e){throw new Error('Google Drive could not be reached. Check the internet connection.');}
+    const j=await res.json().catch(()=>null);if(!j||!j.ok)throw new Error((j&&j.err)||'Google Drive did not accept the file.');
+    const rec={empKey:currentEmpKey,empName:me.name||adminName,reqKey:PCB.k,date,item:item.slice(0,200),proj:proj.slice(0,80)||PCB.r.proj,dept:dept.slice(0,80)||PCB.r.dept,amt,file:j.url,h,read:PCB.read,at:serverTimestamp()};if(vat!=null)rec.vat=vat;if(trn)rec.trn=trn;
+    await set(push(ref(db,'pc/bill')),rec);if(PCB.r.kind==='claim'&&PCB.r.status==='pending'&&!PCB.r.billFile){try{await set(ref(db,'pc/req/'+PCB.k+'/billFile'),j.url);}catch(e){console.warn('billFile',e);}}say('✓ Bill saved. Accounts will check it.',true);setTimeout(()=>{const m=document.getElementById('pcBillModal');if(m)m.classList.remove('open');},900);}
+  catch(err){say('Could not save: '+((err&&err.code)||err.message));document.getElementById('pcbGo').disabled=false;}};
+function pcStaffInit(empKey,optional){optional(query(ref(db,'pc/req'),orderByChild('empKey'),equalTo(empKey)),s=>{PCS.own=s.val()||{};renderPcStaff();});
+  optional(query(ref(db,'pc/req'),orderByChild('lmKey'),equalTo(empKey)),s=>{PCS.lm=s.val()||{};renderPcTeam();});
+  optional(query(ref(db,'pc/bill'),orderByChild('empKey'),equalTo(empKey)),s=>{PCS.bill=s.val()||{};renderPcStaff();});
+  optional(ref(db,'pc/cfg'),s=>{PCS.cfg=s.val()||{};renderPcStaff();});}
+
 // HR: list and record approved requests in the compensatory leave register (once)
 async function compReqRecord(){if(currentRole!=='admin')return;for(const [id,r] of Object.entries(DB.compRequests||{})){if(!r||r.status!=='Approved'||r.recordedKey)continue;const u=crUnit(r.unit);
   const ent={empKey:r.empKey,empName:r.empName,date:r.date,kind:r.kind==='taken'?'taken':'earned',unit:u[0],hours:u[2],category:'Staff request (approved by line manager)',note:(r.kind==='taken'?'Time off. ':'Worked extra. ')+'Reason: '+String(r.reason||'').slice(0,150)+(r.achieved?' | Achieved: '+String(r.achieved).slice(0,180):'')+' | Approved by '+(r.lmBy||r.lineManagerName||''),by:'Portal (approved request)',ts:Date.now()};ent.note=ent.note.slice(0,500);
