@@ -210,7 +210,9 @@ const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','De
 const fmtDate=d=>{const m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?(+m[3])+' '+MON[+m[2]-1]+' '+m[1]:String(d||'');};
 const addDays=(d,n)=>{const m=String(d).match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!m)return '';const x=new Date(+m[1],+m[2]-1,+m[3]);x.setDate(x.getDate()+n);return localISO(x);};
 const daysTo=d=>{const m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!m)return null;const t=new Date();t.setHours(0,0,0,0);return Math.round((new Date(+m[1],+m[2]-1,+m[3])-t)/86400000);};
-const toHR=()=>{try{if(window.opener&&!window.opener.closed){window.opener.focus();window.close();return}}catch(e){}location.href='./index.html'};$('toHR').onclick=toHR;
+// 29x: going to the HR Portal never closes or reloads this page, so work in progress is kept. Come back with this tab or "Open Accounts Payable" in the HR Portal.
+const toHR=()=>{try{if(window.opener&&!window.opener.closed){window.opener.focus();return}}catch(e){}window.open('./index.html','ckhr')};$('toHR').onclick=toHR;$('toHR').title='Opens the HR Portal in another tab. This page stays open with your work.';
+window.addEventListener('beforeunload',e=>{try{if(CUR&&!CUR.approved){e.preventDefault();e.returnValue='';}}catch(x){}});
 
 // ---------- who is signed in ----------
 let ME='',MYUID='',ROLE='';const CAN={pay:false,bank:false,set:false,write:false};
@@ -269,8 +271,9 @@ $('drop').ondragover=e=>{e.preventDefault();};
 $('drop').ondrop=e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)openPdf(f);};
 $('file').onchange=e=>{const f=e.target.files[0];if(f)openPdf(f);e.target.value='';};
 async function sha256(buf){if(!(window.crypto&&crypto.subtle)){const u=new Uint8Array(buf);let h1=2166136261>>>0,h2=0;for(let i=0;i<u.length;i++){h1=Math.imul(h1^u[i],16777619)>>>0;h2=(h2*31+u[i])>>>0;}return 'fnv'+h1.toString(16)+h2.toString(16)+u.length;}const h=await crypto.subtle.digest('SHA-256',buf);return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('');}
-function linesOf(items){const rows=[];items.filter(i=>i.str&&i.str.trim()).forEach(i=>{const y=i.transform[5],x=i.transform[4];let r=rows.find(r=>Math.abs(r.y-y)<3);if(!r){r={y,items:[]};rows.push(r);}r.items.push({x,s:i.str});});
-  rows.sort((a,b)=>b.y-a.y);return rows.map(r=>{r.items.sort((a,b)=>a.x-b.x);return{y:r.y,text:r.items.map(i=>i.s).join(' ').replace(/\s+/g,' ').trim(),items:r.items};});}
+function linesOf(items){const rows=[];items.filter(i=>i.str&&i.str.trim()).forEach(i=>{const y=i.transform[5],x=i.transform[4];let r=rows.find(r=>Math.abs(r.y-y)<3);if(!r){r={y,items:[]};rows.push(r);}r.items.push({x,s:i.str,w:+i.width||0,fs:Math.abs(i.transform[0])||Math.abs(i.transform[3])||10});});
+  // 29x: pieces of one word or number that the PDF stores separately ("26,950" + ".00") are joined without a space
+  rows.sort((a,b)=>b.y-a.y);return rows.map(r=>{r.items.sort((a,b)=>a.x-b.x);let t='';r.items.forEach((it,k)=>{if(k){const pv=r.items[k-1];const gap=it.x-(pv.x+pv.w);t+=(pv.w>0&&gap<Math.max(0.8,0.18*Math.min(pv.fs,it.fs))&&!/\s$/.test(pv.s)&&!/^\s/.test(it.s))?'':' ';}t+=it.s;});return{y:r.y,text:t.replace(/\s+/g,' ').trim(),items:r.items};});}
 async function openPdf(file){if(!CAN.pay&&ROLE!=='dev')return;
   $('busy').textContent='⏳ Reading '+file.name+' …';
   try{
@@ -288,6 +291,9 @@ async function openPdf(file){if(!CAN.pay&&ROLE!=='dev')return;
       for(let p=0;p<Math.min(3,pages.length);p++){if(pages[p].text.trim())continue;const t=await ocrPage(p,0,1);pages[p].text=t;pages[p].lines=t.split('\n').map(x=>({text:x.trim()})).filter(x=>x.text);if(score(t)>=6){best=p;break;}}
       CUR.pageIdx=CUR.invPage=best;}
     extract(pages[best]);
+    // 29x: totals not found: amounts may be on another page (digital) or faint on a scan (read again, stronger contrast)
+    if(CUR.amounts.net==null&&!scanned&&pages.length>1){const order=[best,...pages.map((_,i)=>i).filter(i=>i!==best)];const all={lines:order.flatMap(i=>pages[i].lines)};extract(all);if(CUR.amounts.net!=null)CUR.fields.multiPage=true;}
+    if(CUR.amounts.net==null&&scanned){$('busy').textContent='⏳ Totals not clear on the scan · reading the lower part again with stronger contrast …';try{const t2=await ocrPage(best,0.45,1,true);const extra=t2.split('\n').map(x=>({text:x.trim()})).filter(x=>x.text);extract({lines:pages[best].lines.concat(extra)});if(CUR.amounts.net!=null)CUR.fields.ocr2=true;}catch(e){console.warn(e);}}
     $('workGrid').style.display='grid';await showPage(best);
     $('busy').innerHTML='✓ '+esc(file.name)+' · '+pdf.numPages+' pages · invoice found on page '+(best+1)+(scanned?' (scan, read by OCR: check every field)':' (digital text, read exactly)')+'. Reading the letterhead and footer …';
     fillLetter();refreshChecks();
@@ -302,26 +308,34 @@ $('pPrev').onclick=()=>{if(CUR&&CUR.pageIdx>0)showPage(CUR.pageIdx-1);};$('pNext
 let _tess=null;
 async function tess(){if(_tess)return _tess;await new Promise((ok,no)=>{if(window.Tesseract)return ok();const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>no(new Error('OCR tool could not load'));document.head.appendChild(s);});
   _tess=await Tesseract.createWorker('eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5',langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1/4.0.0_best_int'});await _tess.setParameters({tessedit_pageseg_mode:'3'});return _tess;}
-async function ocrPage(idx,f0,f1){const c=await renderCanvas(idx,3);{const x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.height),a=d.data;for(let i=0;i<a.length;i+=4){const g=a[i+1];a[i]=a[i+2]=g;}x.putImageData(d,0,0);}const h=c.height,y0=Math.floor(h*f0),y1=Math.floor(h*f1);const cc=document.createElement('canvas');cc.width=c.width;cc.height=y1-y0;cc.getContext('2d').drawImage(c,0,y0,c.width,y1-y0,0,0,c.width,y1-y0);const w=await tess();const {data}=await w.recognize(cc);return data.text||'';}
+async function ocrPage(idx,f0,f1,enh){const c=await renderCanvas(idx,enh?4:3);{const x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.height),a=d.data;for(let i=0;i<a.length;i+=4){let g=a[i+1];if(enh){g=Math.min(a[i],a[i+1],a[i+2]);g=g<150?0:g>215?255:Math.round((g-150)*255/65);}a[i]=a[i+1]=a[i+2]=g;}x.putImageData(d,0,0);}const h=c.height,y0=Math.floor(h*f0),y1=Math.floor(h*f1);const cc=document.createElement('canvas');cc.width=c.width;cc.height=y1-y0;cc.getContext('2d').drawImage(c,0,y0,c.width,y1-y0,0,0,c.width,y1-y0);const w=await tess();const {data}=await w.recognize(cc);return data.text||'';}
 // ---------- extraction ----------
 function wordsToNum(s){const U={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fourty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90};
   let tot=0,cur=0,any=false;for(const t of s.toLowerCase().replace(/-/g,' ').split(/[\s,]+/)){if(!t||t==='and'||t==='only'||t==='uae'||t==='aed')continue;if(t in U){cur+=U[t];any=true;}else if(t==='hundred'){cur*=100;}else if(t==='thousand'){tot+=cur*1000;cur=0;}else if(t==='million'){tot+=cur*1e6;cur=0;}else return null;}return any?tot+cur:null;}
-const AMT_RX=/\d{1,3}(?:,\d{3})*\.\d{2}/g;
-const LBL=[['contract',/contract\s*value/i],['advReceived',/advance\s*received/i],['prevTotal',/total\s*previous\s*completion/i],['curTotal',/total\s*current\s*completion/i],['workTotal',/total\s*work\s*completion/i],
+const AMT_RX=/\d{1,3}(?:,\d{3})*\.\d{2}(?!\d)/g;
+const LBL=[['contract',/contract\s*(?:value|amount)/i],['advReceived',/advance\s*received/i],['prevTotal',/total\s*previous\s*completion/i],['curTotal',/total\s*current\s*completion/i],['workTotal',/total\s*work\s*completion/i],
  ['advDeduct',/adv[ae]nce\s*deduction|less\s*:?.*adv[ae]nce/i],['otherDeduct',/less\s*:?.*(deliver|material|payment\s*upon)/i],['retention',/retention/i],['dedTotal',/total\s*deductions/i],['beforeInterim',/before\s*interim/i],['interim',/interim\s*payment\s*received|previous\s*payments?\s*received/i],
- ['due',/receivable\s*amount\s*due|amount\s*due\b/i],['vat',/\bvat\b\s*@?\s*\d+(\.\d+)?\s*%|\bvat\s*total\b|\btotal\s*vat\b/i],['net',/net\s*total|grand\s*total|total\s*payable|total\s*incl|balance\s*due/i],['subTotal',/\bsub\s*-?\s*total\b/i],['total',/^total\s*amount\b/i]];
+ ['advPay',/^(?!\s*less\b)(?:.*?\d{1,3}(?:\.\d+)?\s*%\s*)?advance\s*payment(?!\s*(?:received|deduct|recover))/i],['balance',/balance\s*(?:to\s*pay|payable|on\s*delivery|before\s*delivery)/i],['due',/receivable\s*amount\s*due|amount\s*due\b/i],['vat',/\bvat\b\s*[-@:]?\s*\d+(\.\d+)?\s*%|\bvat\s*total\b|\btotal\s*vat\b|\bvat\s*amount\b|value\s*added\s*tax|\bvat\s*\.?\s*amt\b|^\s*vat\s*:?\s*(?:aed)?\s*$/i],['net',/net\s*total|grand\s*total|total\s*payable|total\s*incl|balance\s*due|amount\s*payable|invoice\s*total|total\s*(?:amount\s*)?with\s*vat|total\s*value\s*\(?incl|net\s*\.?\s*amt\b/i],['subTotal',/\bsub\s*-?\s*total\b/i],['total',/^total\s*amount\b/i]];
 // 29r: scans sometimes read 81,797.63 as 81.797.63, 81,797,63 or 81 797.63: put such figures back in the normal form before reading
 function fixNums(t){return String(t).replace(/(\d)\s(?=\d{3}[.,]\d{2}\b)/g,'$1,').replace(/\b(\d{1,3}(?:[.,]\d{3})+)[.,](\d{2})\b/g,(m,a,b)=>a.replace(/[.,]/g,',')+'.'+b);}
 function extract(page){
   page={...page,lines:page.lines.map(l=>({...l,text:fixNums(l.text)}))};
   const L=page.lines.map(l=>l.text),T=L.join('\n');const F={};
-  const trns=[...T.matchAll(/TRN\s*:?\s*(\d{15})/gi)].map(m=>m[1]);
+  // 29x: TRN also as VAT No. / VAT Reg. No. / Tax Registration No.; any 15-digit number starting 100 as a last resort
+  let trns=[...T.matchAll(/(?:\bTRN|\bTR\s*No|Tax\s*Reg(?:istration)?\.?\s*(?:No|Number|#)|VAT\s*(?:Reg(?:istration)?\.?\s*)?(?:No|Number|#|TRN))\.?(?:\s*No\.?)?\s*[:#.]?\s*(\d{15})\b/gi)].map(m=>m[1]);
+  if(!trns.some(t=>t!==SET.ourTrn))trns=trns.concat([...T.matchAll(/\b(100\d{12})\b/g)].map(m=>m[1]));
+  if(T.includes(SET.ourTrn||'~'))trns.push(SET.ourTrn);
   F.trn=trns.find(t=>t!==SET.ourTrn)||'';F.custTrn=trns.find(t=>t===SET.ourTrn)||'';
-  const inv=T.match(/Invoice\s*(?:No|Number|#)\.?\s*:?\s*([A-Z0-9][A-Z0-9\/\-]{2,})/i)||T.match(/\bINVOICE\s*:?\s*([A-Z]{1,5}[-\/][A-Z0-9\/\-]*\d[A-Z0-9\/\-]*)/i)||T.match(/\b((?:PA|INV|PI)[-\/]\d[\d\-\/]{3,})\b/);F.inv=inv?inv[1]:'';
+  const NO='\\s*(?:No\\b|Number\\b|#|Ref\\b)\\.?\\s*[:#]?\\s*([A-Z0-9][A-Z0-9\\/\\-]*\\d[A-Z0-9\\/\\-]*)';
+  const INVR=[[new RegExp('Invoice'+NO,'i'),''],[/\bINVOICE\s*:?\s*([A-Z]{1,5}[-\/][A-Z0-9\/\-]*\d[A-Z0-9\/\-]*)/i,''],[/\b((?:PA|INV|PI)[-\/]\d[\d\-\/]{3,})\b/,''],
+    [new RegExp('(?:Pro\\s*-?forma(?:\\s*Invoice)?|PRF|P\\.?\\s?I\\.?)'+NO,'i'),'proforma no.'],[new RegExp('Quot(?:ation|e)'+NO,'i'),'quotation no.'],[new RegExp('Sales\\s*Order'+NO,'i'),'sales order no.'],[new RegExp('(?:Document|Doc|Bill)'+NO,'i'),'document no.'],[/\b((?:PI|PA|INV|QTN|QT|PRF|TI|SI)-[A-Z0-9\-]*\d{3,})\b/,'document no.'],[/\bS\.\s*No\.?\s*:?\s*(\d{3,})\b/,'serial no.']];
+  F.inv='';F.invLbl='';for(const [rx,lb] of INVR){const m=T.match(rx);if(m){F.inv=m[1];F.invLbl=lb;break;}}
+  {const lp=T.match(/\b([A-Z]{2,4}-LPO-\s?\d{3,})/i)||T.match(/\bL\.?P\.?O\.?\s*(?:No|Number|#)\.?\s*[:#]?\s*([A-Z0-9][A-Z0-9\/\-]*\d[A-Z0-9\/\-]*)/i);F.lpo=lp?lp[1].replace(/\s/g,''):'';}
+  F.isProforma=/\bpro\s*-?forma\b/i.test(T);F.inclVat=/incl(?:\.|uding|usive)?\s*(?:of\s*)?vat|vat\s*inclusive/i.test(T);
   F.isPA=/payment\s*application/i.test(T)&&!/tax\s*invoice\b(?!\s*including)/i.test(T.replace(/will\s+issue\s+a\s+tax\s+invoice/ig,''));
-  const DRX='([A-Za-z]{3,9}\\s+\\d{1,2},?\\s+\\d{4}|\\d{1,2}[\\/\\-.]\\d{1,2}[\\/\\-.]\\d{2,4}|\\d{1,2}(?:st|nd|rd|th)?\\s+[A-Za-z]{3,9},?\\s+\\d{4})';
-  const dt=T.match(new RegExp('Invoice\\s*Date\\s*:?\\s*'+DRX,'i'))||T.match(new RegExp('(?<!DUE\\s)\\bDATE\\s*:?\\s*'+DRX,'i'))||T.match(/\b((?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+\d{4})/i);
-  F.invDate=dt?dt[1]:'';F.dateNote='';
+  const DRX='(\\d{1,2}-[A-Za-z]{3,9}-\\d{2,4}|[A-Za-z]{3,9}\\s+\\d{1,2},?\\s+\\d{4}|\\d{1,2}[\\/\\-.]\\d{1,2}[\\/\\-.]\\d{2,4}|\\d{1,2}(?:st|nd|rd|th)?\\s+[A-Za-z]{3,9},?\\s+\\d{4})';
+  const dt=T.match(new RegExp('(?:Invoice|Pro\\s*-?forma|Quotation|Document)\\s*Date\\s*:?\\s*'+DRX,'i'))||T.match(new RegExp('(?<!DUE\\s)\\bDATE\\s*:?\\s*'+DRX,'i'))||T.match(/\b((?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+\d{4})/i);
+  F.invDate=dt?dt[1].replace(/^(\d{1,2})-([A-Za-z]{3,9})-(\d{2,4})$/,'$1 $2 $3'):'';F.dateNote='';
   {const m=F.invDate.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);if(m){const a=+m[1],b=+m[2],MN=['January','February','March','April','May','June','July','August','September','October','November','December'];const y=m[3].length===2?'20'+m[3]:m[3];
     if(b>12&&a<=12){F.dateNote='The date is written month first ('+F.invDate+'). Read as '+b+' '+MN[a-1]+' '+y+'.';F.invDate=b+' '+MN[a-1]+' '+y;}
     else if(a>12&&b<=12){F.invDate=a+' '+MN[b-1]+' '+y;}
@@ -332,20 +346,44 @@ function extract(page){
   const ct=T.match(/Contact\s*Name\s*:?\s*([^\n]+?)(?:\s+Work\s*:|\n|$)/i);F.contact=ct?ct[1].trim():'';
   const wk=T.match(/Work\s*:\s*([A-Z][A-Z &\/-]+)/i);F.work=wk?wk[1].trim():'';
   const w=T.replace(/\n/g,' ').match(/(?:Amount\s*in\s*words|WORDS)\s*:?\s*\**\s*([A-Za-z ,\-]+?)(?:\s+and\s+(\d{1,2})\s*\/\s*100|\s+and\s+([A-Za-z \-]+?)\s+fils)?\s+(?:Dirhams?|AED)/i);
-  F.words=null;if(w){const n=wordsToNum(w[1]);if(n!=null)F.words=n*100+(w[2]?+w[2]:w[3]?(wordsToNum(w[3])||0):0);}
+  const w2=!w&&T.replace(/\n/g,' ').match(/(?:Amount\s*in\s*words\s*:?\s*)?(?:UAE\s*)?Dirhams?\s+([A-Za-z ,\-]+?)(?:\s+and\s+([A-Za-z \-]+?)\s+fils)?\s+only/i);
+  F.words=null;if(w2){const n=wordsToNum(w2[1]);if(n!=null)F.words=n*100+(w2[2]?(wordsToNum(w2[2])||0):0);}
+  if(w){const n=wordsToNum(w[1]);if(n!=null)F.words=n*100+(w[2]?+w[2]:w[3]?(wordsToNum(w[3])||0):0);}
   const ib=T.replace(/[ \t]/g,'').match(/IBAN(?:NO|No|Number)?\.?:?(AE\d{21})/i);F.invIban=ib?ib[1]:'';
   const A={};let vatRate=null;
-  const miss={};page.lines.forEach(l=>{const t=l.text;const nums=t.match(AMT_RX);if(!nums){if(/^\s*less\b/i.test(t)&&!/previous\s*certified/i.test(t))for(const [k,rx] of LBL){if(rx.test(t)){miss[k]=t.trim();break;}}return;}const lab=t.replace(AMT_RX,'').trim();
+  const miss={},vatC=[];page.lines.forEach(l=>{const t=l.text;const nums=t.match(AMT_RX);if(nums&&/\bvat\b/i.test(t))nums.forEach(n=>vatC.push(toC(n)));if(!nums){if(/^\s*less\b/i.test(t)&&!/previous\s*certified/i.test(t))for(const [k,rx] of LBL){if(rx.test(t)){miss[k]=t.trim();break;}}return;}const lab=t.replace(AMT_RX,'').trim();
     for(const [k,rx] of LBL){if(rx.test(lab)){if(A[k]==null){A[k]=toC(nums[nums.length-1]);if(k==='vat'){const m=lab.match(/(\d+(?:\.\d+)?)\s*%/);vatRate=m?parseFloat(m[1]):null;if(nums.length>1&&vatRate){const c=nums.map(toC);let pick=null;c.forEach(v=>c.forEach(b=>{if(v!==b&&Math.abs(Math.round(b*vatRate/100)-v)<=1)pick=v;}));A[k]=pick!=null?pick:c[0];}}}break;}}});
+  page.lines.forEach(l=>{const nums=l.text.match(AMT_RX);if(!nums)return;const lab=l.text.replace(AMT_RX,'').trim();if(A.plainTotal==null&&/^(?:grand\s*)?total\s*(?:aed|amount|value)?\s*[:\-]?\s*(?:aed)?\s*$/i.test(lab))A.plainTotal=toC(nums[nums.length-1]);});
   Object.keys(miss).forEach(k=>{if(A[k]!=null)delete miss[k];});F.miss=miss;
   if(A.total!=null&&A.subTotal!=null&&A.total===A.subTotal&&A.due!=null)delete A.total;
   if(A.vat!=null&&vatRate==null){const r=T.match(/vat\s*@?\s*(\d+(?:\.\d+)?)\s*%|(\d+(?:\.\d+)?)\s*%\s*vat/i);if(r)vatRate=parseFloat(r[1]||r[2]);}
   const base0=A.total!=null?A.total:A.due!=null?A.due:A.subTotal;
   if(A.net==null&&base0!=null&&A.vat!=null){const all=(T.match(AMT_RX)||[]).map(toC);const want=base0+A.vat;if(all.some(v=>Math.abs(v-want)<=1))A.net=want;}
+  // 29x: strong "net" labels win over a weaker grand total read earlier
+  page.lines.forEach(l=>{const nums=l.text.match(AMT_RX);if(!nums)return;const lab=l.text.replace(AMT_RX,'').trim();if(/net\s*amount\s*(?:due|payable)|total\s*(?:amount|amt)\.?\s*incl|total\s*incl(?:uding|\.)?\s*(?:of\s*)?vat|total\s*amount\s*including\s*vat/i.test(lab)){const v=toC(nums[nums.length-1]);if(A.net!=null&&A.net!==v&&A.total==null&&A.due==null)A.total=A.net;A.net=v;if(A.due!=null&&A.due===v)delete A.due;}});
+  // 29x: prices include VAT (no VAT line): the plain "Total" is the total incl. VAT
+  if(A.plainTotal!=null){if(A.vat==null&&F.inclVat&&A.gross==null)A.gross=A.plainTotal;else if(A.net==null&&A.vat!=null){const all=(T.match(AMT_RX)||[]).map(toC);if(all.some(v=>Math.abs(v+A.vat-A.plainTotal)<=1)){A.net=A.plainTotal;if(A.total==null&&A.subTotal==null&&A.due==null){const b=all.find(v=>Math.abs(v+A.vat-A.plainTotal)<=1);A.total=b;}}}else if(A.total==null&&A.subTotal==null&&A.net==null&&A.vat==null)A.gross=A.plainTotal;}
+  delete A.plainTotal;
+  // 29x: an advance payment asked for on a proforma / quotation is the amount paid now
+  // 29x: VAT read does not fit the net payable: take the VAT figure that does
+  if(A.net!=null&&A.vat!=null){const all=(T.match(AMT_RX)||[]).map(toC);const fits=v=>all.some(a=>Math.abs(a+v-A.net)<=1);if(!fits(A.vat)){const alt=vatC.find(v=>v!==A.vat&&fits(v));if(alt!=null){A.vat=alt;vatRate=null;}}}
+  // a figure on the page equal to net + VAT means the "net" read was before VAT
+  if(A.net!=null&&A.vat!=null){const all=(T.match(AMT_RX)||[]).map(toC);const x=all.find(v=>Math.abs(v-(A.net+A.vat))<=1&&v>A.net);if(x!=null&&!all.some(v=>Math.abs(v-(x+A.vat))<=1)){if(A.total==null&&A.due==null)A.total=A.net;A.net=x;}}
+  if(A.advPay!=null){
+    if(A.net!=null&&A.vat!=null&&Math.abs(A.advPay+A.vat-A.net)<=1){F.advInv=true;} // invoice for the advance: net already includes VAT
+    else{if(A.net!=null&&A.net!==A.advPay&&A.gross==null)A.gross=A.net;A.net=A.advPay;F.advNet=true;}}
+  else if(A.net==null&&A.gross!=null){A.net=A.gross;F.grossNet=true;}
   if(A.net==null&&F.isPA&&A.vat==null&&A.due!=null){A.net=A.due;F.paNet=true;}
   // 29r: no total line read: use the table figures where amount + VAT = gross (VAT 4.5 to 5.5%); the largest such gross, to be checked by hand
-  if(A.net==null){let best=null;page.lines.forEach(l=>{const c=(l.text.match(AMT_RX)||[]).map(toC);for(let i=0;i<c.length;i++)for(let j=0;j<c.length;j++)for(let k=0;k<c.length;k++){if(i===j||j===k||i===k)continue;const a=c[i],v=c[j],g=c[k];if(a>0&&Math.abs(a+v-g)<=2&&v>=a*0.045&&v<=a*0.055&&(!best||g>best.g))best={a,v,g};}});
+  if(A.net==null){let best=null;const rowsT=[];page.lines.forEach(l=>{const c=(l.text.match(AMT_RX)||[]).map(toC);let rb=null;for(let i=0;i<c.length;i++)for(let j=0;j<c.length;j++)for(let k=0;k<c.length;k++){if(i===j||j===k||i===k)continue;const a=c[i],v=c[j],g=c[k];if(a>0&&Math.abs(a+v-g)<=2&&v>=a*0.045&&v<=a*0.055&&(!rb||g>rb.g))rb={a,v,g};}if(rb)rowsT.push(rb);});
+    // one row: use it; several item rows: only when their sum is printed on the page (otherwise the total must be typed)
+    if(rowsT.length===1){const mx=Math.max(...(T.match(AMT_RX)||[]).map(toC));if(rowsT[0].g>=mx-0.01)best=rowsT[0];else best={none:true};}else if(rowsT.length>1){const sg=Math.round(rowsT.reduce((t,r)=>t+r.g,0)*100)/100;const allN=(T.match(AMT_RX)||[]).map(toC);if(allN.some(x=>Math.abs(x-sg)<=1))best={a:Math.round(rowsT.reduce((t,r)=>t+r.a,0)*100)/100,v:Math.round(rowsT.reduce((t,r)=>t+r.v,0)*100)/100,g:sg};else best={none:true};}
+    let noPage=false;if(best&&best.none){best=null;noPage=true;}
+    if(!best&&!noPage){const c=[...new Set((T.match(AMT_RX)||[]).map(toC))].filter(v=>v>0);for(const g of c)for(const a of c){if(a>=g)continue;const v=Math.round((g-a)*100)/100;if(v>=a*0.045&&v<=a*0.055&&c.some(x=>Math.abs(x-v)<=1)&&(!best||g>best.g))best={a,v,g};}if(best&&best.g<Math.max(...c)-1){const alone=page.lines.some(l=>{const n=(l.text.match(AMT_RX)||[]).map(toC);return n.length===1&&Math.abs(n[0]-best.g)<=1;});if(!alone)best=null;}}
     if(best){A.net=best.g;if(A.vat==null)A.vat=best.v;if(A.total==null&&A.due==null)A.total=best.a;if(vatRate==null)vatRate=Math.round(best.v/best.a*1000)/10;F.netFromTable=true;}}
+  // 29x: net found but no VAT line read: take VAT from table figures where amount + VAT = the net payable
+  if(A.vat==null&&A.net!=null&&!F.inclVat&&!F.advNet){let hit=null;page.lines.forEach(l=>{const c=(l.text.match(AMT_RX)||[]).map(toC);for(let i=0;i<c.length;i++)for(let j=0;j<c.length;j++){if(i===j)continue;const a=c[i],v=c[j];if(a>0&&Math.abs(a+v-A.net)<=1&&v>=a*0.045&&v<=a*0.055)hit={a,v};}});
+    if(hit){A.vat=hit.v;if(A.total==null&&A.due==null&&A.subTotal==null)A.total=hit.a;if(vatRate==null)vatRate=Math.round(hit.v/hit.a*1000)/10;F.vatFromTable=true;}}
   F.vatRate=vatRate;CUR.fields=F;CUR.amounts=A;CUR.netRead=A.net!=null;CUR.netTyped=false;
   ['trn','inv','invDate','proj','code','contact','work'].forEach(k=>$('f_'+k).value=F[k]||'');
   matchSupplier();renderAmounts();
@@ -354,7 +392,7 @@ function extract(page){
 function matchSupplier(){const t=($('f_trn').value||'').trim();let s=t?SUP.find(x=>x.trn===t&&!x.off):null;CUR.fields.byName=false;
   if(!s&&!t){const T=(CUR.pages[CUR.invPage].text||'').toUpperCase().replace(/[^A-Z ]/g,' ').replace(/\s+/g,' ');s=SUP.find(x=>{if(x.off)return false;const w=x.name.toUpperCase().replace(/[^A-Z ]/g,' ').split(/\s+/).filter(z=>z.length>3&&!/^(LLC|BUILDING|CONTRACTING|GENERAL|TRADING)$/.test(z));return w.length>=2&&w.slice(0,2).every(z=>T.includes(' '+z+' '));});if(s)CUR.fields.byName=true;}
   CUR.sup=s||null;$('f_sup').value=s?s.name:(t?'NOT FOUND in master':'');}
-const AMT_LABELS=[['contract','Contract value'],['advReceived','Advance received'],['prevTotal','Previous completion'],['curTotal','Current completion'],['workTotal','Total work completion'],['subTotal','Sub total'],['advDeduct','Advance deduction'],['otherDeduct','Other deductions'],['retention','Retention'],['dedTotal','Total deductions'],['beforeInterim','Before interim payment'],['interim','Interim payment received'],['due','Amount due (excl. VAT)'],['total','Total amount (excl. VAT)'],['vat','VAT'],['net','Net payable (incl. VAT)']];
+const AMT_LABELS=[['contract','Contract value'],['advReceived','Advance received'],['prevTotal','Previous completion'],['curTotal','Current completion'],['workTotal','Total work completion'],['subTotal','Sub total'],['advDeduct','Advance deduction'],['otherDeduct','Other deductions'],['retention','Retention'],['dedTotal','Total deductions'],['beforeInterim','Before interim payment'],['interim','Interim payment received'],['due','Amount due (excl. VAT)'],['total','Total amount (excl. VAT)'],['vat','VAT'],['gross','Total incl. VAT (document total)'],['advPay','Advance payment asked (incl. VAT)'],['balance','Balance to pay later'],['net','Net payable (incl. VAT)']];
 function renderAmounts(){const A=CUR.amounts;$('amtTbl').innerHTML='<tr><th>Amount</th><th>AED</th></tr>'+AMT_LABELS.filter(([k])=>A[k]!=null||['due','total','vat','net'].includes(k)||(CUR.fields.miss&&k in CUR.fields.miss)).map(([k,l])=>'<tr><td>'+l+(k==='vat'&&CUR.fields.vatRate!=null?' @ '+CUR.fields.vatRate+'%':'')+(k==='net'?' <b>← used for the letter</b>':'')+'</td><td><input data-a="'+k+'" value="'+(A[k]!=null?fmtC(A[k]):'')+'" style="width:130px;text-align:right"></td></tr>').join('');
   $('amtTbl').querySelectorAll('input').forEach(i=>i.oninput=()=>{CUR.amounts[i.dataset.a]=toC(i.value);if(i.dataset.a==='net'&&!CUR.netRead){CUR.netTyped=true;delete $('l_amt').dataset.manual;}fillLetter(true);refreshChecks();});}
 // ---------- letter ----------
@@ -364,7 +402,7 @@ function fillLetter(keepManual){if(!CUR)return;const F=CUR.fields;
   if(!CUR.approved)$('l_ref').value=nextRef()+'  (given on approval)';
   if(!keepManual||!$('l_amt').dataset.manual)$('l_amt').value=CUR.amounts.net!=null?fmtC(CUR.amounts.net):'';
   if(!$('l_tenor').value)$('l_tenor').value=SET.tenor;if(!$('l_fts').value)$('l_fts').value=SET.fts;
-  if(!$('l_purpose').dataset.manual)$('l_purpose').value=(F.inv?'PAYMENT AGAINST '+(F.isPA?'PAYMENT APPLICATION ':'INV. ')+F.inv:'')+(F.code?' – '+F.code:'');}
+  if(!$('l_purpose').dataset.manual)$('l_purpose').value=(F.inv?(F.advNet?'ADVANCE ':'')+'PAYMENT AGAINST '+(F.isPA?'PAYMENT APPLICATION ':F.isProforma?'PROFORMA ':'INV. ')+F.inv:'')+(F.code?' – '+F.code:'');}
 $('l_amt').oninput=()=>{$('l_amt').dataset.manual=1;
   // 29q: when the invoice total could not be read, the amount typed here is the net payable
   if(CUR&&!CUR.netRead){CUR.amounts.net=toC($('l_amt').value);CUR.netTyped=CUR.amounts.net!=null;const ni=$('amtTbl').querySelector('input[data-a=net]');if(ni)ni.value=CUR.amounts.net!=null?fmtC(CUR.amounts.net):'';}
@@ -396,6 +434,17 @@ function checks(){const R=[];if(!CUR)return R;const A=CUR.amounts,F=CUR.fields,S
   ['inv','invDate'].forEach(k=>{if(!F[k])add('red',k,(k==='inv'?'Invoice number':'Invoice date')+' not found. Please type it.');});
   if(!F.code)add('amber','code','Project code not recognised. Please type it (e.g. J36).');
   if(F.dateNote)add('amber','dnote',F.dateNote);
+  if(F.invLbl)add('amber','invlbl','No invoice number on the document: the '+F.invLbl+' ('+F.inv+') is used. Check it is the right reference.');
+  if(F.isProforma)add('amber','proforma','This is a proforma, not a tax invoice. Keep the tax invoice for the file when it comes.');
+  if(F.advInv)add('amber','advinv','This invoice is for an advance payment (AED '+fmtC(A.advPay)+' + VAT). Check the advance percentage against the LPO.');
+  if(F.multiPage)add('amber','multipage','The totals were read from another page of the PDF. Check them.');
+  if(F.ocr2)add('amber','ocr2','The totals were faint on the scan and read a second time. Check every figure.');
+  if(F.lpo)add('green','lpo','Our LPO number on the document: '+F.lpo+'.');
+  if(F.advNet){const tot=A.gross;add('amber','adv','Advance payment: the letter amount is the advance asked, AED '+fmtC(A.advPay)+(tot!=null?' of the total AED '+fmtC(tot):'')+'. Check this is what we pay now.');
+    if(tot!=null&&A.balance!=null)add(Math.abs(A.advPay+A.balance-tot)<=1?'green':'red','advsum',(Math.abs(A.advPay+A.balance-tot)<=1?'':'Does not add up: ')+'Advance '+fmtC(A.advPay)+' + balance '+fmtC(A.balance)+' = total '+fmtC(tot));}
+  if(A.gross!=null&&A.vat==null&&F.inclVat)add('amber','inclvat','Prices include VAT; the VAT amount is not shown separately on this document.');
+  if(F.vatFromTable)add('amber','vattable','VAT taken from the table figures (AED '+fmtC(A.vat)+'). Check it against the invoice.');
+  if(F.grossNet&&!CUR.netTyped)add('amber','grossnet','Net payable taken from the document total (incl. VAT) AED '+fmtC(A.net)+'. Check it.');
   if(F.isPA)add('amber','pa','This is a payment application, not a tax invoice'+(A.vat==null?'. No VAT shown':'')+'. Confirm the amount before approving.');
   if(F.words!=null){const tgt=A.net!=null?A.net:A.due;if(tgt!=null)add(Math.abs(F.words-tgt)<=1?'green':'red','words',Math.abs(F.words-tgt)<=1?'Amount in words matches '+fmtC(tgt)+'.':'Amount in words ('+fmtC(F.words)+') does not match the figure read ('+fmtC(tgt)+'). Check the number.');}
   if(F.byName)add('amber','byname','No supplier TRN on the document. Supplier matched by name only: '+S.name+'. Check it is the right company.');
