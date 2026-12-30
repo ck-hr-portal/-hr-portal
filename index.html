@@ -4463,7 +4463,8 @@ window.renderHRReviewQueue=function(){
     // 28r: grouped by employee (each person's requests together, in date order) or newest first; search by name / type
     const lhQ=String((document.getElementById('lhSearch')||{}).value||'').trim().toLowerCase(),lhMode=(document.getElementById('lhSort')||{}).value||'emp';
     const lhComp=Object.entries(DB.compRequests||{}).map(([k,c])=>['comp_'+k,Object.assign({},c,{_comp:true,leaveType:'Compensatory · '+(c.kind==='taken'?'time off':'worked extra'),startDate:c.date,endDate:c.date})]);
-    let all=Object.entries(DB.leaveRequests||{}).concat(lhComp).filter(([k,r])=>r&&(!lhQ||String(r.empName||'').toLowerCase().includes(lhQ)||String(r.leaveType||'').toLowerCase().includes(lhQ)));
+    const lhReg=regManual().map(([k,l])=>['reg_'+k,regAsReq(k,l)]).filter(([k,r])=>lhQ||regHandoverApplies(r)); // 29v: typed in the Leave Register: shown when searching, or when the handover is tracked
+    let all=Object.entries(DB.leaveRequests||{}).concat(lhComp).concat(lhReg).filter(([k,r])=>r&&(!lhQ||String(r.empName||'').toLowerCase().includes(lhQ)||String(r.leaveType||'').toLowerCase().includes(lhQ)));
     if(lhMode==='emp')all.sort((a,b)=>String(a[1].empName||'').localeCompare(String(b[1].empName||''))||String(a[1].startDate||'').localeCompare(String(b[1].startDate||''))||(a[1].submittedAt||0)-(b[1].submittedAt||0));
     else all.sort((a,b)=>(b[1].submittedAt||0)-(a[1].submittedAt||0));
     all=all.slice(0,lhQ?500:300);
@@ -4474,6 +4475,13 @@ window.renderHRReviewQueue=function(){
       const st=describeLeaveStage(r);
       if(r._comp){const cst=r.status==='Pending'?{l:'Manager Approval'+(r.lineManagerName?' — '+r.lineManagerName:''),c:'badge-pending'}:r.status==='Rejected'?{l:'Rejected & Closed',c:'badge-rejected'}:{l:'Approved'+(r.recordedKey?' & Recorded':''),c:'badge-approved'};
         return grp+`<tr style="background:#fbf7fd;"><td>${lhMode==='emp'?'<span style="color:#999;font-size:11px;">'+lhNo+'.</span> ':''}${esc(r.empName||'')}</td><td><span class="lt-comp" style="font-size:11px;">${esc(r.leaveType)}</span><div style="font-size:11px;color:#6c3483;">${esc(crUnit(r.unit)[1])}</div></td><td>${fmt(r.date)}</td><td><span class="badge ${cst.c}">${esc(cst.l)}</span></td><td style="font-size:11px;">${esc(r.reason||'—')}</td><td style="font-size:11px;">${esc(r.lmComment||'—')}</td><td style="font-size:11px;">—</td><td style="font-size:11px;color:#888;">see Compensatory Leave</td></tr>`;}
+      if(r._reg){const rk=r._regKey,ho=regHandoverApplies(r);const st2=ho?st:(r.status==='Approved'?{label:'Approved',cls:'badge-approved'}:{label:r.status||'—',cls:r.status==='Cancelled'?'badge-inactive':'badge-pending'});
+        return grp+`<tr style="background:#fafbfc;"><td>${lhMode==='emp'?'<span style="color:#999;font-size:11px;">'+lhNo+'.</span> ':''}${esc(r.empName)}</td><td>${esc(r.leaveType)}<div><span style="font-size:10.5px;color:#666;background:#eef0f3;border-radius:4px;padding:1px 6px;">Entered by HR (Leave Register)</span></div></td><td>${fmt(r.startDate)} – ${fmt(r.endDate)}<div style="font-size:11px;color:#888;">${esc(r._days)} day${r._days==1?'':'s'}</div></td>
+        <td><span class="badge ${st2.cls}">${esc(st2.label)}</span>${ho?(handoverState(r)==='done'?`<div style="font-size:11px;color:#1A7A6E;margin-top:4px;">✓ Handover confirmed by ${esc(r.handoverBy||'HR')}, ${fmt(r.handoverApprovedAt)}${canAct?` <button class="btn btn-sm" style="padding:1px 7px;font-size:10.5px;" onclick="undoRegHandover('${rk}')">Undo</button>`:''}</div>`:handoverState(r)==='unpaid'?`<div style="font-size:11px;color:#c0392b;margin-top:4px;">Marked as unpaid leave (handover not completed) by ${esc(r.unpaidBy||'HR')}, ${fmt(r.unpaidAt)}${r.originalLeaveType?' · was '+esc(r.originalLeaveType):''}</div>`:`<div style="font-size:11px;color:#a35a00;margin-top:4px;">Handover pending</div>`):''}</td>
+        <td style="font-size:11px;">${esc(r.hrComments||'—')}</td>
+        <td style="font-size:11px;">${r.regApprovedBy?'Approved by '+esc(r.regApprovedBy):'—'}</td>
+        <td style="font-size:11px;">—</td>
+        <td style="font-size:11px;color:#888;">change in Leave Register</td></tr>`;}
       const canAdjust=canAct&&r.stage==='Completed'&&r.status==='Approved'&&r.status!=='Cancelled';
       return grp+`<tr><td>${lhMode==='emp'?'<span style="color:#999;font-size:11px;">'+lhNo+'.</span> ':''}${esc(r.empName)}</td><td>${esc(r.leaveType+(r.half?' · half day ('+(r.half==='first'?'first half':'second half')+')':''))}</td><td>${fmt(r.startDate)} – ${fmt(r.endDate)}</td>
         <td><span class="badge ${st.cls}">${esc(st.label)}</span>${handoverApplies(r)?(handoverState(r)==='done'?`<div style="font-size:11px;color:#1A7A6E;margin-top:4px;">✓ Handover confirmed by ${esc(r.handoverBy||'HR')}, ${fmt(r.handoverApprovedAt)}${canAct?` <button class="btn btn-sm" style="padding:1px 7px;font-size:10.5px;" onclick="undoLeaveHandover('${k}')">Undo</button>`:''}</div>`:handoverState(r)==='unpaid'?`<div style="font-size:11px;color:#c0392b;margin-top:4px;">Marked as unpaid leave (handover not completed) by ${esc(r.unpaidBy||'HR')}, ${fmt(r.unpaidAt)}${r.originalLeaveType?' · was '+esc(r.originalLeaveType):''}</div>`:`<div style="font-size:11px;color:#a35a00;margin-top:4px;">Handover pending</div>`):''}</td>
@@ -5025,10 +5033,36 @@ function handoverState(r){return r.markedUnpaid?'unpaid':(r.handoverApprovedAt?'
 // pending splits into 'waiting' (amber, before the due date) and 'overdue' (red, from 1 week before the leave starts)
 function handoverLevel(r){const st=handoverState(r);if(st!=='pending')return st;const d=handoverDue(r);return(d&&d<=lnToday())?'overdue':'waiting';}
 function handoverDue(r){const s=lnParse(r.startDate);if(!s)return null;s.setDate(s.getDate()-PS().hoBefore);return s;}
+// 29v: leave typed straight into the Leave Register (not through Apply Leave) also gets the handover check and shows in Full History
+const HO_REG_FROM='2026-12-30';
+function regManual(){const L=new Set();Object.values(DB.leaveRequests||{}).forEach(r=>{if(r&&r.leaveRegisterKey)L.add(r.leaveRegisterKey);});return Object.entries(DB.leave||{}).filter(([k,l])=>l&&!String(k).startsWith('lr_')&&!L.has(k)&&l.empName&&l.from);}
+function regAsReq(k,l){const ap=String(l.status||'Approved')==='Approved';return{_reg:true,_regKey:k,empName:l.empName,leaveType:l.type||'Leave',startDate:l.from,endDate:l.to||l.from,status:l.status||'Approved',stage:ap?'Completed':'',handoverApprovedAt:l.handoverApprovedAt,handoverBy:l.handoverBy,handoverNote:l.handoverNote,markedUnpaid:!!l.hoUnpaid,unpaidBy:l.hoUnpaidBy,unpaidAt:l.hoUnpaidAt,originalLeaveType:l.hoUnpaid?l.originalType:undefined,relieverName:l.reliever||'',hrComments:l.notes||'',regApprovedBy:l.approvedBy||'',_days:leaveDaysOf(l),half:l.type==='Half Day Leave'?'first':undefined,submittedAt:l.ts||0};}
+function regHandoverApplies(r){return !!r&&r._reg&&!/sick/i.test(String(r.leaveType||''))&&String(r.endDate||'')>=HO_REG_FROM&&handoverApplies(r);}
+function regHandoverMsg(l){try{const r=regAsReq('x',l);if(regHandoverApplies(r))return '\n\nLong leave: the handover will be tracked in Leave Approvals › Handover Confirmation (due '+fmt(handoverDue(r))+').';}catch(e){}return '';}
+window.confirmRegHandover=function(k){
+  if(currentRole!=='admin')return;const l=(DB.leave||{})[k];if(!l)return;
+  const note=prompt('Confirm handover for '+l.empName+' ('+fmt(l.from)+' to '+fmt(l.to)+').\nWho is covering, or any note? (optional). Press OK to confirm, Cancel to stop.',l.reliever?('Covered by '+l.reliever):'');
+  if(note===null)return;
+  set(ref(db,'leave/'+k),{...l,handoverApprovedAt:Date.now(),handoverBy:adminSignName||adminName,handoverNote:note.trim()}).then(()=>logAudit('Leave Handover Confirmed',l.empName,(l.type||'')+' '+l.from+' to '+l.to+' (Leave Register entry)'+(note.trim()?': '+note.trim():'')))
+    .catch(err=>alert('Could not save ('+((err&&err.code)||(err&&err.message)||'unknown error')+'). Please refresh and try again.'));
+};
+window.undoRegHandover=function(k){
+  if(currentRole!=='admin')return;const l=(DB.leave||{})[k];if(!l)return;
+  if(!confirm('Undo the handover confirmation for '+l.empName+'? The leave will show as handover pending again.'))return;
+  const c={...l};delete c.handoverApprovedAt;delete c.handoverBy;delete c.handoverNote;
+  set(ref(db,'leave/'+k),c).then(()=>logAudit('Leave Handover Confirmation Undone',l.empName,(l.type||'')+' '+l.from+' to '+l.to+' (Leave Register entry)'))
+    .catch(err=>alert('Could not save ('+((err&&err.code)||(err&&err.message)||'unknown error')+'). Please refresh and try again.'));
+};
+window.markRegUnpaid=function(k){
+  if(currentRole!=='admin')return;const l=(DB.leave||{})[k];if(!l)return;
+  if(!confirm('Mark '+l.empName+'\u2019s '+(l.type||'leave')+' ('+fmt(l.from)+' to '+fmt(l.to)+') as UNPAID leave in the Leave Register?\n\nReason: handover not completed. It will be counted as unpaid leave, not annual leave.'))return;
+  set(ref(db,'leave/'+k),{...l,type:'Unpaid Leave',originalType:l.type||'',hoUnpaid:true,hoUnpaidBy:adminSignName||adminName,hoUnpaidAt:Date.now(),notes:((l.notes?l.notes+' · ':'')+'Marked unpaid: handover not completed').slice(0,500)}).then(()=>logAudit('Leave Marked Unpaid (handover)',l.empName,(l.type||'')+' '+l.from+' to '+l.to+' (Leave Register entry)'))
+    .catch(err=>alert('Could not save ('+((err&&err.code)||(err&&err.message)||'unknown error')+'). Please refresh and try again.'));
+};
 window.renderHandoverTable=function(canAct){
   const body=document.getElementById('handoverBody');if(!body)return;
   const today=lnToday(),cutoff=new Date(today);cutoff.setDate(cutoff.getDate()-30);
-  const rows=Object.entries(DB.leaveRequests||{}).filter(([k,r])=>handoverApplies(r)&&handoverState(r)==='pending'&&(lnParse(r.endDate)||0)>=cutoff).sort((a,b)=>String(a[1].startDate).localeCompare(String(b[1].startDate)));
+  const rows=Object.entries(DB.leaveRequests||{}).filter(([k,r])=>handoverApplies(r)&&handoverState(r)==='pending'&&(lnParse(r.endDate)||0)>=cutoff).concat(regManual().map(([k,l])=>[k,regAsReq(k,l)]).filter(([k,r])=>regHandoverApplies(r)&&handoverState(r)==='pending'&&(lnParse(r.endDate)||0)>=cutoff)).sort((a,b)=>String(a[1].startDate).localeCompare(String(b[1].startDate)));
   body.innerHTML=rows.length?rows.map(([k,r])=>{
     const st=handoverState(r),due=handoverDue(r),overdue=due&&due<=today;
     const dueTxt=due?fmt(due):'—';
@@ -5037,8 +5071,9 @@ window.renderHandoverTable=function(canAct){
       if(canAct)act='<button class="btn btn-sm" onclick="undoLeaveHandover(\''+k+'\')">Undo</button>';}
     else if(st==='unpaid'){stTxt='<span style="color:#c0392b;font-weight:700;">Marked as Unpaid Leave</span><br><span style="font-size:11px;color:#666;">by '+esc(r.unpaidBy||'HR')+', '+fmt(r.unpaidAt)+'</span>';}
     else{stTxt=overdue?'<span style="color:#c0392b;font-weight:700;">Unauthorised / Incomplete</span><br><span style="color:#c0392b;font-size:11px;font-weight:700;">⚠ OVERDUE: due '+dueTxt+'</span>':'<span style="color:#a35a00;font-weight:700;">Approved, handover pending</span>';
-      if(canAct)act='<button class="btn btn-sm btn-primary" onclick="confirmLeaveHandover(\''+k+'\')">✓ Confirm handover</button> <button class="btn btn-sm" style="background:#e67e22;color:#fff;" title="Change this leave to unpaid leave" onclick="markLeaveUnpaid(\''+k+'\')">Mark unpaid</button> <button class="btn btn-sm btn-danger" title="Reject: cancel this approved leave" onclick="openAdjustLeave(\''+k+'\')">Reject / Cancel</button>';}
-    return'<tr style="'+(st==='pending'&&overdue?'background:#fdecea;':'')+'"><td><strong>'+esc(r.empName)+'</strong></td><td>'+esc(r.leaveType+(r.half?' · half day ('+(r.half==='first'?'first half':'second half')+')':''))+(r.originalLeaveType?'<br><span style="font-size:10.5px;color:#888;">was '+esc(r.originalLeaveType)+'</span>':'')+'</td><td>'+fmt(r.startDate)+' – '+fmt(r.endDate)+'</td><td>'+esc(reqDays(r))+'</td><td style="font-size:12px;">'+esc(r.relieverName||'—')+'</td><td>'+dueTxt+'</td><td>'+stTxt+'</td><td>'+act+'</td></tr>';
+      if(canAct&&r._reg)act='<button class="btn btn-sm btn-primary" onclick="confirmRegHandover(\''+k+'\')">✓ Confirm handover</button> <button class="btn btn-sm" style="background:#e67e22;color:#fff;" title="Change this leave to unpaid leave in the Leave Register" onclick="markRegUnpaid(\''+k+'\')">Mark unpaid</button> <span style="font-size:11px;color:#888;">To cancel or change the dates: Leave Register</span>';
+      else if(canAct)act='<button class="btn btn-sm btn-primary" onclick="confirmLeaveHandover(\''+k+'\')">✓ Confirm handover</button> <button class="btn btn-sm" style="background:#e67e22;color:#fff;" title="Change this leave to unpaid leave" onclick="markLeaveUnpaid(\''+k+'\')">Mark unpaid</button> <button class="btn btn-sm btn-danger" title="Reject: cancel this approved leave" onclick="openAdjustLeave(\''+k+'\')">Reject / Cancel</button>';}
+    return'<tr style="'+(st==='pending'&&overdue?'background:#fdecea;':'')+'"><td><strong>'+esc(r.empName)+'</strong></td><td>'+esc(r.leaveType+(r.half?' · half day ('+(r.half==='first'?'first half':'second half')+')':''))+(r.originalLeaveType?'<br><span style="font-size:10.5px;color:#888;">was '+esc(r.originalLeaveType)+'</span>':'')+(r._reg?'<br><span style="font-size:10.5px;color:#666;background:#eef0f3;border-radius:4px;padding:1px 6px;">Entered by HR (Leave Register)</span>':'')+'</td><td>'+fmt(r.startDate)+' – '+fmt(r.endDate)+'</td><td>'+esc(r._reg?r._days:reqDays(r))+'</td><td style="font-size:12px;">'+esc(r.relieverName||'—')+'</td><td>'+dueTxt+'</td><td>'+stTxt+'</td><td>'+act+'</td></tr>';
   }).join(''):'<tr><td colspan="8"><div class="empty-state"><p>No approved leave of more than '+PS().hoOver+' days waiting for handover. Confirmed handovers and leave marked unpaid are in Full History below.</p></div></td></tr>';
 };
 window.confirmLeaveHandover=function(key){
@@ -8470,7 +8505,7 @@ function initListeners(){
       const sel=document.getElementById('profileEmpSel');
       if(sel&&sel.options.length<=1) buildEmpDropdown('profileEmpSel');
     }
-      if(t==='leave'){renderLeave();updateDash();}
+      if(t==='leave'){renderLeave();updateDash();try{renderHRReviewQueue();}catch(e){}}
       if(t==='salary')renderSal();
       if(t==='loans'){renderLoans();updateDash();updateLoanStats();}
       if(t==='repayments'){renderLoans();updateLoanStats();updateDash();if(activeLoanKey)renderRepay(activeLoanKey);}
@@ -9675,7 +9710,7 @@ window.saveLeave=function(){
   if((document.getElementById('lvExt')||{}).checked)rec.ext=true;else delete rec.ext;
   if((document.getElementById('lvUa')||{}).checked&&leaveKind(rec.type)==='unpaid')rec.ua=true;else delete rec.ua;
   const op=key?set(ref(db,'leave/'+key),rec):set(push(ref(db,'leave')),rec);
-  op.then(()=>{logAudit(key?'Edit Leave':'Add Leave',data.empName,data.type+' '+data.from+' to '+data.to);closeModal('leaveModal');showAlert('leave-alert','Leave saved!');});
+  op.then(()=>{logAudit(key?'Edit Leave':'Add Leave',data.empName,data.type+' '+data.from+' to '+data.to);closeModal('leaveModal');showAlert('leave-alert','Leave saved!');const hm=!key?regHandoverMsg(rec):'';if(hm&&!(rec.handoverApprovedAt))alert('Leave saved.'+hm);});
 };
 window.delLeave=function(key){if(!confirm('Delete?'))return;remove(ref(db,'leave/'+key)).then(()=>showAlert('leave-alert','Deleted.'));};
 
@@ -10616,6 +10651,7 @@ window.saveLeaveFromSummary=function(){
   if((document.getElementById('alsExt')||{}).checked)data.ext=true;
   if((document.getElementById('alsUa')||{}).checked&&leaveKind(data.type)==='unpaid')data.ua=true;
   set(push(ref(db,'leave')),data).then(()=>{
+    {const hm=regHandoverMsg(data);if(hm)setTimeout(()=>alert('Leave saved.'+hm),50);}
     {const x=document.getElementById('alsExt');if(x)x.checked=false;const u=document.getElementById('alsUa');if(u)u.checked=false;}
     logAudit('Add Leave',empName,`${data.type} ${data.from} ${data.days}d`);
     ['alsFrom','alsTo','alsDays','alsApproved','alsNotes','alsRel'].forEach(id=>sv(id,''));
