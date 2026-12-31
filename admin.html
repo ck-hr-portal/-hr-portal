@@ -338,6 +338,7 @@ td b,.ref{color:#13263F}
 <div class="pcv" id="pc-cem"><div class="card"><h3>Waiting for the line manager</h3><p class="muted">Requests not yet approved. Where the line manager is Mr. Cem, he approves here.</p><div class="tw"><table id="pcCemTbl"></table></div></div></div>
 <div class="pcv" id="pc-pset"><div class="card"><h3>Petty cash set-up</h3><p class="muted" id="pcCfgSt"></p><div class="row"><label>Maximum per advance (AED)<input id="pcMax" inputmode="decimal"></label><label>Maximum per urgent claim (AED)<input id="pcCMax" inputmode="decimal"></label><label>Urgent claims per person per month<input id="pcCN" inputmode="numeric"></label></div><button class="btn p" id="pcCfgSave" style="margin-top:6px">Save</button>
 <p class="muted" style="margin-top:10px">Bills, transfer proofs and signed cash receipts are saved by the same Google Drive script as the bank letters, in <b>Payables / Petty cash / month</b>. The script must be <b>version 3</b> (Set-up guide). The web address is copied here automatically from the Accounts Payable set-up.</p></div>
+<div class="card"><h3>Who can request petty cash</h3><p class="muted" style="margin-top:-4px">Staff see the Petty cash card in their HR Portal only when it is open for them. HR sets this. Line managers still see requests from their team.</p><div id="pcAcc"></div></div>
 <div class="card"><h3>Backup cash holder</h3><p class="muted" style="margin-top:-4px">Lets one Accounts person use "Paid from the box" when the cash holder is away. HR switches it on, the cash holder confirms. Every change is kept in the History.</p><div id="pcBk"></div></div></div>
 </section>
 
@@ -1058,7 +1059,7 @@ function pcRender(){if(!$('t-pc'))return;const c=pcCash();const R=Object.entries
   $('pcXferTbl').innerHTML='<tr><th>Transfer date</th><th>To</th><th>Bank reference</th><th class="r">Amount</th><th>Proof</th></tr>'+(xf.length?xf.map(([k,r])=>'<tr><td>'+esc(r.pay.xDate)+'</td><td>'+esc(r.empName)+'<span class="sub">'+(r.kind==='adv'?'Advance':'Claim')+' · '+esc(r.proj)+'</span></td><td>'+esc(r.pay.xRef)+'</td><td class="r">'+fmtC(r.pay.xfer)+'</td><td><a href="'+esc(r.pay.proof)+'" target="_blank" rel="noopener">Open ↗</a></td></tr>').join(''):'<tr><td colspan="5" class="muted">No bank transfers yet.</td></tr>');
   $('pcOpen').classList.toggle('hide',ROLE!=='staff'||Object.values(PC.book).some(e=>e&&e.type==='open'));['pcTop','pcAdj'].forEach(id=>$(id).classList.toggle('hide',ROLE!=='staff'));
   pcMonth();pcCem();
-  bxRender();pcBkRender();cntHist('pcMHist');dashRender();
+  bxRender();pcBkRender();pcAccRender();cntHist('pcMHist');dashRender();
   $('pcCfgSt').textContent=PC.cfg.drive?'Drive saving for petty cash: switched on.':'Drive saving for petty cash: not switched on yet (the Accounts Payable Drive script must be set up first).';if(document.activeElement!==$('pcMax'))$('pcMax').value=fmtC(PC.cfg.max||1000000);if(document.activeElement!==$('pcCMax'))$('pcCMax').value=fmtC(PC.cfg.claimMax||100000);if(document.activeElement!==$('pcCN'))$('pcCN').value=PC.cfg.claimN||2;}
 function pcPayForm(bal){const box=$('pcPayForm');const r=PCSEL&&PC.req[PCSEL];if(!r||r.status!=='approved'){box.innerHTML='<p class="muted">Choose a request on the left.</p>';return}
   const g=pc90(r.empKey);
@@ -1132,6 +1133,20 @@ function pcInit(){if(!$('t-pc'))return;const bs=[...document.querySelectorAll('#
   const on=(p,f)=>onValue(ref(db,p),s=>f(s.val()),e=>{console.warn(p,e);f(null)});
   ['req','bill','book','month','cfg','spend'].forEach(k=>on('pc/'+k,v=>{PC[k]=v||{};pcRender();pcSyncDrive();}));bxInit();}
 
+
+
+// 30n: who can request petty cash (HR sets: off / pilot list / all staff)
+let ACCL=null;
+async function pcAccLoad(){if(ROLE!=='dev'||ACCL)return;ACCL=[];try{const m=(await get(ref(db,'staffMap'))).val()||{};const seen={};for(const[uid,v]of Object.entries(m)){if(v&&v.enabled===true&&v.empKey&&!seen[v.empKey]){seen[v.empKey]=1;let n=v.empKey;try{const sv=(await get(ref(db,'staffView/'+v.empKey))).val()||{};n=sv.name||n;ACCL.push({k:v.empKey,n,d:sv.dept||''});}catch(e){ACCL.push({k:v.empKey,n,d:''});}}}ACCL.sort((a,b)=>a.n.localeCompare(b.n));}catch(e){console.warn('staff list',e);}pcAccRender();}
+function pcAccRender(){const box=$('pcAcc');if(!box)return;const st=PC.cfg.staff||'off',P=PC.cfg.pilot||{};const lbl={off:'Closed: no staff can send new requests',pilot:'Pilot: only the staff listed below',all:'Open for all staff with a portal login'};
+  let h='<p style="margin:0 0 8px"><span class="pill '+(st==='all'?'pg':st==='pilot'?'pa':'pgy')+'">'+lbl[st]+'</span></p>';
+  if(ROLE==='dev'){h+='<div class="seg" style="max-width:520px;margin-bottom:10px">'+['off','pilot','all'].map(v=>'<button data-acc="'+v+'" class="'+(st===v?'on':'')+'">'+(v==='off'?'Closed':v==='pilot'?'Pilot (chosen staff)':'All staff')+'</button>').join('')+'</div>';}
+  const names=Object.entries(P);h+='<label>Pilot staff ('+names.length+')</label>'+(names.length?'<div style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px">'+names.sort((a,b)=>String(a[1]).localeCompare(String(b[1]))).map(([k,n])=>'<span class="pill pn">'+esc(n)+(ROLE==='dev'?' <a href="#" data-prm="'+esc(k)+'" style="color:#9E2F24;text-decoration:none;margin-left:4px">✕</a>':'')+'</span>').join('')+'</div>':'<p class="muted">Nobody added yet.</p>');
+  if(ROLE==='dev'){if(!ACCL){h+='<p class="muted">Loading staff …</p>';pcAccLoad();}else h+='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="pcAccQ" list="pcAccDl" placeholder="Type a name to add to the pilot" style="max-width:320px"><datalist id="pcAccDl">'+ACCL.filter(p=>!P[p.k]).map(p=>'<option value="'+esc(p.n+(p.d?' · '+p.d:''))+'"></option>').join('')+'</datalist><button class="btn p" id="pcAccAdd">+ Add</button></div><p class="muted" style="margin-top:6px">Tip: start with a few people whose line manager is set correctly in Employee Records.</p>';}
+  box.innerHTML=h;
+  box.querySelectorAll('[data-acc]').forEach(b=>b.onclick=async()=>{const v=b.dataset.acc;if(v===st)return;if(v==='all'&&!confirm('Open petty cash for ALL staff?\n\nCheck first that every line manager is set correctly in Employee Records.'))return;try{await W.set('pc/cfg/staff',v);log('Petty cash access changed',lbl[v]);}catch(e){fail('Petty cash access',e);}});
+  box.querySelectorAll('[data-prm]').forEach(a=>a.onclick=async e=>{e.preventDefault();const k=a.dataset.prm;if(!confirm('Remove '+(P[k]||k)+' from the pilot?'))return;try{await W.set('pc/cfg/pilot/'+k,null);log('Petty cash pilot: removed',P[k]||k);}catch(er){fail('The pilot list',er);}});
+  if($('pcAccAdd'))$('pcAccAdd').onclick=async()=>{const q=$('pcAccQ').value.trim().toLowerCase();const p=(ACCL||[]).find(x=>(x.n+(x.d?' · '+x.d:'')).toLowerCase()===q)||(ACCL||[]).find(x=>x.n.toLowerCase()===q);if(!p){alert('Choose a name from the list.');return}try{await W.set('pc/cfg/pilot/'+p.k,p.n.slice(0,80));log('Petty cash pilot: added',p.n);}catch(e){fail('The pilot list',e);}};}
 
 // ================= 30l: DASHBOARD, REPORTS, LOAN DUE REMINDERS, CASH COUNT HISTORY =================
 const AED2=c=>Math.round(c||0)/100;
