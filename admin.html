@@ -181,8 +181,8 @@ td b,.ref{color:#13263F}
 <aside class="side" id="side"><div class="brand"><span class="appic" aria-hidden="true">A<i></i></span><span><b>Admin</b><small>CK Architecture</small></span></div>
 <nav id="tabs"><div class="sgrp" data-g="accounts payable"><span class="ic">💼</span>Accounts Payable</div><button data-t="work" id="tabWork"><span class="ic">🧾</span>Process invoice</button><button data-t="reg"><span class="ic">📋</span>Register</button><button data-t="sum"><span class="ic">📊</span>Totals</button><button data-t="sup"><span class="ic">🏢</span>Suppliers</button><button data-t="pc" id="tabPc" class="hide">Petty cash</button></nav>
 <div class="sgrp" data-g="petty cash"><span class="ic">💰</span>Petty cash</div>
-<nav id="pcTabs"><button data-p="pay"><span class="ic">💵</span>To pay</button><button data-p="bills"><span class="ic">🧐</span>Bills to check</button><button data-p="adv"><span class="ic">⏳</span>Open advances</button><button data-p="book"><span class="ic">📒</span>Cash book</button><button data-p="box" id="pcBoxBtn"><span class="ic">🗃️</span>Paid from the box</button><button data-p="month"><span class="ic">📆</span>Month-end</button><button data-p="cem"><span class="ic">✅</span>Waiting for approval</button><button data-p="pset"><span class="ic">⚙️</span>Set-up</button></nav>
-<nav id="tabs2"><div class="sgrp" data-g="set-up"><span class="ic">⚙️</span>Set-up</div><button data-t="set"><span class="ic">🛠️</span>Set-up (one-time)</button><button data-t="log"><span class="ic">🕘</span>History</button></nav>
+<nav id="pcTabs"><button data-p="pay"><span class="ic">💵</span>To pay</button><button data-p="bills"><span class="ic">🧐</span>Bills to check</button><button data-p="adv"><span class="ic">⏳</span>Open advances</button><button data-p="book"><span class="ic">📒</span>Cash book</button><button data-p="box" id="pcBoxBtn"><span class="ic">🗃️</span>Paid from the box</button><button data-p="month"><span class="ic">📆</span>Month-end</button><button data-p="cem"><span class="ic">✅</span>Waiting for approval</button><button data-p="pset"><span class="ic">⚙️</span>Petty cash settings</button></nav>
+<nav id="tabs2"><div class="sgrp" data-g="settings"><span class="ic">🗂️</span>Settings and history</div><button data-t="set"><span class="ic">🛠️</span>Bank letter set-up</button><button data-t="log"><span class="ic">🕘</span>History</button></nav>
 <div class="foot" id="sideFoot"></div></aside>
 <main>
 <div class="crumb" id="crumb"></div>
@@ -382,7 +382,7 @@ function setupTabs(){const bs=[...document.querySelectorAll('#side button[data-t
  bs.forEach(b=>b.onclick=()=>show(b.dataset.t));show(first);$('pcTabs').addEventListener('click',e=>{if(e.target.closest('button[data-p]'))show('pc');});$('sideFoot').innerHTML='<b>'+esc(ME)+'</b><br>'+esc(ROLE==='ceo'?'View only':ROLE==='dev'?'HR · view and settings':[CAN.pay?'Cash holder · approver':'',CAN.bank?'Finance · bank details':''].filter(Boolean).join(' · '));
  ['c_prefix','c_last','c_acct','c_ourTrn','c_tenor','c_fts','c_cur','cSaveRef','cSaveDef','tplFile','d_url','dSave'].forEach(id=>{$(id).disabled=!CAN.set});
  $('supAdd').classList.toggle('hide',!(CAN.bank||CAN.pay));$('supImp').classList.toggle('hide',!(CAN.bank||CAN.pay));}
-function crumbUpd(){const m=document.querySelector('#side button[data-t].on');if(!m||!$('crumb'))return;let t=m.dataset.t==='pc'?'Petty cash':m.lastChild.textContent,grp=m.closest('#tabs2')?'Set-up':'Accounts Payable';if(m.dataset.t==='pc'){const p=document.querySelector('#pcTabs button.p');grp='Petty cash';t=p?p.lastChild.textContent:'Petty cash';}$('crumb').innerHTML='<span>'+esc(grp)+'</span><i>/</i><b>'+esc(t)+'</b>';document.querySelectorAll('#side .sgrp').forEach(g=>g.classList.toggle('gon',g.dataset.g===grp.toLowerCase()));}
+function crumbUpd(){const m=document.querySelector('#side button[data-t].on');if(!m||!$('crumb'))return;let t=m.dataset.t==='pc'?'Petty cash':m.lastChild.textContent,grp=m.closest('#tabs2')?'Settings':'Accounts Payable';if(m.dataset.t==='pc'){const p=document.querySelector('#pcTabs button.p');grp='Petty cash';t=p?p.lastChild.textContent:'Petty cash';}$('crumb').innerHTML='<span>'+esc(grp)+'</span><i>/</i><b>'+esc(t)+'</b>';document.querySelectorAll('#side .sgrp').forEach(g=>g.classList.toggle('gon',g.dataset.g===grp.toLowerCase()));}
 function listen(){
  const on=(p,f)=>onValue(ref(db,p),s=>f(s.val()),e=>{console.warn(p,e);f(null)});
  on('adm/set',v=>{SET=Object.assign({prefix:'CK-STL-AMP-',last:0,tenor:120,fts:'TTS',cur:'AED',acct:'',ourTrn:'100049753500003'},v||{});SET._saved=!!v;loadSettings();setupWarn();if(CUR&&!CUR.approved)fillLetter(true);if(CUR)refreshChecks();});
@@ -393,7 +393,7 @@ function listen(){
  on('adm/log',v=>{RAW.log=v||{};renderLog();});
  if(CAN.set)on('admSign',v=>{SG=v||{};renderSg();if(CUR)refreshChecks();});else renderSg();
  try{pcInit();}catch(e){console.error('petty cash',e);}}
-function setupWarn(){const w=[];if(!SET._saved)w.push('Reference numbers and letter defaults are not saved yet (Set-up tab).');if(!TPL)w.push('The Word letter template is not uploaded yet (Set-up tab).');if(SET._saved&&!SET.acct)w.push('Our NBF account number is empty (Set-up tab).');
+function setupWarn(){const w=[];if(!SET._saved)w.push('Reference numbers and letter defaults are not saved yet (Bank letter set-up).');if(!TPL)w.push('The Word letter template is not uploaded yet (Bank letter set-up).');if(SET._saved&&!SET.acct)w.push('Our NBF account number is empty (Bank letter set-up).');
  $('setupWarn').classList.toggle('hide',!w.length);$('setupWarn').innerHTML='⚠ Before the first letter: '+w.map(esc).join(' ');}
 async function log(act,d){try{await W.set('adm/log/'+kid(),{at:serverTimestamp(),by:ME,act:String(act).slice(0,80),d:String(d||'').slice(0,1500)})}catch(e){console.warn('log',e)}}
 function fail(what,e){const c=(e&&(e.code||e.message))||'unknown error';alert(what+' could not be saved ('+c+').'+(/permission/i.test(c)?'\n\nIf this keeps happening, tell Dev: the access or the database rules may need updating.':'\n\nCheck the internet connection and try again.'));}
@@ -633,9 +633,9 @@ function checks(){const R=[];if(!CUR)return R;const A=CUR.amounts,F=CUR.fields,S
   if(!$('l_date').value)add('red','date','Letter date is empty.');
   if(!(+$('l_tenor').value>0))add('red','tenor','Tenor is empty.');
   if(!$('l_fts').value.trim())add('red','fts','FTS code is empty.');
-  if(!SET._saved)add('red','set','Reference numbers are not set up yet (Set-up tab).');
-  if(!TPL)add('red','tpl','The Word letter template is not uploaded yet (Set-up tab).');
-  if(!(SET.acct||'').trim())add('red','acct','Our NBF account number is empty (Set-up tab).');
+  if(!SET._saved)add('red','set','Reference numbers are not set up yet (Bank letter set-up).');
+  if(!TPL)add('red','tpl','The Word letter template is not uploaded yet (Bank letter set-up).');
+  if(!(SET.acct||'').trim())add('red','acct','Our NBF account number is empty (Bank letter set-up).');
   return R;}
 function refreshChecks(){if(!CUR)return;const R=checks();const order={red:0,amber:1,green:2};R.sort((a,b)=>order[a.lvl]-order[b.lvl]);
   $('flags').innerHTML=R.map(r=>'<div class="flag '+r.lvl+'"><span>'+(r.lvl==='red'?'⛔ ':r.lvl==='amber'?'⚠ ':'✓ ')+esc(r.txt)+'</span>'+(r.lvl==='amber'&&!/^addrw$/.test(r.id)?'<label style="white-space:nowrap;margin:0;color:inherit"><input type="checkbox" data-ack="'+esc(r.id)+'" '+(CUR.acks[r.id]?'checked':'')+' style="width:auto"> checked</label>':'')+'</div>').join('');
@@ -686,7 +686,7 @@ async function sgUp(k,inp){const f=inp.files[0];inp.value='';if(!f||!CAN.set)ret
     let why='first upload';if(SG[k]){why=askReason('the '+SGLAB[k].toLowerCase());if(why==null)return}
     await W.set('admSign/'+k,{img:url,name:f.name.slice(0,120),by:ME,at:serverTimestamp()});log('Signed PDF picture '+(SG[k]?'replaced':'uploaded'),SGLAB[k]+' · '+f.name.slice(0,80)+' · '+why);alert('Saved: '+SGLAB[k]+'.');}
   catch(e){fail('The '+SGLAB[k].toLowerCase(),e)}}
-async function makeSignedPdf(){if(!sgReady())throw new Error('The signature, stamp and letterhead are not all set up (Set-up tab).');
+async function makeSignedPdf(){if(!sgReady())throw new Error('The signature, stamp and letterhead are not all set up (Bank letter set-up).');
   const D=letterData();const {jsPDF}=window.jspdf;const pdf=new jsPDF({unit:'pt',format:'a4',compress:true});
   pdf.setProperties({title:'Loan drawdown request '+D.ref,subject:'NBF loan drawdown',author:'CK Architecture Interiors L.L.C.',creator:'CK HR Portal'});
   const fmt=u=>/^data:image\/png/.test(u)?'PNG':'JPEG';
@@ -723,7 +723,7 @@ $('bSPdf').onclick=async()=>{if(!CUR||!CUR.approved||!CAN.pay)return;$('bSPdf').
 
 // ---------- approve: reserve the next number (transaction), then save the register line ----------
 $('bApprove').onclick=async()=>{if(!CUR||CUR.red||CUR.amb||!CAN.pay||CUR.approved)return;
-  if(!SET._saved||!TPL){alert('The set-up and the bank letter layout are needed first (Set-up tab).');return}
+  if(!SET._saved||!TPL){alert('The set-up and the bank letter layout are needed first (Bank letter set-up).');return}
   if(!confirm('Approve and give reference '+nextRef()+'?\n\n'+(sgReady()?'The signed PDF (Managing Director signature and CK stamp) will be made and saved to Google Drive. ':'')+'This does not pay anything: the payment is still approved by the Managing Director on the NBF portal.'))return;
   $('bApprove').disabled=true;let n=null;
   try{const tx=await runTransaction(ref(db,'adm/set/last'),v=>(typeof v==='number'?v:(+SET.last||0))+1);if(!tx.committed)throw new Error('not committed');n=tx.snapshot.val();}
@@ -737,13 +737,13 @@ $('bApprove').onclick=async()=>{if(!CUR||CUR.red||CUR.amb||!CAN.pay||CUR.approve
   try{await W.set('adm/reg/'+refNo.replace(/[^-A-Za-z0-9_]/g,'_'),rec);}
   catch(e){log('Approval failed after number '+refNo+' was reserved',String(e&&e.code||e));fail('The register line for '+refNo+' (the number is reserved; tell Dev)',e);return}
   CUR.approved={ref:refNo,n};$('l_ref').value=refNo;log('Letter approved',refNo+' · '+rec.sup+' · '+rec.inv+' · AED '+fmtC(amt));refreshChecks();
-  alert('Approved as '+refNo+'.\n\n'+(sgReady()?'Download the signed PDF (button ⬇ Signed PDF) and send it to the bank.':'The signature and stamp are not set up yet (Set-up tab): print the Word file for signing.')+(DRV?'\n\nThe proforma and the letter are being saved to Google Drive.':''));
+  alert('Approved as '+refNo+'.\n\n'+(sgReady()?'Download the signed PDF (button ⬇ Signed PDF) and send it to the bank.':'The signature and stamp are not set up yet (Bank letter set-up): print the Word file for signing.')+(DRV?'\n\nThe proforma and the letter are being saved to Google Drive.':''));
   autoSave(refNo.replace(/[^-A-Za-z0-9_]/g,'_'),rec);};
 
 // ---------- 29o: automatic saving to Google Drive (script in accountspayable@; the portal keeps only the link and the fingerprint) ----------
 const DOCLAB={proforma:'Proforma invoice',draft:'Bank letter (as generated)',letter:'Signed letter (as given to the bank)',bank:'NBF confirmation'};
 function blobB64(b){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=()=>no(new Error('The file could not be read.'));r.readAsDataURL(b);});}
-async function drivePost(body){if(!DRV||!DRV.url)throw new Error('Automatic saving is not switched on yet (Set-up tab).');
+async function drivePost(body){if(!DRV||!DRV.url)throw new Error('Automatic saving is not switched on yet (Bank letter set-up).');
   const token=await auth.currentUser.getIdToken();let res;
   try{res=await fetch(DRV.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,token,by:ME})});}catch(e){throw new Error('Google Drive could not be reached. Check the internet connection.');}
   let j;try{j=await res.json();}catch(e){throw new Error('The saving script did not answer properly (check its web address and that access is set to Anyone).');}
@@ -811,7 +811,7 @@ function openRC(k){const r=RAW.reg[k];if(!r){$('rcX').onclick();return}RCK=k;$('
   h+='<div class="sec">Bank account used in the letter (copy kept at approval)</div>'+kv([['Bank',esc(B.bank)],['IBAN',CAN.pay||CAN.bank?esc(B.iban):esc(mask(B.iban))],['SWIFT',esc(B.swift)],['Entered by',esc(B.by)],['Confirmed by',esc(B.confBy)+(B.confAt?'<span class="sub">'+dt(B.confAt)+'</span>':'')]]);
   const ak=Object.keys(ALAB).filter(x=>A[x]!=null);
   h+='<div class="sec">Amounts read from the invoice</div>'+(ak.length?'<table>'+ak.map(x=>'<tr><td>'+ALAB[x]+'</td><td class="r">'+fmtC(A[x])+'</td></tr>').join('')+'</table>':'<p class="muted">Not stored for this letter.</p>');
-  h+='<div class="sec">Documents (Google Drive)</div>'+(can&&!DRV?'<p class="muted">Automatic saving is not switched on yet (Set-up tab): add links by hand for now.</p>':'')+'<table>'+['proforma','draft','letter','bank'].map(x=>'<tr><td>'+DOCLAB[x]+'</td><td>'+(D[x]?'<a href="'+esc(D[x])+'" target="_blank" rel="noopener">Open ↗</a>'+(D[x+'H']?'<span class="sub">fingerprint '+esc(String(D[x+'H']).slice(0,12))+'…</span>':''):'<span class="muted">not saved</span>')+'</td><td class="r" style="white-space:nowrap">'+(can?(DRV?'<a href="#" data-up="'+x+'">'+(D[x]?'⬆ replace':'⬆ upload')+'</a> · ':'')+'<a href="#" data-doc="'+x+'">'+(D[x]?'change link':'+ add link')+'</a>':'')+'</td></tr>').join('')+'</table>';
+  h+='<div class="sec">Documents (Google Drive)</div>'+(can&&!DRV?'<p class="muted">Automatic saving is not switched on yet (Bank letter set-up): add links by hand for now.</p>':'')+'<table>'+['proforma','draft','letter','bank'].map(x=>'<tr><td>'+DOCLAB[x]+'</td><td>'+(D[x]?'<a href="'+esc(D[x])+'" target="_blank" rel="noopener">Open ↗</a>'+(D[x+'H']?'<span class="sub">fingerprint '+esc(String(D[x+'H']).slice(0,12))+'…</span>':''):'<span class="muted">not saved</span>')+'</td><td class="r" style="white-space:nowrap">'+(can?(DRV?'<a href="#" data-up="'+x+'">'+(D[x]?'⬆ replace':'⬆ upload')+'</a> · ':'')+'<a href="#" data-doc="'+x+'">'+(D[x]?'change link':'+ add link')+'</a>':'')+'</td></tr>').join('')+'</table>';
   h+='<div class="sec">Checks at approval</div><div class="muted" style="white-space:pre-wrap">'+esc(String(r.flags||'No open flags.').split(' | ').join('\n'))+'</div>';
   const H=Object.values(r.h||{}).sort((x,y)=>x.at-y.at);
   h+='<div class="sec">History</div><table><tr><td>'+dt(r.at)+'</td><td>'+esc(r.by)+'</td><td>Approved and reference given</td></tr>'+H.map(x=>'<tr><td style="white-space:nowrap">'+dt(x.at)+'</td><td>'+esc(x.by)+'</td><td>'+esc(x.act)+'</td></tr>').join('')+'</table>';
@@ -1047,7 +1047,7 @@ function pcPayForm(bal){const box=$('pcPayForm');const r=PCSEL&&PC.req[PCSEL];if
     if(r.kind==='adv'&&!g.ok)f.push(['red','90% rule not met (see above).']);
     $('pcPayChk').innerHTML=f.map(([l,t])=>'<div class="flag '+l+'">'+esc(t)+'</div>').join('');$('pcPayGo').disabled=ROLE!=='staff'||f.some(x=>x[0]==='red');return{ca,xa};};
   box.querySelectorAll('[name=pcMode]').forEach(i=>i.onchange=upd);['pcCashA','pcXferA','pcXDate','pcXRef'].forEach(id=>$(id).oninput=chk);$('pcProofF').onchange=chk;$('pcXDate').value=localISO();upd();
-  $('pcPayGo').onclick=async()=>{const {ca,xa}=chk();if($('pcPayGo').disabled)return;if(!PC.cfg.drive&&(xa>0||$('pcRcptF').files[0])){alert('Drive saving for petty cash is not switched on yet (Set-up).');return}
+  $('pcPayGo').onclick=async()=>{const {ca,xa}=chk();if($('pcPayGo').disabled)return;if(!PC.cfg.drive&&(xa>0||$('pcRcptF').files[0])){alert('Drive saving for petty cash is not switched on yet (Petty cash settings).');return}
     if(!confirm('Record payment to '+r.empName+': cash '+fmtC(ca)+(xa?', transfer '+fmtC(xa):'')+'?'))return;$('pcPayGo').disabled=true;$('pcPayBusy').textContent='⏳ Saving …';
     try{const pay={cash:ca,xfer:xa,by:ME,at:serverTimestamp()};const month=localISO().slice(0,7);
       if(xa>0){pay.xDate=$('pcXDate').value;pay.xRef=String($('pcXRef').value).trim().slice(0,80);pay.proof=await pcUp(PCSEL,'pcproof',$('pcProofF').files[0],month);}
