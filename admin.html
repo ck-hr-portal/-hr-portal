@@ -193,7 +193,7 @@ td b,.ref{color:#13263F}
 <div id="busy" class="muted" style="margin-top:8px"></div></div>
 <div class="grid" id="workGrid" style="display:none">
 <div>
-<div class="card"><h3 id="pvTitle">Invoice</h3><div id="pv"></div>
+<div class="card"><div style="display:flex;align-items:center;gap:8px"><h3 id="pvTitle" style="margin:0;flex:1">Invoice</h3><button class="btn" id="bCancel2" title="Close this invoice without saving">✕ Close</button></div><div style="height:8px"></div><div id="pv"></div>
 <div style="display:flex;gap:6px;margin-top:8px;align-items:center;flex-wrap:wrap"><button class="btn" id="pPrev">‹ Page</button><button class="btn" id="pNext">Page ›</button><span id="pInfo" class="muted"></span></div></div>
 </div>
 <div>
@@ -218,7 +218,7 @@ td b,.ref{color:#13263F}
 <label>Purpose of payment<input id="l_purpose"></label>
 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
 <button class="btn" id="bPrev">👁 Preview</button><button class="btn" id="bWord">⬇ Word</button><button class="btn p hide" id="bSPdf">⬇ Signed PDF</button>
-<button class="btn g" id="bApprove">✓ Approve and give reference</button></div>
+<button class="btn g" id="bApprove">✓ Approve and give reference</button><button class="btn r" id="bCancel" style="margin-left:auto">✕ Cancel, start again</button></div>
 <div id="apMsg" class="muted" style="margin-top:6px"></div>
 </div>
 </div></div>
@@ -722,6 +722,16 @@ async function makeSignedPdf(){if(!sgReady())throw new Error('The signature, sta
 $('bSPdf').onclick=async()=>{if(!CUR||!CUR.approved||!CAN.pay)return;$('bSPdf').disabled=true;try{const b=await makeSignedPdf();dl(b,fileBase()+' signed.pdf');log('Signed PDF downloaded',fileBase());}catch(e){alert('Could not make the signed PDF: '+(e.message||e));}finally{$('bSPdf').disabled=false;}};
 
 // ---------- approve: reserve the next number (transaction), then save the register line ----------
+
+// 30k: cancel the invoice on screen and start again (nothing is saved unless Approve was clicked)
+function workCancel(){if(!CUR){return}
+  const msg=CUR.approved?'Close this invoice? The approved letter is already saved in the Register.':'Cancel this invoice and start again?\n\nNothing has been saved: no reference number is used and nothing goes to the Register.';
+  if(!confirm(msg))return;
+  CUR=null;$('workGrid').style.display='none';$('prevCard').style.display='none';
+  $('workGrid').querySelectorAll('input,textarea').forEach(i=>{if(i.type==='checkbox')i.checked=false;else i.value='';delete i.dataset.manual;});
+  ['pv','flags','apMsg','pInfo'].forEach(id=>{if($(id))$(id).innerHTML='';});$('busy').textContent='Cancelled. Choose the next invoice when ready.';
+  $('pvTitle').textContent='Invoice';window.scrollTo({top:0,behavior:'smooth'});}
+$('bCancel').onclick=workCancel;$('bCancel2').onclick=workCancel;
 $('bApprove').onclick=async()=>{if(!CUR||CUR.red||CUR.amb||!CAN.pay||CUR.approved)return;
   if(!SET._saved||!TPL){alert('The set-up and the bank letter layout are needed first (Bank letter set-up).');return}
   if(!confirm('Approve and give reference '+nextRef()+'?\n\n'+(sgReady()?'The signed PDF (Managing Director signature and CK stamp) will be made and saved to Google Drive. ':'')+'This does not pay anything: the payment is still approved by the Managing Director on the NBF portal.'))return;
